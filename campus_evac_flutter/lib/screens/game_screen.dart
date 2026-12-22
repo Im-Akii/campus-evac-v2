@@ -160,7 +160,13 @@ class _GameScreenState extends State<GameScreen> {
           child: Align(
             alignment: Alignment.topCenter,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 84, 16, 0),
+              // Higher up in a small window, where a terminal needs the rest.
+              padding: EdgeInsets.fromLTRB(
+                16,
+                MediaQuery.sizeOf(context).height < 680 ? 12 : 84,
+                16,
+                0,
+              ),
               child: NoticeHolder(notice: view.notice),
             ),
           ),
