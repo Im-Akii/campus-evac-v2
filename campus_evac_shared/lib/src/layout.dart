@@ -19,11 +19,13 @@ enum RoomId {
 }
 
 enum DoorId {
-  /// Open from the start, so the evacuee can walk before any puzzle.
   foyerLibrary,
   libraryLab,
   labCafeteria,
   cafeteriaYard,
+
+  /// The emergency gate across the yard, the last thing in the way.
+  yardGate,
 }
 
 /// An axis-aligned rectangle on the floor.
@@ -142,9 +144,27 @@ const List<Door> doors = [
     from: RoomId.cafeteria,
     to: RoomId.yard,
   ),
+  Door(
+    DoorId.yardGate,
+    x: 0,
+    z: -12,
+    alongX: false,
+    from: RoomId.yard,
+    to: RoomId.yard,
+  ),
 ];
 
 Door doorById(DoorId id) => doors.firstWhere((door) => door.id == id);
+
+/// The door out of [room] on the way to the exit. In the yard, the gate.
+Door exitOf(RoomId room) => doors.firstWhere((door) => door.from == room);
+
+/// The next door between somebody in [from] and [to], or null when they are
+/// in the same room. The rooms form a line, so there is only one way.
+Door? doorTowards(RoomId from, RoomId to) {
+  if (from == to) return null;
+  return to.index > from.index ? doors[from.index] : doors[from.index - 1];
+}
 
 /// Solid wall pieces, already split around the doorways.
 final List<Rect2> walls = _buildWalls();
@@ -197,7 +217,31 @@ List<Rect2> _buildWalls() {
   return out;
 }
 
-enum FurnitureKind { shelf, desk, table, counter, planter, terminal }
+/// The railings across the yard, either side of the gate.
+const List<Rect2> fences = [
+  Rect2(-0.06, -17.85, 0.06, -13),
+  Rect2(-0.06, -11, 0.06, -6.15),
+];
+
+const double fenceHeight = 2.2;
+
+enum FurnitureKind {
+  shelf,
+
+  /// A computer desk, used from its west side.
+  desk,
+
+  /// The library's long desk, used from its south side.
+  mailDesk,
+  table,
+  counter,
+  planter,
+
+  /// The badge terminal, used from its east side.
+  kiosk,
+  serverRack,
+  gatePost,
+}
 
 class Furniture {
   const Furniture(this.kind, this.bounds, this.height);
@@ -208,63 +252,36 @@ class Furniture {
 
 const List<Furniture> furniture = [
   // Foyer
-  Furniture(FurnitureKind.counter, Rect2(-3.6, 10, -2.4, 13), 1.1),
-  Furniture(FurnitureKind.planter, Rect2(2.8, 12.6, 3.6, 13.4), 1.0),
+  Furniture(FurnitureKind.counter, Rect2(-3.7, 8.3, -1.5, 9.2), 1.05),
+  Furniture(FurnitureKind.planter, Rect2(2.9, 12.7, 3.6, 13.4), 0.6),
+  Furniture(FurnitureKind.planter, Rect2(-3.6, 12.7, -2.9, 13.4), 0.6),
   // Library
   Furniture(FurnitureKind.shelf, Rect2(-6, -5.2, -2, -4.6), 2.3),
   Furniture(FurnitureKind.shelf, Rect2(-6, -2.8, -2, -2.2), 2.3),
   Furniture(FurnitureKind.shelf, Rect2(-6, -0.4, -2, 0.2), 2.3),
+  Furniture(FurnitureKind.shelf, Rect2(2.6, 5.2, 6.4, 5.8), 2.3),
   Furniture(FurnitureKind.table, Rect2(-5.4, 2.6, -2.8, 4.0), 0.75),
-  Furniture(FurnitureKind.terminal, Rect2(1.2, -5.7, 3.2, -4.9), 1.0),
+  Furniture(FurnitureKind.mailDesk, Rect2(0.4, -5.75, 4.0, -4.95), 0.78),
+  Furniture(FurnitureKind.planter, Rect2(5.9, -5.6, 6.5, -5.0), 0.6),
   // Computer lab
-  Furniture(FurnitureKind.desk, Rect2(9, 2.6, 11, 3.6), 0.75),
-  Furniture(FurnitureKind.desk, Rect2(14.6, 2.6, 16.6, 3.6), 0.75),
-  Furniture(FurnitureKind.desk, Rect2(9, -3.4, 11, -2.4), 0.75),
-  Furniture(FurnitureKind.desk, Rect2(14.6, -3.4, 16.6, -2.4), 0.75),
-  Furniture(FurnitureKind.terminal, Rect2(18, -1, 18.8, 1), 1.0),
+  Furniture(FurnitureKind.desk, Rect2(11.2, -3.9, 12.1, -2.1), 0.75),
+  Furniture(FurnitureKind.desk, Rect2(11.2, 2.1, 12.1, 3.9), 0.75),
+  Furniture(FurnitureKind.desk, Rect2(16.2, -3.9, 17.1, -2.1), 0.75),
+  Furniture(FurnitureKind.desk, Rect2(16.2, 2.1, 17.1, 3.9), 0.75),
+  Furniture(FurnitureKind.serverRack, Rect2(18.1, -0.5, 18.8, 0.5), 2.1),
   // Cafeteria
   Furniture(FurnitureKind.counter, Rect2(17.4, -16, 18.4, -9), 1.1),
-  Furniture(FurnitureKind.table, Rect2(13.2, -11.2, 15, -9.8), 0.75),
-  Furniture(FurnitureKind.table, Rect2(13.2, -15.6, 15, -14.2), 0.75),
-  Furniture(FurnitureKind.terminal, Rect2(7.4, -15.6, 8.2, -14), 1.0),
+  Furniture(FurnitureKind.table, Rect2(14.4, -11.4, 16, -10), 0.75),
+  Furniture(FurnitureKind.table, Rect2(14.4, -15.4, 16, -14), 0.75),
+  Furniture(FurnitureKind.table, Rect2(8.2, -8.8, 9.8, -7.4), 0.75),
+  Furniture(FurnitureKind.kiosk, Rect2(7.3, -15.4, 7.9, -14.4), 1.0),
   // Yard
-  Furniture(FurnitureKind.planter, Rect2(2, -8.4, 3.4, -7), 0.8),
-  Furniture(FurnitureKind.planter, Rect2(2, -17, 3.4, -15.6), 0.8),
+  Furniture(FurnitureKind.gatePost, Rect2(0.3, -10.6, 0.7, -10.2), 1.25),
+  Furniture(FurnitureKind.planter, Rect2(3.4, -8.4, 4.4, -7.4), 0.6),
+  Furniture(FurnitureKind.planter, Rect2(3.4, -16.8, 4.4, -15.8), 0.6),
+  Furniture(FurnitureKind.planter, Rect2(-6, -8.2, -5, -7.2), 0.6),
+  Furniture(FurnitureKind.planter, Rect2(-6, -17, -5, -16), 0.6),
 ];
-
-/// Where the evacuee stands to use a room's puzzle screen.
-class Terminal {
-  const Terminal(this.room, this.x, this.z, this.opens);
-  final RoomId room;
-  final double x;
-  final double z;
-
-  /// The door that unlocks when this room's puzzle is solved.
-  final DoorId opens;
-}
-
-const double terminalReach = 2.2;
-
-const List<Terminal> terminals = [
-  Terminal(RoomId.library, 2.2, -4.4, DoorId.libraryLab),
-  Terminal(RoomId.lab, 17.5, 0, DoorId.labCafeteria),
-  Terminal(RoomId.cafeteria, 8.7, -14.8, DoorId.cafeteriaYard),
-];
-
-Terminal? terminalIn(RoomId room) {
-  for (final terminal in terminals) {
-    if (terminal.room == room) return terminal;
-  }
-  return null;
-}
-
-bool isAtTerminal(RoomId room, double x, double z) {
-  final terminal = terminalIn(room);
-  if (terminal == null) return false;
-  final dx = x - terminal.x;
-  final dz = z - terminal.z;
-  return dx * dx + dz * dz <= terminalReach * terminalReach;
-}
 
 /// The evacuee starts at the south end of the foyer, facing north.
 const double spawnX = 0;

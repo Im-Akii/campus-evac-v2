@@ -19,6 +19,9 @@ bool canStand(double x, double z, Set<DoorId> openDoors) {
   for (final wall in walls) {
     if (wall.overlapsCircle(x, z, playerRadius)) return false;
   }
+  for (final fence in fences) {
+    if (fence.overlapsCircle(x, z, playerRadius)) return false;
+  }
   for (final item in furniture) {
     if (item.bounds.overlapsCircle(x, z, playerRadius)) return false;
   }
