@@ -232,6 +232,69 @@ void main() {
       expect(done, ['approve Message 2']);
     });
 
+    testWidgets('the decision is in sight in a small window, at any level', (
+      tester,
+    ) async {
+      final ids = [for (var i = 1; i <= 5; i++) 'B-20$i'];
+      final incidents = {
+        RoomId.library: WardenPanel(
+          targets: [for (var i = 1; i <= 5; i++) 'Message $i'],
+          trustedDomains: [
+            for (var i = 1; i <= 5; i++) 'westhaven-services$i.test',
+          ],
+        ),
+        RoomId.lab: WardenPanel(
+          targets: [for (var i = 1; i <= 4; i++) 'PC-0$i'],
+          traffic: [
+            for (var i = 1; i <= 4; i++)
+              TrafficRow(id: 'PC-0$i', megabytes: 88),
+          ],
+        ),
+        RoomId.cafeteria: WardenPanel(
+          targets: ids,
+          sightings: [
+            for (final id in ids)
+              for (final second in [0, 45])
+                BadgeSighting(
+                  badge: id,
+                  place: 'Computer Lab',
+                  time: '14:05:10',
+                  second: second,
+                ),
+          ],
+        ),
+      };
+      for (final MapEntry(key: room, value: panel) in incidents.entries) {
+        final approved = <String>[];
+        // The space it gets in a window of 1280 by 600.
+        await show(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640, maxHeight: 390),
+              child: Incident(
+                view: gameView(
+                  role: PlayerRole.warden,
+                  mission: room,
+                  step: MissionStep.authorize,
+                  warden: panel,
+                ),
+                target: panel.targets.last,
+                onPick: (_) {},
+                onMark: (_) {},
+                onAuthorize: approved.add,
+              ),
+            ),
+          ),
+        );
+        final button = find.byType(FilledButton);
+        expect(tester.getBottomLeft(button).dy, lessThan(390));
+        await tester.tap(button);
+        expect(approved, [panel.targets.last]);
+      }
+    });
+
     testWidgets('devices on the plan can be marked', (tester) async {
       final marked = <String>[];
       await show(

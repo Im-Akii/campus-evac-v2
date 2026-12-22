@@ -13,6 +13,94 @@ String incidentTitle(RoomId room) => switch (room) {
   RoomId.yard => 'Emergency gate',
 };
 
+/// The room's incident: what it is, the evidence, and the decision.
+class Incident extends StatelessWidget {
+  const Incident({
+    super.key,
+    required this.view,
+    required this.target,
+    required this.onPick,
+    required this.onMark,
+    required this.onAuthorize,
+  });
+
+  final GameView view;
+  final String? target;
+  final ValueChanged<String> onPick;
+  final ValueChanged<String> onMark;
+  final ValueChanged<String> onAuthorize;
+
+  @override
+  Widget build(BuildContext context) {
+    final done =
+        view.step == MissionStep.secured || view.step == MissionStep.evacuate;
+    final color = done ? Sign.bright : Sign.amber;
+    final hint = view.hint;
+    final records = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(
+              done ? Icons.verified_user : Icons.warning_amber,
+              color: color,
+              size: 27,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                incidentTitle(view.missionRoom),
+                style: strong(23, color),
+              ),
+            ),
+            Text(
+              '${view.roomsSecured} / 3 secured',
+              style: strong(16, Sign.muted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(view.objective, style: strong(17)),
+        const SizedBox(height: 11),
+        Evidence(view: view, onMark: done ? null : onMark),
+        if (hint != null && !done) ...[
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_outline, color: Sign.amber, size: 20),
+              const SizedBox(width: 9),
+              Expanded(child: Text(hint, style: plain(15.5))),
+            ],
+          ),
+        ],
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // The records can scroll. The decision always stays in sight.
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+            child: records,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Decision(
+            view: view,
+            target: target,
+            onPick: onPick,
+            onAuthorize: onAuthorize,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Only the records that belong to the room being worked on.
 class Evidence extends StatelessWidget {
   const Evidence({super.key, required this.view, required this.onMark});
@@ -42,8 +130,11 @@ class Evidence extends StatelessWidget {
             onMark: onMark,
           ),
         if (sightings != null) _Sightings(sightings),
-        // The lab has its mark buttons in the table.
-        if (traffic == null && onMark != null) ...[
+        // The lab has its mark buttons in the table. Once the evacuee has
+        // acted, there is nothing left to find.
+        if (traffic == null &&
+            onMark != null &&
+            view.step != MissionStep.authorize) ...[
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -140,22 +231,39 @@ class _Domains extends StatelessWidget {
   final List<String> domains;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      // A long list goes side by side where there is space for it.
+      final columns = domains.length > 3 && box.maxWidth > 480 ? 2 : 1;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Heading('Trusted domains. Real campus mail uses only these.'),
+          for (var first = 0; first < domains.length; first += columns)
+            Container(
+              decoration: _rule,
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: [
+                  for (var i = first; i < first + columns; i++)
+                    Expanded(
+                      child: i < domains.length
+                          ? _domain(domains[i])
+                          : const SizedBox.shrink(),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _domain(String domain) => Row(
     children: [
-      const _Heading('Trusted domains. Real campus mail uses only these.'),
-      for (final domain in domains)
-        Container(
-          decoration: _rule,
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(
-            children: [
-              const Icon(Icons.check_circle, color: Sign.bright, size: 19),
-              const SizedBox(width: 10),
-              Expanded(child: Text(domain, style: strong(18))),
-            ],
-          ),
-        ),
+      const Icon(Icons.check_circle, color: Sign.bright, size: 19),
+      const SizedBox(width: 10),
+      Expanded(child: Text(domain, style: strong(18))),
     ],
   );
 }
@@ -249,50 +357,57 @@ class _Sightings extends StatelessWidget {
     for (final sighting in sightings) {
       byBadge.putIfAbsent(sighting.badge, () => []).add(sighting);
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Heading('Where the door cameras saw each badge'),
-        for (final MapEntry(key: badge, value: seen) in byBadge.entries)
-          Container(
-            decoration: _rule,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                SizedBox(width: 72, child: Text(badge, style: strong(18))),
-                Expanded(child: _place(seen.first)),
-                const Icon(
-                  Icons.arrow_forward,
-                  color: Sign.muted,
-                  size: 18,
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Place and time share a line where there is space for both.
+        final oneLine = box.maxWidth > 540;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _Heading('Where the door cameras saw each badge'),
+            for (final MapEntry(key: badge, value: seen) in byBadge.entries)
+              Container(
+                decoration: _rule,
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    SizedBox(width: 72, child: Text(badge, style: strong(18))),
+                    Expanded(child: _seen(seen.first, oneLine: oneLine)),
+                    const Icon(
+                      Icons.arrow_forward,
+                      color: Sign.muted,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: _seen(seen.last, oneLine: oneLine)),
+                    SizedBox(
+                      width: 88,
+                      child: Text(
+                        '${seen.last.second - seen.first.second} s apart',
+                        textAlign: TextAlign.right,
+                        style: strong(16),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(child: _place(seen.last)),
-                SizedBox(
-                  width: 92,
-                  child: Text(
-                    '${seen.last.second - seen.first.second} s apart',
-                    textAlign: TextAlign.right,
-                    style: strong(16),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
+              ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _place(BadgeSighting sighting) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        sighting.place,
-        style: strong(16),
-        overflow: TextOverflow.ellipsis,
-      ),
-      Text(sighting.time, style: plain(14, Sign.muted)),
-    ],
+  Widget _seen(BadgeSighting sighting, {required bool oneLine}) => Text.rich(
+    TextSpan(
+      text: sighting.place,
+      style: strong(16),
+      children: [
+        TextSpan(
+          text: '${oneLine ? '  ' : '\n'}${sighting.time}',
+          style: plain(14, Sign.muted),
+        ),
+      ],
+    ),
   );
 }
 

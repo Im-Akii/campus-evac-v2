@@ -130,12 +130,15 @@ class _WardenDeskState extends State<WardenDesk> {
       connection: widget.connection,
       campus: widget.campus,
     );
-    final incident = _Incident(
-      view: view,
-      target: _target,
-      onPick: _pick,
-      onMark: _mark,
-      onAuthorize: _authorize,
+    final incident = _Panel(
+      padding: EdgeInsets.zero,
+      child: Incident(
+        view: view,
+        target: _target,
+        onPick: _pick,
+        onMark: _mark,
+        onAuthorize: _authorize,
+      ),
     );
     return ColoredBox(
       color: Sign.night,
@@ -181,10 +184,7 @@ class _WardenDeskState extends State<WardenDesk> {
                                 // the camera gets the rest.
                                 ConstrainedBox(
                                   constraints: BoxConstraints(
-                                    maxHeight: math.max(
-                                      200,
-                                      side.maxHeight - 170,
-                                    ),
+                                    maxHeight: side.maxHeight * 0.76,
                                   ),
                                   child: incident,
                                 ),
@@ -458,88 +458,4 @@ class _NoPicture extends StatelessWidget {
     color: Sign.night,
     child: Center(child: Text(text, style: strong(16, Sign.muted))),
   );
-}
-
-/// The room's incident: what it is, the evidence, and the decision.
-class _Incident extends StatelessWidget {
-  const _Incident({
-    required this.view,
-    required this.target,
-    required this.onPick,
-    required this.onMark,
-    required this.onAuthorize,
-  });
-
-  final GameView view;
-  final String? target;
-  final ValueChanged<String> onPick;
-  final ValueChanged<String> onMark;
-  final ValueChanged<String> onAuthorize;
-
-  @override
-  Widget build(BuildContext context) {
-    final done =
-        view.step == MissionStep.secured || view.step == MissionStep.evacuate;
-    final color = done ? Sign.bright : Sign.amber;
-    final hint = view.hint;
-    return _Panel(
-      padding: EdgeInsets.zero,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  done ? Icons.verified_user : Icons.warning_amber,
-                  color: color,
-                  size: 27,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    incidentTitle(view.missionRoom),
-                    style: strong(23, color),
-                  ),
-                ),
-                Text(
-                  '${view.roomsSecured} / 3 secured',
-                  style: strong(16, Sign.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(view.objective, style: strong(17)),
-            const SizedBox(height: 11),
-            Evidence(view: view, onMark: done ? null : onMark),
-            if (hint != null && !done) ...[
-              const SizedBox(height: 11),
-              IntrinsicHeight(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.lightbulb_outline,
-                      color: Sign.amber,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(child: Text(hint, style: plain(15.5))),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Decision(
-              view: view,
-              target: target,
-              onPick: onPick,
-              onAuthorize: onAuthorize,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
