@@ -396,29 +396,31 @@ class _Camera extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ColorFiltered(
-              colorFilter: _grey,
-              child: LayoutBuilder(
-                builder: (context, box) => SceneView(
-                  campus.scene,
-                  maxFrameRate: cameraFrameRate,
-                  onTick: (_, seconds) {
-                    final view = connection.view!;
-                    campus.update(
-                      seconds,
-                      view,
-                      room: view.evacueeRoom,
-                      throughCamera: true,
-                    );
-                  },
-                  cameraBuilder: (_) => campus.securityCamera(
-                    connection.view!.evacueeRoom,
-                    aspect: box.maxWidth / math.max(1, box.maxHeight),
-                  ),
-                  loadingBuilder: (context, progress) =>
-                      const _NoPicture('Camera starting'),
-                  errorBuilder: (context, error, retry) => const _NoPicture(
-                    'Camera offline. The plan still shows where they are.',
+            RepaintBoundary(
+              child: ColorFiltered(
+                colorFilter: _grey,
+                child: LayoutBuilder(
+                  builder: (context, box) => SceneView(
+                    campus.scene,
+                    maxFrameRate: cameraFrameRate,
+                    onTick: (_, seconds) {
+                      final view = connection.view!;
+                      campus.update(
+                        seconds,
+                        view,
+                        room: view.evacueeRoom,
+                        throughCamera: true,
+                      );
+                    },
+                    cameraBuilder: (_) => campus.securityCamera(
+                      connection.view!.evacueeRoom,
+                      aspect: box.maxWidth / math.max(1, box.maxHeight),
+                    ),
+                    loadingBuilder: (context, progress) =>
+                        const _NoPicture('Camera starting'),
+                    errorBuilder: (context, error, retry) => const _NoPicture(
+                      'Camera offline. The plan still shows where they are.',
+                    ),
                   ),
                 ),
               ),

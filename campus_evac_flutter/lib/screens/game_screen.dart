@@ -144,36 +144,17 @@ class _GameScreenState extends State<GameScreen> {
   );
 
   Widget _buildGame(GameConnection active) {
-    Widget controls(GameView view) => SeatControls(
-      view: view,
-      onHint: _askHint,
-      onSwitch: _solo ? _switchSeat : null,
-    );
     final view = active.view!;
     return Stack(
       fit: StackFit.expand,
       children: [
         // Both seats stay mounted when playing alone, so switching is instant.
         for (final seat in _seats)
-          Offstage(
+          _Seat(
             key: ValueKey(seat.ticket.token),
-            offstage: seat != active,
-            child: TickerMode(
-              enabled: seat == active,
-              child: seat.view!.role == PlayerRole.evacuee
-                  ? EvacueeView(
-                      connection: seat,
-                      campus: _campus,
-                      active: seat == active,
-                      controls: controls(seat.view!),
-                    )
-                  : WardenDesk(
-                      connection: seat,
-                      campus: _campus,
-                      active: seat == active,
-                      controls: controls(seat.view!),
-                    ),
-            ),
+            connection: seat,
+            active: seat == active,
+            build: () => _buildSeat(seat, active: seat == active),
           ),
         SafeArea(
           child: Align(
@@ -192,6 +173,65 @@ class _GameScreenState extends State<GameScreen> {
             '${view.rejoinSecondsLeft?.ceil() ?? 0} seconds.',
           ),
       ],
+    );
+  }
+
+  Widget _buildSeat(GameConnection seat, {required bool active}) {
+    final view = seat.view!;
+    final controls = SeatControls(
+      view: view,
+      onHint: _askHint,
+      onSwitch: _solo ? _switchSeat : null,
+    );
+    return view.role == PlayerRole.evacuee
+        ? EvacueeView(
+            connection: seat,
+            campus: _campus,
+            active: active,
+            controls: controls,
+          )
+        : WardenDesk(
+            connection: seat,
+            campus: _campus,
+            active: active,
+            controls: controls,
+          );
+  }
+}
+
+/// One seat of the game. It is drawn again when something changes for that
+/// seat, and left alone while the player looks at the other one.
+class _Seat extends StatefulWidget {
+  const _Seat({
+    super.key,
+    required this.connection,
+    required this.active,
+    required this.build,
+  });
+
+  final GameConnection connection;
+  final bool active;
+  final Widget Function() build;
+
+  @override
+  State<_Seat> createState() => _SeatState();
+}
+
+class _SeatState extends State<_Seat> {
+  Widget? _drawn;
+  (bool active, GameView? view, bool online)? _drawnFor;
+
+  @override
+  Widget build(BuildContext context) {
+    final seat = widget.connection;
+    final now = (widget.active, seat.view, seat.online);
+    if (now != _drawnFor && (widget.active || _drawnFor?.$1 != false)) {
+      _drawnFor = now;
+      _drawn = widget.build();
+    }
+    return Offstage(
+      offstage: !widget.active,
+      child: TickerMode(enabled: widget.active, child: _drawn!),
     );
   }
 }
