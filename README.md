@@ -28,6 +28,10 @@ one. Both see the clues for their own seat only. A wrong choice brings the smoke
 closer and keeps the same puzzle. Every new game has new names, numbers and
 answers.
 
+If a player drops out, the game stops for up to 10 seconds. The app rejoins by
+itself, also after reloading the page. If nobody comes back in that time, the
+game ends.
+
 **Controls:** WASD to walk, drag or arrow keys to look, E to use what is in
 front of you, H for a hint, M for sound, Tab to change seats when playing alone.
 
@@ -82,7 +86,8 @@ Open http://localhost:8082. Use two tabs for two players, or choose
 
 `--wasm` builds the app twice. Chrome and Edge run the WebAssembly version, and
 other browsers get the JavaScript one. On a laptop with Intel Iris Xe graphics,
-at the same resolution, they drew 54 and 38 frames per second.
+at the same full resolution, they drew 54 and 38 frames per second. In a game,
+where the resolution adjusts itself, both draw 57 to 60.
 
 After changing a `.spy.yaml` model or an endpoint, run `serverpod generate` in
 `campus_evac_server`.
@@ -108,8 +113,10 @@ each player was sent. It needs Node 22 or newer, Chrome and a running server:
 
     node e2e/playthrough.mjs                     two players in two windows
     node e2e/playthrough.mjs --solo --mistakes   one player, some wrong choices
+    node e2e/playthrough.mjs --lose              out of air
+    node e2e/rejoin.mjs                          dropping out and coming back
 
-The other options are listed at the top of that file.
+The other options are listed at the top of each file.
 
 ## Deploy to Serverpod Cloud
 
