@@ -2,6 +2,9 @@
 !web/app/
 !web/app/**
 
+# Browsers get Flutter's drawing engine from Google, not from here.
+web/app/canvaskit/
+
 # Serverpod Cloud manages passwords and configuration itself.
 config/
 test/
