@@ -33,6 +33,23 @@ extension SignText on TextStyle {
   TextStyle get sign => GoogleFonts.overpass(textStyle: this);
 }
 
+/// Overpass descends from the lettering on road signs. [strong] text is for
+/// what matters, [plain] text for the rest.
+TextStyle strong(double size, [Color color = Sign.text]) => TextStyle(
+  fontSize: size,
+  fontWeight: FontWeight.w700,
+  color: color,
+  height: 1.25,
+  fontFeatures: steadyDigits,
+).sign;
+
+TextStyle plain(double size, [Color color = Sign.text]) => TextStyle(
+  fontSize: size,
+  color: color,
+  height: 1.35,
+  fontFeatures: steadyDigits,
+).sign;
+
 ThemeData buildTheme() {
   final base = ThemeData(
     brightness: Brightness.dark,
@@ -49,7 +66,6 @@ ThemeData buildTheme() {
     ),
     scaffoldBackgroundColor: Sign.night,
   );
-  // Overpass descends from the lettering on road signs.
   final text = GoogleFonts.overpassTextTheme(
     base.textTheme,
   ).apply(bodyColor: Sign.text, displayColor: Sign.text);
