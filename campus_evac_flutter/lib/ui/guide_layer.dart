@@ -1,0 +1,179 @@
+import 'dart:math' as math;
+
+import 'package:flutter_scene/scene.dart' show PerspectiveCamera;
+import 'package:vector_math/vector_math.dart' as vm;
+
+import 'material.dart';
+import 'theme.dart';
+
+/// Something to point at in the 3D view. The warden's marks are amber with a
+/// pin, the way to go is green with an arrow.
+class GuideMarker {
+  const GuideMarker(this.label, this.at, this.distance, {required this.mark});
+
+  final String label;
+  final vm.Vector3 at;
+  final double distance;
+  final bool mark;
+}
+
+/// What the markers and the crosshair look like in this frame.
+class GuideFrame {
+  const GuideFrame(this.camera, this.markers, {required this.aiming});
+
+  final PerspectiveCamera camera;
+  final List<GuideMarker> markers;
+
+  /// Whether the crosshair is on something the evacuee can use.
+  final bool aiming;
+}
+
+/// Draws the markers over the 3D view. It repaints with every frame without
+/// rebuilding any widgets.
+class GuidePainter extends CustomPainter {
+  GuidePainter(this.frame) : super(repaint: frame);
+
+  final ValueNotifier<GuideFrame?> frame;
+
+  /// Laid out labels, kept because they rarely change from frame to frame.
+  final Map<String, TextPainter> _labels = {};
+
+  static const _side = 74.0;
+  static const _top = 96.0;
+  static const _bottom = 190.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final now = frame.value;
+    if (now == null || size.shortestSide < 200) return;
+    _crosshair(canvas, size.center(Offset.zero), now.aiming);
+    if (_labels.length > 60) {
+      for (final label in _labels.values) {
+        label.dispose();
+      }
+      _labels.clear();
+    }
+    for (final marker in now.markers) {
+      _marker(canvas, size, now.camera, marker);
+    }
+  }
+
+  void _crosshair(Canvas canvas, Offset center, bool aiming) {
+    final paint = Paint()
+      ..color = aiming ? Sign.bright : Colors.white.withValues(alpha: 0.75)
+      ..strokeWidth = 2;
+    for (final way in const [
+      Offset(1, 0),
+      Offset(-1, 0),
+      Offset(0, 1),
+      Offset(0, -1),
+    ]) {
+      canvas.drawLine(
+        center + way * (aiming ? 6 : 4),
+        center + way * (aiming ? 13 : 10),
+        paint,
+      );
+    }
+  }
+
+  void _marker(
+    Canvas canvas,
+    Size size,
+    PerspectiveCamera camera,
+    GuideMarker marker,
+  ) {
+    final box = vm.Vector2(size.width, size.height);
+    final forward = (camera.target - camera.position)..normalize();
+    final right = forward.cross(vm.Vector3(0, 1, 0))..normalize();
+    final up = right.cross(forward);
+    final to = marker.at - camera.position;
+    final ahead = to.dot(forward);
+    final sideways = to.dot(right);
+    final half = math.tan(camera.fovRadiansY / 2);
+    var x = box.x / 2;
+    var y = box.y / 2;
+    var pointing = 0;
+    if (ahead > 0.2) {
+      x += sideways / ahead / half * box.y / 2;
+      y -= to.dot(up) / ahead / half * box.y / 2;
+    }
+    // Out of view, it waits at the edge on the side to turn to.
+    if (ahead <= 0.2 || x < _side || x > box.x - _side) {
+      pointing = sideways < 0 ? -1 : 1;
+      x = pointing < 0 ? _side : box.x - _side;
+      y = ahead > 0.2 ? y : box.y * 0.45;
+    }
+    y = y.clamp(_top, math.max(_top, box.y - _bottom));
+
+    final color = marker.mark ? Sign.amber : Sign.bright;
+    final label = _label(
+      '${marker.label}  ${marker.distance.round()} m',
+      marker.mark ? Icons.place : Icons.directions_run,
+      color,
+    );
+    final pill = Rect.fromCenter(
+      center: Offset(x, y),
+      width: label.width + 24,
+      height: label.height + 12,
+    );
+    // Near the edge, the pill grows towards the middle of the view.
+    final shifted = pill.translate(
+      math.max(0, 12 - pill.left) - math.max(0, pill.right - box.x + 12),
+      0,
+    );
+    final shape = RRect.fromRectAndRadius(shifted, const Radius.circular(7));
+    canvas
+      ..drawRRect(shape, Paint()..color = Sign.night.withValues(alpha: 0.85))
+      ..drawRRect(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = color,
+      );
+    label.paint(canvas, shifted.topLeft + const Offset(12, 7));
+
+    final arrow = Path();
+    if (pointing == 0) {
+      arrow
+        ..moveTo(x - 9, shifted.bottom + 5)
+        ..lineTo(x + 9, shifted.bottom + 5)
+        ..lineTo(x, shifted.bottom + 18);
+    } else {
+      final edge = pointing < 0 ? shifted.left : shifted.right;
+      final middle = shifted.bottom + 13;
+      final from = pointing < 0 ? edge + 22 : edge - 22;
+      arrow
+        ..moveTo(from, middle - 8)
+        ..lineTo(from, middle + 8)
+        ..lineTo(from + pointing * 14, middle);
+    }
+    canvas.drawPath(arrow..close(), Paint()..color = color);
+  }
+
+  TextPainter _label(String text, IconData icon, Color color) =>
+      _labels.putIfAbsent(
+        '$text$color',
+        () => TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(
+            children: [
+              TextSpan(
+                text: '${String.fromCharCode(icon.codePoint)} ',
+                style: TextStyle(
+                  fontFamily: icon.fontFamily,
+                  package: icon.fontPackage,
+                  fontSize: 17,
+                  color: color,
+                  height: 1,
+                ),
+              ),
+              TextSpan(text: text, style: strong(15.5, color)),
+            ],
+          ),
+        )..layout(),
+      );
+
+  @override
+  bool shouldRepaint(GuidePainter old) => old.frame != frame;
+}
