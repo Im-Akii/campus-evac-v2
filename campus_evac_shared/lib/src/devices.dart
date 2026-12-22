@@ -27,7 +27,7 @@ class Device {
   /// How close the evacuee must be to use it. The directory is a big board,
   /// which people read from further away.
   double get reach =>
-      kind == DeviceKind.directory ? deviceReach + 0.9 : deviceReach;
+      kind == DeviceKind.directory ? deviceReach + 0.7 : deviceReach;
 
   double distanceSquared(double x, double z) {
     final dx = x - this.x;
@@ -40,7 +40,7 @@ class Device {
 }
 
 /// How close the evacuee must be to use most devices.
-const double deviceReach = 1.9;
+const double deviceReach = 2.2;
 
 /// The server allows a little more, because the last position it heard is up to
 /// a tenth of a second old.
