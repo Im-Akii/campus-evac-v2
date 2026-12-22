@@ -1,0 +1,33 @@
+name: _
+publish_to: none
+
+environment:
+  sdk: '^3.12.2'
+
+workspace:
+  - campus_evac_shared
+  - campus_evac_client
+  - campus_evac_server
+  - campus_evac_flutter
+
+
+# Lighting the game never uses is compiled out of the 3D shaders. This makes
+# builds, the download and the first frame quicker. Turn a line back on before
+# using that feature, or the scene draws without it.
+hooks:
+  user_defines:
+    flutter_scene:
+      shader_variants_app: campus_evac
+      lighting_features:
+        irradiance_field: false
+        rect_area_lights: false
+        environment_blending: false
+        parallax_reflection: false
+        ambient_occlusion: false
+        advanced_ambient_occlusion: false
+        point_shadows: false
+        spot_shadows: false
+        pcss_shadows: false
+        bilinear_shadows: false
+        variance_shadows: false
+        shadow_transmission: false
