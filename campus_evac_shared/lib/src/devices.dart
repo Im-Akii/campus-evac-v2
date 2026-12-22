@@ -24,6 +24,11 @@ class Device {
   final double y;
   final double z;
 
+  /// How close the evacuee must be to use it. The directory is a big board,
+  /// which people read from further away.
+  double get reach =>
+      kind == DeviceKind.directory ? deviceReach + 0.9 : deviceReach;
+
   double distanceSquared(double x, double z) {
     final dx = x - this.x;
     final dz = z - this.z;
@@ -34,7 +39,7 @@ class Device {
       distanceSquared(x, z) <= distance * distance;
 }
 
-/// How close the evacuee must be to use a device.
+/// How close the evacuee must be to use most devices.
 const double deviceReach = 1.9;
 
 /// The server allows a little more, because the last position it heard is up to
@@ -80,10 +85,10 @@ const List<Device> devices = [
   Device('Gate release', DeviceKind.gateRelease, RoomId.yard, 0.5, 1.3, -10.4),
 ];
 
-/// Whether somebody standing here can use [device]. Being near it on the other
-/// side of a wall does not count.
-bool canUse(Device device, double x, double z, {double reach = deviceReach}) =>
-    roomAt(x, z) == device.room && device.isWithin(reach, x, z);
+/// Whether somebody standing here can use [device], or is within [reach] of it.
+/// Being near it on the other side of a wall does not count.
+bool canUse(Device device, double x, double z, {double? reach}) =>
+    roomAt(x, z) == device.room && device.isWithin(reach ?? device.reach, x, z);
 
 Device? deviceById(String id) =>
     devices.where((device) => device.id == id).firstOrNull;
