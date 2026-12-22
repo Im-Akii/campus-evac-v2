@@ -16,15 +16,51 @@ void play(Cue cue) {
   if (_audio.state == 'suspended') _audio.resume().toDart.ignore();
   switch (cue) {
     case Cue.step:
-      _thud(volume: 0.10 + Random().nextDouble() * 0.05);
-    case Cue.right:
-      _tone(587, 587, length: 0.16);
-      _tone(880, 880, after: 0.13, length: 0.34);
+      _thud(volume: 0.08 + Random().nextDouble() * 0.04);
+    case Cue.press:
+      _tone(620, 700, length: 0.06, volume: 0.05);
+    case Cue.scan:
+      _tone(980, 980, length: 0.09, volume: 0.07, shape: 'sine');
+      _tone(1310, 1310, after: 0.1, length: 0.12, volume: 0.07, shape: 'sine');
+    case Cue.mark:
+      _tone(880, 1175, length: 0.16, volume: 0.07, shape: 'sine');
+    case Cue.yourTurn:
+      _tone(660, 660, length: 0.1, volume: 0.07, shape: 'sine');
+      _tone(660, 660, after: 0.16, length: 0.14, volume: 0.07, shape: 'sine');
+    case Cue.secured:
+      _tone(587, 587, length: 0.16, volume: 0.1);
+      _tone(880, 880, after: 0.13, length: 0.34, volume: 0.1);
     case Cue.wrong:
-      _tone(170, 95, length: 0.5, volume: 0.16, shape: 'sawtooth');
-      _thud(volume: 0.5);
+      _tone(170, 95, length: 0.45, volume: 0.12, shape: 'sawtooth');
+      _thud(volume: 0.4);
+    case Cue.isolated:
+      // A machine that winds down.
+      _tone(520, 60, length: 0.7, volume: 0.09, shape: 'sawtooth');
+      _thud(volume: 0.3);
+    case Cue.revoked:
+      for (var i = 0; i < 3; i++) {
+        _tone(740 - i * 150, 700 - i * 150, after: i * 0.09, length: 0.08);
+      }
+    case Cue.gate:
+      _thud(volume: 0.6);
+      _tone(196, 294, length: 0.6, volume: 0.09);
+    case Cue.alarm:
+      // Three soft swells, then quiet again, so the players can talk.
+      for (var i = 0; i < 3; i++) {
+        _tone(
+          480,
+          640,
+          after: i * 0.62,
+          length: 0.55,
+          volume: 0.045,
+          shape: 'sine',
+        );
+      }
+    case Cue.lowAir:
+      _tone(330, 300, length: 0.18, volume: 0.09, shape: 'sine');
+      _tone(330, 300, after: 0.26, length: 0.18, volume: 0.09, shape: 'sine');
     case Cue.tick:
-      _tone(1150, 1100, length: 0.05, volume: 0.07);
+      _tone(1150, 1100, length: 0.05, volume: 0.06);
     case Cue.escaped:
       for (final (i, note) in const [523.0, 659.0, 784.0, 1047.0].indexed) {
         _tone(note, note, after: i * 0.13, length: i == 3 ? 0.9 : 0.22);
