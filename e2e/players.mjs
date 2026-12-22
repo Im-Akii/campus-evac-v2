@@ -21,7 +21,8 @@ export async function test({ url, shots, js, scale = 1, size = '1366x700' }, pla
       const page = await chrome.open(url, { wasm: !js });
       pages.push(page);
       await page.until(() => page.place('Create a room'), 'the menu', 30000);
-      await sleep(400);
+      // It can take a moment more to draw what it just described.
+      await sleep(1500);
       await page.shot(shots, shot);
       return page;
     });
@@ -49,9 +50,16 @@ export async function createRoom(page) {
 
 export async function joinRoom(page, code) {
   const field = await page.until(() => page.box('input'), 'the code field');
-  await page.clickAt(field.x, field.y);
-  await sleep(300);
+  await page.until(async () => {
+    await page.clickAt(field.x, field.y);
+    await sleep(300);
+    return page.js(`document.activeElement?.tagName === 'INPUT'`);
+  }, 'the code field to take keys');
   await page.type(code);
+  await page.until(
+    () => page.js(`document.activeElement?.value === '${code}'`),
+    'the code in the field',
+  );
   await page.click('Join room');
   await page.until(() => page.view('warden'), 'the second seat');
 }
