@@ -187,7 +187,10 @@ class _DeviceLayout extends MultiChildLayoutDelegate {
         device.id,
         Offset(
           left.clamp(0, math.max(0, size.width - child.width)),
-          (at.dy - child.height / 2).clamp(0, size.height - child.height),
+          (device.kind == DeviceKind.gateRelease
+                  ? at.dy + 0.3 * scale
+                  : at.dy - child.height / 2)
+              .clamp(0, size.height - child.height),
         ),
       );
     }
@@ -229,7 +232,11 @@ class _DeviceButton extends StatelessWidget {
                 color: marked ? Sign.night : Sign.bright,
               ),
               const SizedBox(width: 3),
-              Text(id, style: strong(13, marked ? Sign.night : Sign.text)),
+              Text(
+                id,
+                semanticsLabel: marked ? 'Remove the marker: $id' : 'Mark $id',
+                style: strong(13, marked ? Sign.night : Sign.text),
+              ),
             ],
           ),
         ),
@@ -281,11 +288,11 @@ class _Legend extends StatelessWidget {
 
 /// Where each room's name goes, clear of its furniture and devices.
 const _labels = {
-  RoomId.foyer: Offset(0.9, 11.2),
+  RoomId.foyer: Offset(2.3, 9.7),
   RoomId.library: Offset(2.6, 1.9),
   RoomId.lab: Offset(15.5, 1.1),
   RoomId.cafeteria: Offset(10.5, -10.3),
-  RoomId.yard: Offset(3.6, -13.6),
+  RoomId.yard: Offset(-2.9, -15.4),
 };
 
 class _BuildingPainter extends CustomPainter {
@@ -443,7 +450,10 @@ class _BuildingPainter extends CustomPainter {
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
       text: TextSpan(
-        text: room.label,
+        // The fence leaves too little width for the yard's name in one line.
+        text: room == RoomId.yard
+            ? room.label.replaceFirst(' ', '\n')
+            : room.label,
         style: strong(
           math.max(12, 0.95 * scale),
           room == focus ? Sign.bright : Sign.pale,
