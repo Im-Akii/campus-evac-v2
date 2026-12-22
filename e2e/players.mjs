@@ -12,9 +12,9 @@ export function check(what, passed, detail = '') {
 
 /// Runs [play] in a new Chrome, reports what went wrong inside its pages, and
 /// ends the program. [play] is given a way to open the game, up to the menu.
-export async function test({ url, shots, js, scale = 1, size = '1366x700' }, play) {
-  const [width, height] = size.split('x').map(Number);
-  const chrome = await launch({ width, height, scale: Number(scale) });
+export async function test({ url, shots, js, scale = 1, size, phone }, play) {
+  const [width, height] = (size ?? (phone ? '390x844' : '1366x700')).split('x').map(Number);
+  const chrome = await launch({ width, height, scale: Number(scale), phone });
   const pages = [];
   try {
     await play(async (shot) => {
@@ -71,7 +71,7 @@ export const reach = (page, role, test, what, limit) =>
     return view && test(view) && view;
   }, what, limit);
 
-/// Walks and looks around with the keyboard and the mouse.
+/// Walks and looks around with the keyboard and the mouse, or with a finger.
 export class Evacuee {
   constructor(page) {
     this.page = page;
@@ -93,11 +93,12 @@ export class Evacuee {
       if (turn > Math.PI) turn -= 2 * Math.PI;
       if (turn < -Math.PI) turn += 2 * Math.PI;
       if (Math.abs(turn) < 0.05) return;
-      let left = turn / 0.0042;
       const { page } = this;
+      let left = turn / page.turning;
       const y = page.height * 0.36;
+      const reach = Math.min(560, page.width * 0.8);
       while (Math.abs(left) > 1) {
-        const step = Math.max(-560, Math.min(560, left));
+        const step = Math.max(-reach, Math.min(reach, left));
         const from = page.width / 2 - step / 2;
         await page.mouse('mouseMoved', from, y);
         await page.mouse('mousePressed', from, y);

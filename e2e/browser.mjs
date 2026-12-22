@@ -76,7 +76,7 @@ const codes = {
   ...Object.fromEntries([...'12345'].map((c) => [`Digit${c}`, c.charCodeAt(0)])),
 };
 
-export async function launch({ width = 1366, height = 700, scale = 1 } = {}) {
+export async function launch({ width = 1366, height = 700, scale = 1, phone = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'campus-evac-'));
   const port = 9300 + Math.floor(Math.random() * 500);
   const chrome = spawn(
@@ -122,7 +122,7 @@ export async function launch({ width = 1366, height = 700, scale = 1 } = {}) {
       });
       const tabs = await fetch(at).then((r) => r.json());
       const { webSocketDebuggerUrl } = tabs.find((tab) => tab.id === targetId);
-      const page = new Page(await connect(webSocketDebuggerUrl), width, height);
+      const page = new (phone ? Phone : Page)(await connect(webSocketDebuggerUrl), width, height);
       await page.start(url, { scale, semantics, wasm });
       return page;
     },
@@ -166,6 +166,11 @@ async function connect(url) {
 }
 
 class Page {
+  mobile = false;
+
+  /// How far the view turns for each pixel of a drag, in radians.
+  turning = 0.0042;
+
   constructor(link, width, height) {
     this.link = link;
     this.width = width;
@@ -197,7 +202,7 @@ class Page {
       width: this.width,
       height: this.height,
       deviceScaleFactor: scale,
-      mobile: false,
+      mobile: this.mobile,
     });
     // Keys reach the page even when another window is in front.
     await send('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -373,5 +378,55 @@ class Page {
       };
       requestAnimationFrame(next);
     })`);
+  }
+}
+
+/// A page on a phone. It has no keys and no mouse, so everything they do is
+/// done with one finger, on what is there to touch.
+class Phone extends Page {
+  mobile = true;
+  turning = 0.0063;
+
+  async start(url, options) {
+    const { send } = this.link;
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await send('Emulation.setUserAgentOverride', {
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+      platform: 'Linux armv81',
+    });
+    await super.start(url, options);
+  }
+
+  async mouse(type, x, y, held = false) {
+    if (type === 'mouseMoved' && !held) return;
+    const touches = { mousePressed: 'touchStart', mouseMoved: 'touchMove', mouseReleased: 'touchEnd' };
+    await this.link.send('Input.dispatchTouchEvent', {
+      type: touches[type],
+      touchPoints: type === 'mouseReleased' ? [] : [{ x, y }],
+    });
+  }
+
+  /// Walking is pushing the pad to its top edge.
+  async key(type) {
+    if (type === 'keyUp') return this.mouse('mouseReleased');
+    const { x, y } = await this.until(() => this.box('flt-semantics', 'Walk'), 'the pad');
+    await this.mouse('mousePressed', x, y - 50);
+    await this.mouse('mouseMoved', x, y - 60, true);
+  }
+
+  async press(code) {
+    const names = {
+      Tab: ['Security desk', 'Evacuee'],
+      KeyE: ['Close', 'Pick up', 'Scan', 'Open', 'Inspect', 'Read', 'Request'],
+      KeyM: ['Sound', 'Muted'],
+    }[code];
+    const at = await this.until(async () => {
+      for (const name of names) {
+        const box = await this.box('flt-semantics[role=button]', name);
+        if (box) return box;
+      }
+    }, `a button for ${code}`);
+    await this.clickAt(at.x, at.y);
   }
 }

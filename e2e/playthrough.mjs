@@ -11,6 +11,7 @@
 //   node playthrough.mjs --level specialist    recruit, standard, specialist
 //   node playthrough.mjs --js                  the version for older browsers
 //   node playthrough.mjs --size 1280x600       in a window of this size
+//   node playthrough.mjs --solo --phone        on a phone, with one finger
 import { parseArgs } from 'node:util';
 
 import { sleep } from './browser.mjs';
@@ -26,7 +27,8 @@ const { values: options } = parseArgs({
     level: { type: 'string', default: 'recruit' },
     scale: { type: 'string', default: '1' },
     js: { type: 'boolean', default: false },
-    size: { type: 'string', default: '1366x700' },
+    size: { type: 'string' },
+    phone: { type: 'boolean', default: false },
   },
 });
 
