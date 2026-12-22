@@ -12,6 +12,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 
+/// A message at the mail terminal. Only ever sent to the evacuee.
 abstract class EmailClue
     implements _is.SerializableModel, _is.ProtocolSerialization {
   EmailClue._({
@@ -19,7 +20,7 @@ abstract class EmailClue
     required this.senderName,
     required this.senderAddress,
     required this.subject,
-    required this.body,
+    required this.preview,
   });
 
   factory EmailClue({
@@ -27,7 +28,7 @@ abstract class EmailClue
     required String senderName,
     required String senderAddress,
     required String subject,
-    required String body,
+    required String preview,
   }) = _EmailClueImpl;
 
   factory EmailClue.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -36,7 +37,7 @@ abstract class EmailClue
       senderName: jsonSerialization['senderName'] as String,
       senderAddress: jsonSerialization['senderAddress'] as String,
       subject: jsonSerialization['subject'] as String,
-      body: jsonSerialization['body'] as String,
+      preview: jsonSerialization['preview'] as String,
     );
   }
 
@@ -48,7 +49,7 @@ abstract class EmailClue
 
   String subject;
 
-  String body;
+  String preview;
 
   /// Returns a shallow copy of this [EmailClue]
   /// with some or all fields replaced by the given arguments.
@@ -58,7 +59,7 @@ abstract class EmailClue
     String? senderName,
     String? senderAddress,
     String? subject,
-    String? body,
+    String? preview,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -68,7 +69,7 @@ abstract class EmailClue
       'senderName': senderName,
       'senderAddress': senderAddress,
       'subject': subject,
-      'body': body,
+      'preview': preview,
     };
   }
 
@@ -80,7 +81,7 @@ abstract class EmailClue
       'senderName': senderName,
       'senderAddress': senderAddress,
       'subject': subject,
-      'body': body,
+      'preview': preview,
     };
   }
 
@@ -96,13 +97,13 @@ class _EmailClueImpl extends EmailClue {
     required String senderName,
     required String senderAddress,
     required String subject,
-    required String body,
+    required String preview,
   }) : super._(
          id: id,
          senderName: senderName,
          senderAddress: senderAddress,
          subject: subject,
-         body: body,
+         preview: preview,
        );
 
   /// Returns a shallow copy of this [EmailClue]
@@ -114,14 +115,14 @@ class _EmailClueImpl extends EmailClue {
     String? senderName,
     String? senderAddress,
     String? subject,
-    String? body,
+    String? preview,
   }) {
     return EmailClue(
       id: id ?? this.id,
       senderName: senderName ?? this.senderName,
       senderAddress: senderAddress ?? this.senderAddress,
       subject: subject ?? this.subject,
-      body: body ?? this.body,
+      preview: preview ?? this.preview,
     );
   }
 }

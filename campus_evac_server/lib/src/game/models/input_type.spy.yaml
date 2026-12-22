@@ -2,7 +2,16 @@ enum: InputType
 serialized: byName
 values:
   - move
-  - answer
+  ### The evacuee picks up the access card.
+  - takeCard
+  ### The evacuee acts on a target: scan, report, isolate, revoke or request.
+  - choose
+  ### The warden authorizes a target.
+  - authorize
+  ### The warden marks a device for the evacuee, or takes the mark away.
+  - mark
+  - askHint
   - start
   - swapRoles
+  - setDifficulty
   - playAgain

@@ -18,31 +18,41 @@ abstract class PlayerInput
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
   PlayerInput._({
     required this.type,
+    this.action,
+    this.target,
     this.x,
     this.z,
     this.yaw,
-    this.optionId,
   });
 
   factory PlayerInput({
     required _igqxirgz.InputType type,
+    int? action,
+    String? target,
     double? x,
     double? z,
     double? yaw,
-    String? optionId,
   }) = _PlayerInputImpl;
 
   factory PlayerInput.fromJson(Map<String, dynamic> jsonSerialization) {
     return PlayerInput(
       type: _igqxirgz.InputType.fromJson((jsonSerialization['type'] as String)),
+      action: jsonSerialization['action'] as int?,
+      target: jsonSerialization['target'] as String?,
       x: (jsonSerialization['x'] as num?)?.toDouble(),
       z: (jsonSerialization['z'] as num?)?.toDouble(),
       yaw: (jsonSerialization['yaw'] as num?)?.toDouble(),
-      optionId: jsonSerialization['optionId'] as String?,
     );
   }
 
   _igqxirgz.InputType type;
+
+  /// Goes up with every action a player takes, so that a repeated or replayed
+  /// one is ignored. Not used for movement.
+  int? action;
+
+  /// What the action is about: a target, a device or a difficulty.
+  String? target;
 
   double? x;
 
@@ -50,27 +60,27 @@ abstract class PlayerInput
 
   double? yaw;
 
-  String? optionId;
-
   /// Returns a shallow copy of this [PlayerInput]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
   PlayerInput copyWith({
     _igqxirgz.InputType? type,
+    int? action,
+    String? target,
     double? x,
     double? z,
     double? yaw,
-    String? optionId,
   });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'PlayerInput',
       'type': type.toJson(),
+      if (action != null) 'action': action,
+      if (target != null) 'target': target,
       if (x != null) 'x': x,
       if (z != null) 'z': z,
       if (yaw != null) 'yaw': yaw,
-      if (optionId != null) 'optionId': optionId,
     };
   }
 
@@ -79,10 +89,11 @@ abstract class PlayerInput
     return {
       '__className__': 'PlayerInput',
       'type': type.toJson(),
+      if (action != null) 'action': action,
+      if (target != null) 'target': target,
       if (x != null) 'x': x,
       if (z != null) 'z': z,
       if (yaw != null) 'yaw': yaw,
-      if (optionId != null) 'optionId': optionId,
     };
   }
 
@@ -97,16 +108,18 @@ class _Undefined {}
 class _PlayerInputImpl extends PlayerInput {
   _PlayerInputImpl({
     required _igqxirgz.InputType type,
+    int? action,
+    String? target,
     double? x,
     double? z,
     double? yaw,
-    String? optionId,
   }) : super._(
          type: type,
+         action: action,
+         target: target,
          x: x,
          z: z,
          yaw: yaw,
-         optionId: optionId,
        );
 
   /// Returns a shallow copy of this [PlayerInput]
@@ -115,17 +128,19 @@ class _PlayerInputImpl extends PlayerInput {
   @override
   PlayerInput copyWith({
     _igqxirgz.InputType? type,
+    Object? action = _Undefined,
+    Object? target = _Undefined,
     Object? x = _Undefined,
     Object? z = _Undefined,
     Object? yaw = _Undefined,
-    Object? optionId = _Undefined,
   }) {
     return PlayerInput(
       type: type ?? this.type,
+      action: action is int? ? action : this.action,
+      target: target is String? ? target : this.target,
       x: x is double? ? x : this.x,
       z: z is double? ? z : this.z,
       yaw: yaw is double? ? yaw : this.yaw,
-      optionId: optionId is String? ? optionId : this.optionId,
     );
   }
 }

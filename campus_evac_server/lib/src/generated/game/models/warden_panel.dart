@@ -12,78 +12,93 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:campus_evac_server/src/generated/protocol.dart' as _idbngs9t;
 import 'package:serverpod/serverpod.dart' as _is;
-import '../../game/models/entry_row.dart' as _itce43i8;
+import '../../game/models/access_card.dart' as _imfu1xkf;
+import '../../game/models/badge_sighting.dart' as _it47xym1;
 import '../../game/models/traffic_row.dart' as _i24f939r;
 
 /// Only ever sent to the warden.
 abstract class WardenPanel
     implements _is.SerializableModel, _is.ProtocolSerialization {
   WardenPanel._({
-    required this.smokeByRoom,
-    this.staffDomains,
+    required this.targets,
+    this.cards,
+    this.trustedDomains,
     this.traffic,
-    this.entries,
+    this.sightings,
   });
 
   factory WardenPanel({
-    required Map<String, double> smokeByRoom,
-    List<String>? staffDomains,
+    required List<String> targets,
+    List<_imfu1xkf.AccessCard>? cards,
+    List<String>? trustedDomains,
     List<_i24f939r.TrafficRow>? traffic,
-    List<_itce43i8.EntryRow>? entries,
+    List<_it47xym1.BadgeSighting>? sightings,
   }) = _WardenPanelImpl;
 
   factory WardenPanel.fromJson(Map<String, dynamic> jsonSerialization) {
     return WardenPanel(
-      smokeByRoom: _idbngs9t.Protocol().deserialize<Map<String, double>>(
-        jsonSerialization['smokeByRoom'],
+      targets: _idbngs9t.Protocol().deserialize<List<String>>(
+        jsonSerialization['targets'],
       ),
-      staffDomains: jsonSerialization['staffDomains'] == null
+      cards: jsonSerialization['cards'] == null
+          ? null
+          : _idbngs9t.Protocol().deserialize<List<_imfu1xkf.AccessCard>>(
+              jsonSerialization['cards'],
+            ),
+      trustedDomains: jsonSerialization['trustedDomains'] == null
           ? null
           : _idbngs9t.Protocol().deserialize<List<String>>(
-              jsonSerialization['staffDomains'],
+              jsonSerialization['trustedDomains'],
             ),
       traffic: jsonSerialization['traffic'] == null
           ? null
           : _idbngs9t.Protocol().deserialize<List<_i24f939r.TrafficRow>>(
               jsonSerialization['traffic'],
             ),
-      entries: jsonSerialization['entries'] == null
+      sightings: jsonSerialization['sightings'] == null
           ? null
-          : _idbngs9t.Protocol().deserialize<List<_itce43i8.EntryRow>>(
-              jsonSerialization['entries'],
+          : _idbngs9t.Protocol().deserialize<List<_it47xym1.BadgeSighting>>(
+              jsonSerialization['sightings'],
             ),
     );
   }
 
-  Map<String, double> smokeByRoom;
+  /// Everything the warden can authorize in this room. The app cannot tell from
+  /// this which one is right, or which one the evacuee has chosen.
+  List<String> targets;
 
-  List<String>? staffDomains;
+  List<_imfu1xkf.AccessCard>? cards;
+
+  List<String>? trustedDomains;
 
   List<_i24f939r.TrafficRow>? traffic;
 
-  List<_itce43i8.EntryRow>? entries;
+  List<_it47xym1.BadgeSighting>? sightings;
 
   /// Returns a shallow copy of this [WardenPanel]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   WardenPanel copyWith({
-    Map<String, double>? smokeByRoom,
-    List<String>? staffDomains = const _is.$UndefinedList<String>(),
+    List<String>? targets,
+    List<_imfu1xkf.AccessCard>? cards =
+        const _is.$UndefinedList<_imfu1xkf.AccessCard>(),
+    List<String>? trustedDomains = const _is.$UndefinedList<String>(),
     List<_i24f939r.TrafficRow>? traffic =
         const _is.$UndefinedList<_i24f939r.TrafficRow>(),
-    List<_itce43i8.EntryRow>? entries =
-        const _is.$UndefinedList<_itce43i8.EntryRow>(),
+    List<_it47xym1.BadgeSighting>? sightings =
+        const _is.$UndefinedList<_it47xym1.BadgeSighting>(),
   });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'WardenPanel',
-      'smokeByRoom': smokeByRoom.toJson(),
-      if (staffDomains != null) 'staffDomains': staffDomains?.toJson(),
+      'targets': targets.toJson(),
+      if (cards != null) 'cards': cards?.toJson(valueToJson: (v) => v.toJson()),
+      if (trustedDomains != null) 'trustedDomains': trustedDomains?.toJson(),
       if (traffic != null)
         'traffic': traffic?.toJson(valueToJson: (v) => v.toJson()),
-      if (entries != null)
-        'entries': entries?.toJson(valueToJson: (v) => v.toJson()),
+      if (sightings != null)
+        'sightings': sightings?.toJson(valueToJson: (v) => v.toJson()),
     };
   }
 
@@ -91,12 +106,16 @@ abstract class WardenPanel
   Map<String, dynamic> toJsonForProtocol() {
     return {
       '__className__': 'WardenPanel',
-      'smokeByRoom': smokeByRoom.toJson(),
-      if (staffDomains != null) 'staffDomains': staffDomains?.toJson(),
+      'targets': targets.toJson(),
+      if (cards != null)
+        'cards': cards?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (trustedDomains != null) 'trustedDomains': trustedDomains?.toJson(),
       if (traffic != null)
         'traffic': traffic?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
-      if (entries != null)
-        'entries': entries?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (sightings != null)
+        'sightings': sightings?.toJson(
+          valueToJson: (v) => v.toJsonForProtocol(),
+        ),
     };
   }
 
@@ -108,15 +127,17 @@ abstract class WardenPanel
 
 class _WardenPanelImpl extends WardenPanel {
   _WardenPanelImpl({
-    required Map<String, double> smokeByRoom,
-    List<String>? staffDomains,
+    required List<String> targets,
+    List<_imfu1xkf.AccessCard>? cards,
+    List<String>? trustedDomains,
     List<_i24f939r.TrafficRow>? traffic,
-    List<_itce43i8.EntryRow>? entries,
+    List<_it47xym1.BadgeSighting>? sightings,
   }) : super._(
-         smokeByRoom: smokeByRoom,
-         staffDomains: staffDomains,
+         targets: targets,
+         cards: cards,
+         trustedDomains: trustedDomains,
          traffic: traffic,
-         entries: entries,
+         sightings: sightings,
        );
 
   /// Returns a shallow copy of this [WardenPanel]
@@ -124,34 +145,29 @@ class _WardenPanelImpl extends WardenPanel {
   @_is.useResult
   @override
   WardenPanel copyWith({
-    Map<String, double>? smokeByRoom,
-    List<String>? staffDomains = const _is.$UndefinedList<String>(),
+    List<String>? targets,
+    List<_imfu1xkf.AccessCard>? cards =
+        const _is.$UndefinedList<_imfu1xkf.AccessCard>(),
+    List<String>? trustedDomains = const _is.$UndefinedList<String>(),
     List<_i24f939r.TrafficRow>? traffic =
         const _is.$UndefinedList<_i24f939r.TrafficRow>(),
-    List<_itce43i8.EntryRow>? entries =
-        const _is.$UndefinedList<_itce43i8.EntryRow>(),
+    List<_it47xym1.BadgeSighting>? sightings =
+        const _is.$UndefinedList<_it47xym1.BadgeSighting>(),
   }) {
     return WardenPanel(
-      smokeByRoom:
-          smokeByRoom ??
-          this.smokeByRoom.map(
-            (
-              key0,
-              value0,
-            ) => MapEntry(
-              key0,
-              value0,
-            ),
-          ),
-      staffDomains: staffDomains is _is.UndefinedSentinel
-          ? this.staffDomains?.map((e0) => e0).toList()
-          : staffDomains,
+      targets: targets ?? this.targets.map((e0) => e0).toList(),
+      cards: cards is _is.UndefinedSentinel
+          ? this.cards?.map((e0) => e0.copyWith()).toList()
+          : cards,
+      trustedDomains: trustedDomains is _is.UndefinedSentinel
+          ? this.trustedDomains?.map((e0) => e0).toList()
+          : trustedDomains,
       traffic: traffic is _is.UndefinedSentinel
           ? this.traffic?.map((e0) => e0.copyWith()).toList()
           : traffic,
-      entries: entries is _is.UndefinedSentinel
-          ? this.entries?.map((e0) => e0.copyWith()).toList()
-          : entries,
+      sightings: sightings is _is.UndefinedSentinel
+          ? this.sightings?.map((e0) => e0.copyWith()).toList()
+          : sightings,
     );
   }
 }

@@ -1,6 +1,5 @@
+### What one lab computer has on its screen. Only ever sent to the evacuee.
 class: ComputerClue
 fields:
   id: String
-  label: String
-  address: String
-  screen: String
+  activity: String

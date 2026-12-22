@@ -1,3 +1,4 @@
+### A badge on record at the badge terminal. Only ever sent to the evacuee.
 class: BadgeClue
 fields:
   id: String

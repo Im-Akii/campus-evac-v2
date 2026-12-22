@@ -1,0 +1,9 @@
+### A camera event: a badge seen at a door. Only ever sent to the warden.
+class: BadgeSighting
+fields:
+  badge: String
+  place: String
+  ### Time of day, as hours, minutes and seconds.
+  time: String
+  ### The same time in seconds, so the app can show how far apart two are.
+  second: int

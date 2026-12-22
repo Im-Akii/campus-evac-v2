@@ -12,25 +12,26 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-abstract class WalkTime
+/// A line of the campus directory. Only ever sent to the evacuee.
+abstract class RouteTime
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
-  WalkTime._({
+  RouteTime._({
     required this.from,
     required this.to,
-    required this.minutes,
+    required this.seconds,
   });
 
-  factory WalkTime({
+  factory RouteTime({
     required String from,
     required String to,
-    required int minutes,
-  }) = _WalkTimeImpl;
+    required int seconds,
+  }) = _RouteTimeImpl;
 
-  factory WalkTime.fromJson(Map<String, dynamic> jsonSerialization) {
-    return WalkTime(
+  factory RouteTime.fromJson(Map<String, dynamic> jsonSerialization) {
+    return RouteTime(
       from: jsonSerialization['from'] as String,
       to: jsonSerialization['to'] as String,
-      minutes: jsonSerialization['minutes'] as int,
+      seconds: jsonSerialization['seconds'] as int,
     );
   }
 
@@ -38,33 +39,34 @@ abstract class WalkTime
 
   String to;
 
-  int minutes;
+  /// The shortest time it takes to get from one to the other.
+  int seconds;
 
-  /// Returns a shallow copy of this [WalkTime]
+  /// Returns a shallow copy of this [RouteTime]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
-  WalkTime copyWith({
+  RouteTime copyWith({
     String? from,
     String? to,
-    int? minutes,
+    int? seconds,
   });
   @override
   Map<String, dynamic> toJson() {
     return {
-      '__className__': 'WalkTime',
+      '__className__': 'RouteTime',
       'from': from,
       'to': to,
-      'minutes': minutes,
+      'seconds': seconds,
     };
   }
 
   @override
   Map<String, dynamic> toJsonForProtocol() {
     return {
-      '__className__': 'WalkTime',
+      '__className__': 'RouteTime',
       'from': from,
       'to': to,
-      'minutes': minutes,
+      'seconds': seconds,
     };
   }
 
@@ -74,30 +76,30 @@ abstract class WalkTime
   }
 }
 
-class _WalkTimeImpl extends WalkTime {
-  _WalkTimeImpl({
+class _RouteTimeImpl extends RouteTime {
+  _RouteTimeImpl({
     required String from,
     required String to,
-    required int minutes,
+    required int seconds,
   }) : super._(
          from: from,
          to: to,
-         minutes: minutes,
+         seconds: seconds,
        );
 
-  /// Returns a shallow copy of this [WalkTime]
+  /// Returns a shallow copy of this [RouteTime]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
   @override
-  WalkTime copyWith({
+  RouteTime copyWith({
     String? from,
     String? to,
-    int? minutes,
+    int? seconds,
   }) {
-    return WalkTime(
+    return RouteTime(
       from: from ?? this.from,
       to: to ?? this.to,
-      minutes: minutes ?? this.minutes,
+      seconds: seconds ?? this.seconds,
     );
   }
 }

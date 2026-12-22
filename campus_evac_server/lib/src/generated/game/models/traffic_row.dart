@@ -12,56 +12,44 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 
+/// Network traffic of one lab computer. Only ever sent to the warden.
 abstract class TrafficRow
     implements _is.SerializableModel, _is.ProtocolSerialization {
   TrafficRow._({
-    required this.address,
-    required this.destination,
-    required this.sentKbps,
-    required this.receivedKbps,
+    required this.id,
+    required this.megabytes,
   });
 
   factory TrafficRow({
-    required String address,
-    required String destination,
-    required int sentKbps,
-    required int receivedKbps,
+    required String id,
+    required int megabytes,
   }) = _TrafficRowImpl;
 
   factory TrafficRow.fromJson(Map<String, dynamic> jsonSerialization) {
     return TrafficRow(
-      address: jsonSerialization['address'] as String,
-      destination: jsonSerialization['destination'] as String,
-      sentKbps: jsonSerialization['sentKbps'] as int,
-      receivedKbps: jsonSerialization['receivedKbps'] as int,
+      id: jsonSerialization['id'] as String,
+      megabytes: jsonSerialization['megabytes'] as int,
     );
   }
 
-  String address;
+  String id;
 
-  String destination;
-
-  int sentKbps;
-
-  int receivedKbps;
+  /// Sent per second.
+  int megabytes;
 
   /// Returns a shallow copy of this [TrafficRow]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   TrafficRow copyWith({
-    String? address,
-    String? destination,
-    int? sentKbps,
-    int? receivedKbps,
+    String? id,
+    int? megabytes,
   });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'TrafficRow',
-      'address': address,
-      'destination': destination,
-      'sentKbps': sentKbps,
-      'receivedKbps': receivedKbps,
+      'id': id,
+      'megabytes': megabytes,
     };
   }
 
@@ -69,10 +57,8 @@ abstract class TrafficRow
   Map<String, dynamic> toJsonForProtocol() {
     return {
       '__className__': 'TrafficRow',
-      'address': address,
-      'destination': destination,
-      'sentKbps': sentKbps,
-      'receivedKbps': receivedKbps,
+      'id': id,
+      'megabytes': megabytes,
     };
   }
 
@@ -84,15 +70,11 @@ abstract class TrafficRow
 
 class _TrafficRowImpl extends TrafficRow {
   _TrafficRowImpl({
-    required String address,
-    required String destination,
-    required int sentKbps,
-    required int receivedKbps,
+    required String id,
+    required int megabytes,
   }) : super._(
-         address: address,
-         destination: destination,
-         sentKbps: sentKbps,
-         receivedKbps: receivedKbps,
+         id: id,
+         megabytes: megabytes,
        );
 
   /// Returns a shallow copy of this [TrafficRow]
@@ -100,16 +82,12 @@ class _TrafficRowImpl extends TrafficRow {
   @_is.useResult
   @override
   TrafficRow copyWith({
-    String? address,
-    String? destination,
-    int? sentKbps,
-    int? receivedKbps,
+    String? id,
+    int? megabytes,
   }) {
     return TrafficRow(
-      address: address ?? this.address,
-      destination: destination ?? this.destination,
-      sentKbps: sentKbps ?? this.sentKbps,
-      receivedKbps: receivedKbps ?? this.receivedKbps,
+      id: id ?? this.id,
+      megabytes: megabytes ?? this.megabytes,
     );
   }
 }

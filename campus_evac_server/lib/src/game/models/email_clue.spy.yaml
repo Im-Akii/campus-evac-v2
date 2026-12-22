@@ -1,7 +1,8 @@
+### A message at the mail terminal. Only ever sent to the evacuee.
 class: EmailClue
 fields:
   id: String
   senderName: String
   senderAddress: String
   subject: String
-  body: String
+  preview: String

@@ -1,0 +1,8 @@
+### News for both players. It must never hold a clue or an answer that is still
+### open.
+class: Notice
+fields:
+  id: int
+  good: bool
+  title: String
+  text: String

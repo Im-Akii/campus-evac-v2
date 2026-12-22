@@ -12,59 +12,70 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 
-abstract class EntryRow
+/// A camera event: a badge seen at a door. Only ever sent to the warden.
+abstract class BadgeSighting
     implements _is.SerializableModel, _is.ProtocolSerialization {
-  EntryRow._({
-    required this.time,
+  BadgeSighting._({
     required this.badge,
     required this.place,
+    required this.time,
+    required this.second,
   });
 
-  factory EntryRow({
-    required String time,
+  factory BadgeSighting({
     required String badge,
     required String place,
-  }) = _EntryRowImpl;
+    required String time,
+    required int second,
+  }) = _BadgeSightingImpl;
 
-  factory EntryRow.fromJson(Map<String, dynamic> jsonSerialization) {
-    return EntryRow(
-      time: jsonSerialization['time'] as String,
+  factory BadgeSighting.fromJson(Map<String, dynamic> jsonSerialization) {
+    return BadgeSighting(
       badge: jsonSerialization['badge'] as String,
       place: jsonSerialization['place'] as String,
+      time: jsonSerialization['time'] as String,
+      second: jsonSerialization['second'] as int,
     );
   }
-
-  String time;
 
   String badge;
 
   String place;
 
-  /// Returns a shallow copy of this [EntryRow]
+  /// Time of day, as hours, minutes and seconds.
+  String time;
+
+  /// The same time in seconds, so the app can show how far apart two are.
+  int second;
+
+  /// Returns a shallow copy of this [BadgeSighting]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
-  EntryRow copyWith({
-    String? time,
+  BadgeSighting copyWith({
     String? badge,
     String? place,
+    String? time,
+    int? second,
   });
   @override
   Map<String, dynamic> toJson() {
     return {
-      '__className__': 'EntryRow',
-      'time': time,
+      '__className__': 'BadgeSighting',
       'badge': badge,
       'place': place,
+      'time': time,
+      'second': second,
     };
   }
 
   @override
   Map<String, dynamic> toJsonForProtocol() {
     return {
-      '__className__': 'EntryRow',
-      'time': time,
+      '__className__': 'BadgeSighting',
       'badge': badge,
       'place': place,
+      'time': time,
+      'second': second,
     };
   }
 
@@ -74,30 +85,34 @@ abstract class EntryRow
   }
 }
 
-class _EntryRowImpl extends EntryRow {
-  _EntryRowImpl({
-    required String time,
+class _BadgeSightingImpl extends BadgeSighting {
+  _BadgeSightingImpl({
     required String badge,
     required String place,
+    required String time,
+    required int second,
   }) : super._(
-         time: time,
          badge: badge,
          place: place,
+         time: time,
+         second: second,
        );
 
-  /// Returns a shallow copy of this [EntryRow]
+  /// Returns a shallow copy of this [BadgeSighting]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   @override
-  EntryRow copyWith({
-    String? time,
+  BadgeSighting copyWith({
     String? badge,
     String? place,
+    String? time,
+    int? second,
   }) {
-    return EntryRow(
-      time: time ?? this.time,
+    return BadgeSighting(
       badge: badge ?? this.badge,
       place: place ?? this.place,
+      time: time ?? this.time,
+      second: second ?? this.second,
     );
   }
 }

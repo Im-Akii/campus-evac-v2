@@ -10,39 +10,59 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:campus_evac_server/src/generated/protocol.dart' as _idbngs9t;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../../game/models/incident_result.dart' as _i3qglwpd;
+import '../../game/models/score_part.dart' as _iwrsr6on;
 
 abstract class GameResult
     implements _is.SerializableModel, _is.ProtocolSerialization {
   GameResult._({
     required this.escaped,
     required this.headline,
+    required this.detail,
     required this.secondsUsed,
-    required this.puzzlesSolved,
-    required this.wrongAnswers,
+    required this.roomsSecured,
+    required this.wrongChoices,
+    required this.air,
     required this.score,
     required this.grade,
+    required this.scoreParts,
+    required this.incidents,
   });
 
   factory GameResult({
     required bool escaped,
     required String headline,
+    required String detail,
     required int secondsUsed,
-    required int puzzlesSolved,
-    required int wrongAnswers,
+    required int roomsSecured,
+    required int wrongChoices,
+    required int air,
     required int score,
     required String grade,
+    required List<_iwrsr6on.ScorePart> scoreParts,
+    required List<_i3qglwpd.IncidentResult> incidents,
   }) = _GameResultImpl;
 
   factory GameResult.fromJson(Map<String, dynamic> jsonSerialization) {
     return GameResult(
       escaped: _is.BoolJsonExtension.fromJson(jsonSerialization['escaped']),
       headline: jsonSerialization['headline'] as String,
+      detail: jsonSerialization['detail'] as String,
       secondsUsed: jsonSerialization['secondsUsed'] as int,
-      puzzlesSolved: jsonSerialization['puzzlesSolved'] as int,
-      wrongAnswers: jsonSerialization['wrongAnswers'] as int,
+      roomsSecured: jsonSerialization['roomsSecured'] as int,
+      wrongChoices: jsonSerialization['wrongChoices'] as int,
+      air: jsonSerialization['air'] as int,
       score: jsonSerialization['score'] as int,
       grade: jsonSerialization['grade'] as String,
+      scoreParts: _idbngs9t.Protocol().deserialize<List<_iwrsr6on.ScorePart>>(
+        jsonSerialization['scoreParts'],
+      ),
+      incidents: _idbngs9t.Protocol()
+          .deserialize<List<_i3qglwpd.IncidentResult>>(
+            jsonSerialization['incidents'],
+          ),
     );
   }
 
@@ -50,15 +70,23 @@ abstract class GameResult
 
   String headline;
 
+  String detail;
+
   int secondsUsed;
 
-  int puzzlesSolved;
+  int roomsSecured;
 
-  int wrongAnswers;
+  int wrongChoices;
+
+  int air;
 
   int score;
 
   String grade;
+
+  List<_iwrsr6on.ScorePart> scoreParts;
+
+  List<_i3qglwpd.IncidentResult> incidents;
 
   /// Returns a shallow copy of this [GameResult]
   /// with some or all fields replaced by the given arguments.
@@ -66,11 +94,15 @@ abstract class GameResult
   GameResult copyWith({
     bool? escaped,
     String? headline,
+    String? detail,
     int? secondsUsed,
-    int? puzzlesSolved,
-    int? wrongAnswers,
+    int? roomsSecured,
+    int? wrongChoices,
+    int? air,
     int? score,
     String? grade,
+    List<_iwrsr6on.ScorePart>? scoreParts,
+    List<_i3qglwpd.IncidentResult>? incidents,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -78,11 +110,15 @@ abstract class GameResult
       '__className__': 'GameResult',
       'escaped': escaped,
       'headline': headline,
+      'detail': detail,
       'secondsUsed': secondsUsed,
-      'puzzlesSolved': puzzlesSolved,
-      'wrongAnswers': wrongAnswers,
+      'roomsSecured': roomsSecured,
+      'wrongChoices': wrongChoices,
+      'air': air,
       'score': score,
       'grade': grade,
+      'scoreParts': scoreParts.toJson(valueToJson: (v) => v.toJson()),
+      'incidents': incidents.toJson(valueToJson: (v) => v.toJson()),
     };
   }
 
@@ -92,11 +128,17 @@ abstract class GameResult
       '__className__': 'GameResult',
       'escaped': escaped,
       'headline': headline,
+      'detail': detail,
       'secondsUsed': secondsUsed,
-      'puzzlesSolved': puzzlesSolved,
-      'wrongAnswers': wrongAnswers,
+      'roomsSecured': roomsSecured,
+      'wrongChoices': wrongChoices,
+      'air': air,
       'score': score,
       'grade': grade,
+      'scoreParts': scoreParts.toJson(
+        valueToJson: (v) => v.toJsonForProtocol(),
+      ),
+      'incidents': incidents.toJson(valueToJson: (v) => v.toJsonForProtocol()),
     };
   }
 
@@ -110,19 +152,27 @@ class _GameResultImpl extends GameResult {
   _GameResultImpl({
     required bool escaped,
     required String headline,
+    required String detail,
     required int secondsUsed,
-    required int puzzlesSolved,
-    required int wrongAnswers,
+    required int roomsSecured,
+    required int wrongChoices,
+    required int air,
     required int score,
     required String grade,
+    required List<_iwrsr6on.ScorePart> scoreParts,
+    required List<_i3qglwpd.IncidentResult> incidents,
   }) : super._(
          escaped: escaped,
          headline: headline,
+         detail: detail,
          secondsUsed: secondsUsed,
-         puzzlesSolved: puzzlesSolved,
-         wrongAnswers: wrongAnswers,
+         roomsSecured: roomsSecured,
+         wrongChoices: wrongChoices,
+         air: air,
          score: score,
          grade: grade,
+         scoreParts: scoreParts,
+         incidents: incidents,
        );
 
   /// Returns a shallow copy of this [GameResult]
@@ -132,20 +182,30 @@ class _GameResultImpl extends GameResult {
   GameResult copyWith({
     bool? escaped,
     String? headline,
+    String? detail,
     int? secondsUsed,
-    int? puzzlesSolved,
-    int? wrongAnswers,
+    int? roomsSecured,
+    int? wrongChoices,
+    int? air,
     int? score,
     String? grade,
+    List<_iwrsr6on.ScorePart>? scoreParts,
+    List<_i3qglwpd.IncidentResult>? incidents,
   }) {
     return GameResult(
       escaped: escaped ?? this.escaped,
       headline: headline ?? this.headline,
+      detail: detail ?? this.detail,
       secondsUsed: secondsUsed ?? this.secondsUsed,
-      puzzlesSolved: puzzlesSolved ?? this.puzzlesSolved,
-      wrongAnswers: wrongAnswers ?? this.wrongAnswers,
+      roomsSecured: roomsSecured ?? this.roomsSecured,
+      wrongChoices: wrongChoices ?? this.wrongChoices,
+      air: air ?? this.air,
       score: score ?? this.score,
       grade: grade ?? this.grade,
+      scoreParts:
+          scoreParts ?? this.scoreParts.map((e0) => e0.copyWith()).toList(),
+      incidents:
+          incidents ?? this.incidents.map((e0) => e0.copyWith()).toList(),
     );
   }
 }

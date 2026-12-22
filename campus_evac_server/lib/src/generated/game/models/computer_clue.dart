@@ -12,56 +12,43 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 
+/// What one lab computer has on its screen. Only ever sent to the evacuee.
 abstract class ComputerClue
     implements _is.SerializableModel, _is.ProtocolSerialization {
   ComputerClue._({
     required this.id,
-    required this.label,
-    required this.address,
-    required this.screen,
+    required this.activity,
   });
 
   factory ComputerClue({
     required String id,
-    required String label,
-    required String address,
-    required String screen,
+    required String activity,
   }) = _ComputerClueImpl;
 
   factory ComputerClue.fromJson(Map<String, dynamic> jsonSerialization) {
     return ComputerClue(
       id: jsonSerialization['id'] as String,
-      label: jsonSerialization['label'] as String,
-      address: jsonSerialization['address'] as String,
-      screen: jsonSerialization['screen'] as String,
+      activity: jsonSerialization['activity'] as String,
     );
   }
 
   String id;
 
-  String label;
-
-  String address;
-
-  String screen;
+  String activity;
 
   /// Returns a shallow copy of this [ComputerClue]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   ComputerClue copyWith({
     String? id,
-    String? label,
-    String? address,
-    String? screen,
+    String? activity,
   });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'ComputerClue',
       'id': id,
-      'label': label,
-      'address': address,
-      'screen': screen,
+      'activity': activity,
     };
   }
 
@@ -70,9 +57,7 @@ abstract class ComputerClue
     return {
       '__className__': 'ComputerClue',
       'id': id,
-      'label': label,
-      'address': address,
-      'screen': screen,
+      'activity': activity,
     };
   }
 
@@ -85,14 +70,10 @@ abstract class ComputerClue
 class _ComputerClueImpl extends ComputerClue {
   _ComputerClueImpl({
     required String id,
-    required String label,
-    required String address,
-    required String screen,
+    required String activity,
   }) : super._(
          id: id,
-         label: label,
-         address: address,
-         screen: screen,
+         activity: activity,
        );
 
   /// Returns a shallow copy of this [ComputerClue]
@@ -101,15 +82,11 @@ class _ComputerClueImpl extends ComputerClue {
   @override
   ComputerClue copyWith({
     String? id,
-    String? label,
-    String? address,
-    String? screen,
+    String? activity,
   }) {
     return ComputerClue(
       id: id ?? this.id,
-      label: label ?? this.label,
-      address: address ?? this.address,
-      screen: screen ?? this.screen,
+      activity: activity ?? this.activity,
     );
   }
 }

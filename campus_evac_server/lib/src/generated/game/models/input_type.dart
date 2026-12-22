@@ -14,21 +14,44 @@ import 'package:serverpod/serverpod.dart' as _is;
 
 enum InputType implements _is.SerializableModel {
   move,
-  answer,
+
+  /// The evacuee picks up the access card.
+  takeCard,
+
+  /// The evacuee acts on a target: scan, report, isolate, revoke or request.
+  choose,
+
+  /// The warden authorizes a target.
+  authorize,
+
+  /// The warden marks a device for the evacuee, or takes the mark away.
+  mark,
+  askHint,
   start,
   swapRoles,
+  setDifficulty,
   playAgain;
 
   static InputType fromJson(String name) {
     switch (name) {
       case 'move':
         return InputType.move;
-      case 'answer':
-        return InputType.answer;
+      case 'takeCard':
+        return InputType.takeCard;
+      case 'choose':
+        return InputType.choose;
+      case 'authorize':
+        return InputType.authorize;
+      case 'mark':
+        return InputType.mark;
+      case 'askHint':
+        return InputType.askHint;
       case 'start':
         return InputType.start;
       case 'swapRoles':
         return InputType.swapRoles;
+      case 'setDifficulty':
+        return InputType.setDifficulty;
       case 'playAgain':
         return InputType.playAgain;
       default:

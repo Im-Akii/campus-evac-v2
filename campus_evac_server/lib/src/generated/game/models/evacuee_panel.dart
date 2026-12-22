@@ -15,35 +15,34 @@ import 'package:serverpod/serverpod.dart' as _is;
 import '../../game/models/badge_clue.dart' as _ibvceds4;
 import '../../game/models/computer_clue.dart' as _ihdaye47;
 import '../../game/models/email_clue.dart' as _ivrqznpt;
-import '../../game/models/walk_time.dart' as _i711mto9;
+import '../../game/models/route_time.dart' as _i3a7qrum;
 
-/// Only ever sent to the evacuee.
+/// Only ever sent to the evacuee. Clues are left out until the evacuee stands
+/// near the device that shows them.
 abstract class EvacueePanel
     implements _is.SerializableModel, _is.ProtocolSerialization {
   EvacueePanel._({
-    required this.smokeHere,
-    required this.atTerminal,
+    this.cardId,
+    this.chosen,
     this.emails,
     this.computers,
     this.badges,
-    this.walkTimes,
+    this.routes,
   });
 
   factory EvacueePanel({
-    required double smokeHere,
-    required bool atTerminal,
+    String? cardId,
+    String? chosen,
     List<_ivrqznpt.EmailClue>? emails,
     List<_ihdaye47.ComputerClue>? computers,
     List<_ibvceds4.BadgeClue>? badges,
-    List<_i711mto9.WalkTime>? walkTimes,
+    List<_i3a7qrum.RouteTime>? routes,
   }) = _EvacueePanelImpl;
 
   factory EvacueePanel.fromJson(Map<String, dynamic> jsonSerialization) {
     return EvacueePanel(
-      smokeHere: (jsonSerialization['smokeHere'] as num).toDouble(),
-      atTerminal: _is.BoolJsonExtension.fromJson(
-        jsonSerialization['atTerminal'],
-      ),
+      cardId: jsonSerialization['cardId'] as String?,
+      chosen: jsonSerialization['chosen'] as String?,
       emails: jsonSerialization['emails'] == null
           ? null
           : _idbngs9t.Protocol().deserialize<List<_ivrqznpt.EmailClue>>(
@@ -59,17 +58,19 @@ abstract class EvacueePanel
           : _idbngs9t.Protocol().deserialize<List<_ibvceds4.BadgeClue>>(
               jsonSerialization['badges'],
             ),
-      walkTimes: jsonSerialization['walkTimes'] == null
+      routes: jsonSerialization['routes'] == null
           ? null
-          : _idbngs9t.Protocol().deserialize<List<_i711mto9.WalkTime>>(
-              jsonSerialization['walkTimes'],
+          : _idbngs9t.Protocol().deserialize<List<_i3a7qrum.RouteTime>>(
+              jsonSerialization['routes'],
             ),
     );
   }
 
-  double smokeHere;
+  /// The number printed on the access card, once it has been picked up.
+  String? cardId;
 
-  bool atTerminal;
+  /// What the evacuee has acted on, while it waits for the warden.
+  String? chosen;
 
   List<_ivrqznpt.EmailClue>? emails;
 
@@ -77,37 +78,37 @@ abstract class EvacueePanel
 
   List<_ibvceds4.BadgeClue>? badges;
 
-  List<_i711mto9.WalkTime>? walkTimes;
+  List<_i3a7qrum.RouteTime>? routes;
 
   /// Returns a shallow copy of this [EvacueePanel]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   EvacueePanel copyWith({
-    double? smokeHere,
-    bool? atTerminal,
+    String? cardId,
+    String? chosen,
     List<_ivrqznpt.EmailClue>? emails =
         const _is.$UndefinedList<_ivrqznpt.EmailClue>(),
     List<_ihdaye47.ComputerClue>? computers =
         const _is.$UndefinedList<_ihdaye47.ComputerClue>(),
     List<_ibvceds4.BadgeClue>? badges =
         const _is.$UndefinedList<_ibvceds4.BadgeClue>(),
-    List<_i711mto9.WalkTime>? walkTimes =
-        const _is.$UndefinedList<_i711mto9.WalkTime>(),
+    List<_i3a7qrum.RouteTime>? routes =
+        const _is.$UndefinedList<_i3a7qrum.RouteTime>(),
   });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'EvacueePanel',
-      'smokeHere': smokeHere,
-      'atTerminal': atTerminal,
+      if (cardId != null) 'cardId': cardId,
+      if (chosen != null) 'chosen': chosen,
       if (emails != null)
         'emails': emails?.toJson(valueToJson: (v) => v.toJson()),
       if (computers != null)
         'computers': computers?.toJson(valueToJson: (v) => v.toJson()),
       if (badges != null)
         'badges': badges?.toJson(valueToJson: (v) => v.toJson()),
-      if (walkTimes != null)
-        'walkTimes': walkTimes?.toJson(valueToJson: (v) => v.toJson()),
+      if (routes != null)
+        'routes': routes?.toJson(valueToJson: (v) => v.toJson()),
     };
   }
 
@@ -115,8 +116,8 @@ abstract class EvacueePanel
   Map<String, dynamic> toJsonForProtocol() {
     return {
       '__className__': 'EvacueePanel',
-      'smokeHere': smokeHere,
-      'atTerminal': atTerminal,
+      if (cardId != null) 'cardId': cardId,
+      if (chosen != null) 'chosen': chosen,
       if (emails != null)
         'emails': emails?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (computers != null)
@@ -125,10 +126,8 @@ abstract class EvacueePanel
         ),
       if (badges != null)
         'badges': badges?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
-      if (walkTimes != null)
-        'walkTimes': walkTimes?.toJson(
-          valueToJson: (v) => v.toJsonForProtocol(),
-        ),
+      if (routes != null)
+        'routes': routes?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
     };
   }
 
@@ -138,21 +137,23 @@ abstract class EvacueePanel
   }
 }
 
+class _Undefined {}
+
 class _EvacueePanelImpl extends EvacueePanel {
   _EvacueePanelImpl({
-    required double smokeHere,
-    required bool atTerminal,
+    String? cardId,
+    String? chosen,
     List<_ivrqznpt.EmailClue>? emails,
     List<_ihdaye47.ComputerClue>? computers,
     List<_ibvceds4.BadgeClue>? badges,
-    List<_i711mto9.WalkTime>? walkTimes,
+    List<_i3a7qrum.RouteTime>? routes,
   }) : super._(
-         smokeHere: smokeHere,
-         atTerminal: atTerminal,
+         cardId: cardId,
+         chosen: chosen,
          emails: emails,
          computers: computers,
          badges: badges,
-         walkTimes: walkTimes,
+         routes: routes,
        );
 
   /// Returns a shallow copy of this [EvacueePanel]
@@ -160,20 +161,20 @@ class _EvacueePanelImpl extends EvacueePanel {
   @_is.useResult
   @override
   EvacueePanel copyWith({
-    double? smokeHere,
-    bool? atTerminal,
+    Object? cardId = _Undefined,
+    Object? chosen = _Undefined,
     List<_ivrqznpt.EmailClue>? emails =
         const _is.$UndefinedList<_ivrqznpt.EmailClue>(),
     List<_ihdaye47.ComputerClue>? computers =
         const _is.$UndefinedList<_ihdaye47.ComputerClue>(),
     List<_ibvceds4.BadgeClue>? badges =
         const _is.$UndefinedList<_ibvceds4.BadgeClue>(),
-    List<_i711mto9.WalkTime>? walkTimes =
-        const _is.$UndefinedList<_i711mto9.WalkTime>(),
+    List<_i3a7qrum.RouteTime>? routes =
+        const _is.$UndefinedList<_i3a7qrum.RouteTime>(),
   }) {
     return EvacueePanel(
-      smokeHere: smokeHere ?? this.smokeHere,
-      atTerminal: atTerminal ?? this.atTerminal,
+      cardId: cardId is String? ? cardId : this.cardId,
+      chosen: chosen is String? ? chosen : this.chosen,
       emails: emails is _is.UndefinedSentinel
           ? this.emails?.map((e0) => e0.copyWith()).toList()
           : emails,
@@ -183,9 +184,9 @@ class _EvacueePanelImpl extends EvacueePanel {
       badges: badges is _is.UndefinedSentinel
           ? this.badges?.map((e0) => e0.copyWith()).toList()
           : badges,
-      walkTimes: walkTimes is _is.UndefinedSentinel
-          ? this.walkTimes?.map((e0) => e0.copyWith()).toList()
-          : walkTimes,
+      routes: routes is _is.UndefinedSentinel
+          ? this.routes?.map((e0) => e0.copyWith()).toList()
+          : routes,
     );
   }
 }

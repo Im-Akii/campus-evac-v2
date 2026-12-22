@@ -1,9 +1,12 @@
-### Only ever sent to the evacuee.
+### Only ever sent to the evacuee. Clues are left out until the evacuee stands
+### near the device that shows them.
 class: EvacueePanel
 fields:
-  smokeHere: double
-  atTerminal: bool
+  ### The number printed on the access card, once it has been picked up.
+  cardId: String?
+  ### What the evacuee has acted on, while it waits for the warden.
+  chosen: String?
   emails: List<EmailClue>?
   computers: List<ComputerClue>?
   badges: List<BadgeClue>?
-  walkTimes: List<WalkTime>?
+  routes: List<RouteTime>?

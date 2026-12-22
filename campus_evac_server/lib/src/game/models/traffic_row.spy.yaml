@@ -1,6 +1,6 @@
+### Network traffic of one lab computer. Only ever sent to the warden.
 class: TrafficRow
 fields:
-  address: String
-  destination: String
-  sentKbps: int
-  receivedKbps: int
+  id: String
+  ### Sent per second.
+  megabytes: int

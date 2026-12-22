@@ -1,7 +1,10 @@
 ### Only ever sent to the warden.
 class: WardenPanel
 fields:
-  smokeByRoom: Map<String, double>
-  staffDomains: List<String>?
+  ### Everything the warden can authorize in this room. The app cannot tell from
+  ### this which one is right, or which one the evacuee has chosen.
+  targets: List<String>
+  cards: List<AccessCard>?
+  trustedDomains: List<String>?
   traffic: List<TrafficRow>?
-  entries: List<EntryRow>?
+  sightings: List<BadgeSighting>?

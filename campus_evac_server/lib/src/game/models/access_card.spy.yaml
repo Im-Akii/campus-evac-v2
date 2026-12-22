@@ -1,0 +1,5 @@
+### One line of the trusted access record. Only ever sent to the warden.
+class: AccessCard
+fields:
+  id: String
+  issuedTo: String

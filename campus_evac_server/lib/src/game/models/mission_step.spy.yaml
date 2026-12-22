@@ -1,0 +1,14 @@
+### Where the team is within a room.
+enum: MissionStep
+serialized: byName
+values:
+  ### Only in the foyer: the access card is still on the desk.
+  - takeCard
+  ### The players compare evidence. The evacuee acts next.
+  - investigate
+  ### The evacuee has acted. The warden must authorize the same target.
+  - authorize
+  ### The door is open. A short pause before the next incident.
+  - secured
+  ### The gate is open and only the walk to the assembly point is left.
+  - evacuate

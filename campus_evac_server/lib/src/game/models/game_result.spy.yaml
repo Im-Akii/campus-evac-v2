@@ -2,8 +2,12 @@ class: GameResult
 fields:
   escaped: bool
   headline: String
+  detail: String
   secondsUsed: int
-  puzzlesSolved: int
-  wrongAnswers: int
+  roomsSecured: int
+  wrongChoices: int
+  air: int
   score: int
   grade: String
+  scoreParts: List<ScorePart>
+  incidents: List<IncidentResult>

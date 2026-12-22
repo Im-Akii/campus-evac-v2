@@ -15,33 +15,45 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import '../../game/models/evacuee_panel.dart' as _iejjigvo;
 import '../../game/models/game_phase.dart' as _imfzrg85;
 import '../../game/models/game_result.dart' as _idq4jgwe;
+import '../../game/models/mission_step.dart' as _ijsz7s2r;
+import '../../game/models/notice.dart' as _i2i602nm;
 import '../../game/models/player_role.dart' as _iszs66pu;
 import '../../game/models/warden_panel.dart' as _is0tvnyu;
 
 /// What one player is allowed to know right now. Built separately for each
 /// role: exactly one of [evacuee] and [warden] is set while a game runs.
+/// Everything else in here is the same for both players and holds no clues.
 abstract class GameView
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
   GameView._({
     required this.code,
     required this.role,
     required this.phase,
+    required this.difficulty,
     required this.partnerJoined,
     required this.partnerConnected,
-    required this.secondsLeft,
     this.rejoinSecondsLeft,
+    required this.lastAction,
+    required this.clockRunning,
+    required this.secondsLeft,
     required this.air,
+    required this.smokeByRoom,
     required this.openDoors,
     required this.evacueeX,
     required this.evacueeZ,
     required this.evacueeYaw,
     required this.correctionId,
-    this.puzzleRoom,
-    required this.puzzlesSolved,
-    required this.wrongAnswers,
-    required this.messageId,
-    this.message,
-    required this.messageGood,
+    required this.mission,
+    required this.step,
+    required this.objective,
+    this.hint,
+    this.hintsLeft,
+    required this.roomsSecured,
+    required this.wrongChoices,
+    required this.marks,
+    required this.cardTaken,
+    this.isolatedComputer,
+    this.notice,
     this.result,
     this.evacuee,
     this.warden,
@@ -51,22 +63,31 @@ abstract class GameView
     required String code,
     required _iszs66pu.PlayerRole role,
     required _imfzrg85.GamePhase phase,
+    required String difficulty,
     required bool partnerJoined,
     required bool partnerConnected,
-    required double secondsLeft,
     double? rejoinSecondsLeft,
+    required int lastAction,
+    required bool clockRunning,
+    required double secondsLeft,
     required double air,
+    required Map<String, double> smokeByRoom,
     required List<String> openDoors,
     required double evacueeX,
     required double evacueeZ,
     required double evacueeYaw,
     required int correctionId,
-    String? puzzleRoom,
-    required int puzzlesSolved,
-    required int wrongAnswers,
-    required int messageId,
-    String? message,
-    required bool messageGood,
+    required String mission,
+    required _ijsz7s2r.MissionStep step,
+    required String objective,
+    String? hint,
+    int? hintsLeft,
+    required int roomsSecured,
+    required int wrongChoices,
+    required List<String> marks,
+    required bool cardTaken,
+    String? isolatedComputer,
+    _i2i602nm.Notice? notice,
     _idq4jgwe.GameResult? result,
     _iejjigvo.EvacueePanel? evacuee,
     _is0tvnyu.WardenPanel? warden,
@@ -81,16 +102,24 @@ abstract class GameView
       phase: _imfzrg85.GamePhase.fromJson(
         (jsonSerialization['phase'] as String),
       ),
+      difficulty: jsonSerialization['difficulty'] as String,
       partnerJoined: _isc.BoolJsonExtension.fromJson(
         jsonSerialization['partnerJoined'],
       ),
       partnerConnected: _isc.BoolJsonExtension.fromJson(
         jsonSerialization['partnerConnected'],
       ),
-      secondsLeft: (jsonSerialization['secondsLeft'] as num).toDouble(),
       rejoinSecondsLeft: (jsonSerialization['rejoinSecondsLeft'] as num?)
           ?.toDouble(),
+      lastAction: jsonSerialization['lastAction'] as int,
+      clockRunning: _isc.BoolJsonExtension.fromJson(
+        jsonSerialization['clockRunning'],
+      ),
+      secondsLeft: (jsonSerialization['secondsLeft'] as num).toDouble(),
       air: (jsonSerialization['air'] as num).toDouble(),
+      smokeByRoom: _iec0wnde.Protocol().deserialize<Map<String, double>>(
+        jsonSerialization['smokeByRoom'],
+      ),
       openDoors: _iec0wnde.Protocol().deserialize<List<String>>(
         jsonSerialization['openDoors'],
       ),
@@ -98,14 +127,27 @@ abstract class GameView
       evacueeZ: (jsonSerialization['evacueeZ'] as num).toDouble(),
       evacueeYaw: (jsonSerialization['evacueeYaw'] as num).toDouble(),
       correctionId: jsonSerialization['correctionId'] as int,
-      puzzleRoom: jsonSerialization['puzzleRoom'] as String?,
-      puzzlesSolved: jsonSerialization['puzzlesSolved'] as int,
-      wrongAnswers: jsonSerialization['wrongAnswers'] as int,
-      messageId: jsonSerialization['messageId'] as int,
-      message: jsonSerialization['message'] as String?,
-      messageGood: _isc.BoolJsonExtension.fromJson(
-        jsonSerialization['messageGood'],
+      mission: jsonSerialization['mission'] as String,
+      step: _ijsz7s2r.MissionStep.fromJson(
+        (jsonSerialization['step'] as String),
       ),
+      objective: jsonSerialization['objective'] as String,
+      hint: jsonSerialization['hint'] as String?,
+      hintsLeft: jsonSerialization['hintsLeft'] as int?,
+      roomsSecured: jsonSerialization['roomsSecured'] as int,
+      wrongChoices: jsonSerialization['wrongChoices'] as int,
+      marks: _iec0wnde.Protocol().deserialize<List<String>>(
+        jsonSerialization['marks'],
+      ),
+      cardTaken: _isc.BoolJsonExtension.fromJson(
+        jsonSerialization['cardTaken'],
+      ),
+      isolatedComputer: jsonSerialization['isolatedComputer'] as String?,
+      notice: jsonSerialization['notice'] == null
+          ? null
+          : _iec0wnde.Protocol().deserialize<_i2i602nm.Notice>(
+              jsonSerialization['notice'],
+            ),
       result: jsonSerialization['result'] == null
           ? null
           : _iec0wnde.Protocol().deserialize<_idq4jgwe.GameResult>(
@@ -130,15 +172,27 @@ abstract class GameView
 
   _imfzrg85.GamePhase phase;
 
+  /// The name of the difficulty, set in the lobby.
+  String difficulty;
+
   bool partnerJoined;
 
   bool partnerConnected;
 
-  double secondsLeft;
-
   double? rejoinSecondsLeft;
 
+  /// The number of this player's last action, so a reloaded page can go on
+  /// counting from there.
+  int lastAction;
+
+  /// False during the tutorial, which has no time limit.
+  bool clockRunning;
+
+  double secondsLeft;
+
   double air;
+
+  Map<String, double> smokeByRoom;
 
   List<String> openDoors;
 
@@ -151,18 +205,32 @@ abstract class GameView
   /// Goes up when the server moves the evacuee, so the app knows to jump there.
   int correctionId;
 
-  /// The room whose puzzle is next, or null when only the escape is left.
-  String? puzzleRoom;
+  /// The room whose incident is active.
+  String mission;
 
-  int puzzlesSolved;
+  _ijsz7s2r.MissionStep step;
 
-  int wrongAnswers;
+  /// What this player should do next.
+  String objective;
 
-  int messageId;
+  String? hint;
 
-  String? message;
+  /// Hints the team may still ask for, or null when there is no limit.
+  int? hintsLeft;
 
-  bool messageGood;
+  int roomsSecured;
+
+  int wrongChoices;
+
+  /// Devices the warden has marked for the evacuee, oldest first.
+  List<String> marks;
+
+  bool cardTaken;
+
+  /// The computer that was cut off the network, once the lab is secured.
+  String? isolatedComputer;
+
+  _i2i602nm.Notice? notice;
 
   _idq4jgwe.GameResult? result;
 
@@ -177,22 +245,31 @@ abstract class GameView
     String? code,
     _iszs66pu.PlayerRole? role,
     _imfzrg85.GamePhase? phase,
+    String? difficulty,
     bool? partnerJoined,
     bool? partnerConnected,
-    double? secondsLeft,
     double? rejoinSecondsLeft,
+    int? lastAction,
+    bool? clockRunning,
+    double? secondsLeft,
     double? air,
+    Map<String, double>? smokeByRoom,
     List<String>? openDoors,
     double? evacueeX,
     double? evacueeZ,
     double? evacueeYaw,
     int? correctionId,
-    String? puzzleRoom,
-    int? puzzlesSolved,
-    int? wrongAnswers,
-    int? messageId,
-    String? message,
-    bool? messageGood,
+    String? mission,
+    _ijsz7s2r.MissionStep? step,
+    String? objective,
+    String? hint,
+    int? hintsLeft,
+    int? roomsSecured,
+    int? wrongChoices,
+    List<String>? marks,
+    bool? cardTaken,
+    String? isolatedComputer,
+    _i2i602nm.Notice? notice = const _UndefinedGameView$notice(),
     _idq4jgwe.GameResult? result = const _UndefinedGameView$result(),
     _iejjigvo.EvacueePanel? evacuee = const _UndefinedGameView$evacuee(),
     _is0tvnyu.WardenPanel? warden = const _UndefinedGameView$warden(),
@@ -204,22 +281,31 @@ abstract class GameView
       'code': code,
       'role': role.toJson(),
       'phase': phase.toJson(),
+      'difficulty': difficulty,
       'partnerJoined': partnerJoined,
       'partnerConnected': partnerConnected,
-      'secondsLeft': secondsLeft,
       if (rejoinSecondsLeft != null) 'rejoinSecondsLeft': rejoinSecondsLeft,
+      'lastAction': lastAction,
+      'clockRunning': clockRunning,
+      'secondsLeft': secondsLeft,
       'air': air,
+      'smokeByRoom': smokeByRoom.toJson(),
       'openDoors': openDoors.toJson(),
       'evacueeX': evacueeX,
       'evacueeZ': evacueeZ,
       'evacueeYaw': evacueeYaw,
       'correctionId': correctionId,
-      if (puzzleRoom != null) 'puzzleRoom': puzzleRoom,
-      'puzzlesSolved': puzzlesSolved,
-      'wrongAnswers': wrongAnswers,
-      'messageId': messageId,
-      if (message != null) 'message': message,
-      'messageGood': messageGood,
+      'mission': mission,
+      'step': step.toJson(),
+      'objective': objective,
+      if (hint != null) 'hint': hint,
+      if (hintsLeft != null) 'hintsLeft': hintsLeft,
+      'roomsSecured': roomsSecured,
+      'wrongChoices': wrongChoices,
+      'marks': marks.toJson(),
+      'cardTaken': cardTaken,
+      if (isolatedComputer != null) 'isolatedComputer': isolatedComputer,
+      if (notice != null) 'notice': notice?.toJson(),
       if (result != null) 'result': result?.toJson(),
       if (evacuee != null) 'evacuee': evacuee?.toJson(),
       if (warden != null) 'warden': warden?.toJson(),
@@ -233,22 +319,31 @@ abstract class GameView
       'code': code,
       'role': role.toJson(),
       'phase': phase.toJson(),
+      'difficulty': difficulty,
       'partnerJoined': partnerJoined,
       'partnerConnected': partnerConnected,
-      'secondsLeft': secondsLeft,
       if (rejoinSecondsLeft != null) 'rejoinSecondsLeft': rejoinSecondsLeft,
+      'lastAction': lastAction,
+      'clockRunning': clockRunning,
+      'secondsLeft': secondsLeft,
       'air': air,
+      'smokeByRoom': smokeByRoom.toJson(),
       'openDoors': openDoors.toJson(),
       'evacueeX': evacueeX,
       'evacueeZ': evacueeZ,
       'evacueeYaw': evacueeYaw,
       'correctionId': correctionId,
-      if (puzzleRoom != null) 'puzzleRoom': puzzleRoom,
-      'puzzlesSolved': puzzlesSolved,
-      'wrongAnswers': wrongAnswers,
-      'messageId': messageId,
-      if (message != null) 'message': message,
-      'messageGood': messageGood,
+      'mission': mission,
+      'step': step.toJson(),
+      'objective': objective,
+      if (hint != null) 'hint': hint,
+      if (hintsLeft != null) 'hintsLeft': hintsLeft,
+      'roomsSecured': roomsSecured,
+      'wrongChoices': wrongChoices,
+      'marks': marks.toJson(),
+      'cardTaken': cardTaken,
+      if (isolatedComputer != null) 'isolatedComputer': isolatedComputer,
+      if (notice != null) 'notice': notice?.toJsonForProtocol(),
       if (result != null) 'result': result?.toJsonForProtocol(),
       if (evacuee != null) 'evacuee': evacuee?.toJsonForProtocol(),
       if (warden != null) 'warden': warden?.toJsonForProtocol(),
@@ -262,6 +357,11 @@ abstract class GameView
 }
 
 class _Undefined {}
+
+class _UndefinedGameView$notice extends _isc.UndefinedSentinel
+    implements _i2i602nm.Notice {
+  const _UndefinedGameView$notice();
+}
 
 class _UndefinedGameView$result extends _isc.UndefinedSentinel
     implements _idq4jgwe.GameResult {
@@ -283,22 +383,31 @@ class _GameViewImpl extends GameView {
     required String code,
     required _iszs66pu.PlayerRole role,
     required _imfzrg85.GamePhase phase,
+    required String difficulty,
     required bool partnerJoined,
     required bool partnerConnected,
-    required double secondsLeft,
     double? rejoinSecondsLeft,
+    required int lastAction,
+    required bool clockRunning,
+    required double secondsLeft,
     required double air,
+    required Map<String, double> smokeByRoom,
     required List<String> openDoors,
     required double evacueeX,
     required double evacueeZ,
     required double evacueeYaw,
     required int correctionId,
-    String? puzzleRoom,
-    required int puzzlesSolved,
-    required int wrongAnswers,
-    required int messageId,
-    String? message,
-    required bool messageGood,
+    required String mission,
+    required _ijsz7s2r.MissionStep step,
+    required String objective,
+    String? hint,
+    int? hintsLeft,
+    required int roomsSecured,
+    required int wrongChoices,
+    required List<String> marks,
+    required bool cardTaken,
+    String? isolatedComputer,
+    _i2i602nm.Notice? notice,
     _idq4jgwe.GameResult? result,
     _iejjigvo.EvacueePanel? evacuee,
     _is0tvnyu.WardenPanel? warden,
@@ -306,22 +415,31 @@ class _GameViewImpl extends GameView {
          code: code,
          role: role,
          phase: phase,
+         difficulty: difficulty,
          partnerJoined: partnerJoined,
          partnerConnected: partnerConnected,
-         secondsLeft: secondsLeft,
          rejoinSecondsLeft: rejoinSecondsLeft,
+         lastAction: lastAction,
+         clockRunning: clockRunning,
+         secondsLeft: secondsLeft,
          air: air,
+         smokeByRoom: smokeByRoom,
          openDoors: openDoors,
          evacueeX: evacueeX,
          evacueeZ: evacueeZ,
          evacueeYaw: evacueeYaw,
          correctionId: correctionId,
-         puzzleRoom: puzzleRoom,
-         puzzlesSolved: puzzlesSolved,
-         wrongAnswers: wrongAnswers,
-         messageId: messageId,
-         message: message,
-         messageGood: messageGood,
+         mission: mission,
+         step: step,
+         objective: objective,
+         hint: hint,
+         hintsLeft: hintsLeft,
+         roomsSecured: roomsSecured,
+         wrongChoices: wrongChoices,
+         marks: marks,
+         cardTaken: cardTaken,
+         isolatedComputer: isolatedComputer,
+         notice: notice,
          result: result,
          evacuee: evacuee,
          warden: warden,
@@ -335,22 +453,31 @@ class _GameViewImpl extends GameView {
     String? code,
     _iszs66pu.PlayerRole? role,
     _imfzrg85.GamePhase? phase,
+    String? difficulty,
     bool? partnerJoined,
     bool? partnerConnected,
-    double? secondsLeft,
     Object? rejoinSecondsLeft = _Undefined,
+    int? lastAction,
+    bool? clockRunning,
+    double? secondsLeft,
     double? air,
+    Map<String, double>? smokeByRoom,
     List<String>? openDoors,
     double? evacueeX,
     double? evacueeZ,
     double? evacueeYaw,
     int? correctionId,
-    Object? puzzleRoom = _Undefined,
-    int? puzzlesSolved,
-    int? wrongAnswers,
-    int? messageId,
-    Object? message = _Undefined,
-    bool? messageGood,
+    String? mission,
+    _ijsz7s2r.MissionStep? step,
+    String? objective,
+    Object? hint = _Undefined,
+    Object? hintsLeft = _Undefined,
+    int? roomsSecured,
+    int? wrongChoices,
+    List<String>? marks,
+    bool? cardTaken,
+    Object? isolatedComputer = _Undefined,
+    _i2i602nm.Notice? notice = const _UndefinedGameView$notice(),
     _idq4jgwe.GameResult? result = const _UndefinedGameView$result(),
     _iejjigvo.EvacueePanel? evacuee = const _UndefinedGameView$evacuee(),
     _is0tvnyu.WardenPanel? warden = const _UndefinedGameView$warden(),
@@ -359,24 +486,47 @@ class _GameViewImpl extends GameView {
       code: code ?? this.code,
       role: role ?? this.role,
       phase: phase ?? this.phase,
+      difficulty: difficulty ?? this.difficulty,
       partnerJoined: partnerJoined ?? this.partnerJoined,
       partnerConnected: partnerConnected ?? this.partnerConnected,
-      secondsLeft: secondsLeft ?? this.secondsLeft,
       rejoinSecondsLeft: rejoinSecondsLeft is double?
           ? rejoinSecondsLeft
           : this.rejoinSecondsLeft,
+      lastAction: lastAction ?? this.lastAction,
+      clockRunning: clockRunning ?? this.clockRunning,
+      secondsLeft: secondsLeft ?? this.secondsLeft,
       air: air ?? this.air,
+      smokeByRoom:
+          smokeByRoom ??
+          this.smokeByRoom.map(
+            (
+              key0,
+              value0,
+            ) => MapEntry(
+              key0,
+              value0,
+            ),
+          ),
       openDoors: openDoors ?? this.openDoors.map((e0) => e0).toList(),
       evacueeX: evacueeX ?? this.evacueeX,
       evacueeZ: evacueeZ ?? this.evacueeZ,
       evacueeYaw: evacueeYaw ?? this.evacueeYaw,
       correctionId: correctionId ?? this.correctionId,
-      puzzleRoom: puzzleRoom is String? ? puzzleRoom : this.puzzleRoom,
-      puzzlesSolved: puzzlesSolved ?? this.puzzlesSolved,
-      wrongAnswers: wrongAnswers ?? this.wrongAnswers,
-      messageId: messageId ?? this.messageId,
-      message: message is String? ? message : this.message,
-      messageGood: messageGood ?? this.messageGood,
+      mission: mission ?? this.mission,
+      step: step ?? this.step,
+      objective: objective ?? this.objective,
+      hint: hint is String? ? hint : this.hint,
+      hintsLeft: hintsLeft is int? ? hintsLeft : this.hintsLeft,
+      roomsSecured: roomsSecured ?? this.roomsSecured,
+      wrongChoices: wrongChoices ?? this.wrongChoices,
+      marks: marks ?? this.marks.map((e0) => e0).toList(),
+      cardTaken: cardTaken ?? this.cardTaken,
+      isolatedComputer: isolatedComputer is String?
+          ? isolatedComputer
+          : this.isolatedComputer,
+      notice: notice is _isc.UndefinedSentinel
+          ? this.notice?.copyWith()
+          : notice,
       result: result is _isc.UndefinedSentinel
           ? this.result?.copyWith()
           : result,

@@ -1,0 +1,8 @@
+### How the team did with one of the three incidents.
+class: IncidentResult
+fields:
+  room: String
+  threat: String
+  skill: String
+  contained: bool
+  wrongChoices: int

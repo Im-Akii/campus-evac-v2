@@ -1,0 +1,7 @@
+### A line of the campus directory. Only ever sent to the evacuee.
+class: RouteTime
+fields:
+  from: String
+  to: String
+  ### The shortest time it takes to get from one to the other.
+  seconds: int

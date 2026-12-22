@@ -1,28 +1,46 @@
 ### What one player is allowed to know right now. Built separately for each
 ### role: exactly one of [evacuee] and [warden] is set while a game runs.
+### Everything else in here is the same for both players and holds no clues.
 class: GameView
 fields:
   code: String
   role: PlayerRole
   phase: GamePhase
+  ### The name of the difficulty, set in the lobby.
+  difficulty: String
   partnerJoined: bool
   partnerConnected: bool
-  secondsLeft: double
   rejoinSecondsLeft: double?
+  ### The number of this player's last action, so a reloaded page can go on
+  ### counting from there.
+  lastAction: int
+  ### False during the tutorial, which has no time limit.
+  clockRunning: bool
+  secondsLeft: double
   air: double
+  smokeByRoom: Map<String, double>
   openDoors: List<String>
   evacueeX: double
   evacueeZ: double
   evacueeYaw: double
   ### Goes up when the server moves the evacuee, so the app knows to jump there.
   correctionId: int
-  ### The room whose puzzle is next, or null when only the escape is left.
-  puzzleRoom: String?
-  puzzlesSolved: int
-  wrongAnswers: int
-  messageId: int
-  message: String?
-  messageGood: bool
+  ### The room whose incident is active.
+  mission: String
+  step: MissionStep
+  ### What this player should do next.
+  objective: String
+  hint: String?
+  ### Hints the team may still ask for, or null when there is no limit.
+  hintsLeft: int?
+  roomsSecured: int
+  wrongChoices: int
+  ### Devices the warden has marked for the evacuee, oldest first.
+  marks: List<String>
+  cardTaken: bool
+  ### The computer that was cut off the network, once the lab is secured.
+  isolatedComputer: String?
+  notice: Notice?
   result: GameResult?
   evacuee: EvacueePanel?
   warden: WardenPanel?

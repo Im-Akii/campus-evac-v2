@@ -12,6 +12,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
+/// A badge on record at the badge terminal. Only ever sent to the evacuee.
 abstract class BadgeClue
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
   BadgeClue._({

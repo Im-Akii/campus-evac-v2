@@ -2,7 +2,11 @@
 class: PlayerInput
 fields:
   type: InputType
+  ### Goes up with every action a player takes, so that a repeated or replayed
+  ### one is ignored. Not used for movement.
+  action: int?
+  ### What the action is about: a target, a device or a difficulty.
+  target: String?
   x: double?
   z: double?
   yaw: double?
-  optionId: String?
