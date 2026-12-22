@@ -1,0 +1,81 @@
+import 'dart:math';
+
+import 'package:campus_evac_server/src/game/room_manager.dart';
+import 'package:campus_evac_server/src/generated/protocol.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late RoomManager rooms;
+  late String evacuee;
+  late String warden;
+  late List<GameView> wardenViews;
+
+  /// Lets [ticks] fifths of a second pass, with these players still there.
+  void pass(int ticks, {required List<String> present}) {
+    for (var i = 0; i < ticks; i++) {
+      for (final token in present) {
+        rooms.handle(token, PlayerInput(type: InputType.here));
+      }
+      rooms.tick();
+    }
+  }
+
+  /// Opens a connection for [token]. It ends with an error when another one
+  /// takes its place.
+  void connect(String token) => rooms
+      .connect(token)
+      .stream
+      .listen(
+        token == warden ? wardenViews.add : (_) {},
+        onError: (_) {},
+      );
+
+  setUp(() {
+    rooms = RoomManager(random: Random(1));
+    final host = rooms.create(PlayerRole.evacuee);
+    evacuee = host.token;
+    warden = rooms.join(host.code).token;
+    wardenViews = [];
+    connect(evacuee);
+    connect(warden);
+    rooms.handle(evacuee, PlayerInput(type: InputType.start, action: 1));
+  });
+
+  test('a player who only watches keeps the seat', () async {
+    pass(100, present: [evacuee, warden]);
+    await pumpEventQueue();
+    expect(wardenViews.last.phase, GamePhase.playing);
+  });
+
+  test('a player who goes silent is let go, and can come back', () async {
+    pass(24, present: [warden]);
+    await pumpEventQueue();
+    expect(wardenViews.last.phase, GamePhase.playing);
+
+    pass(2, present: [warden]);
+    await pumpEventQueue();
+    expect(wardenViews.last.phase, GamePhase.paused);
+    expect(wardenViews.last.partnerConnected, isFalse);
+
+    connect(evacuee);
+    pass(1, present: [evacuee, warden]);
+    await pumpEventQueue();
+    expect(wardenViews.last.phase, GamePhase.playing);
+  });
+
+  test('coming back before that does not stop the game', () async {
+    pass(20, present: [warden]);
+    connect(evacuee);
+    pass(20, present: [warden]);
+    await pumpEventQueue();
+    expect(wardenViews.map((view) => view.phase).toSet(), {
+      GamePhase.lobby,
+      GamePhase.playing,
+    });
+  });
+
+  test('a ticket for an unknown game is refused', () {
+    expect(() => rooms.connect('nobody'), throwsA(isA<GameException>()));
+    expect(() => rooms.join('0000'), throwsA(isA<GameException>()));
+  });
+}

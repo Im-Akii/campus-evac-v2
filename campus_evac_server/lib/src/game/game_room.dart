@@ -238,7 +238,7 @@ class GameRoom {
     final evacuee = playing && seat.role == PlayerRole.evacuee;
     final warden = playing && seat.role == PlayerRole.warden;
     return switch (input.type) {
-      InputType.move => false,
+      InputType.move || InputType.here => false,
       InputType.takeCard => evacuee && _takeCard(),
       InputType.choose => evacuee && _choose(input.target),
       InputType.authorize => warden && _authorize(input.target),

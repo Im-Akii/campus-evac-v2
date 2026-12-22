@@ -30,7 +30,10 @@ enum InputType implements _is.SerializableModel {
   start,
   swapRoles,
   setDifficulty,
-  playAgain;
+  playAgain,
+
+  /// The app is still there. It says so when it has nothing else to say.
+  here;
 
   static InputType fromJson(String name) {
     switch (name) {
@@ -54,6 +57,8 @@ enum InputType implements _is.SerializableModel {
         return InputType.setDifficulty;
       case 'playAgain':
         return InputType.playAgain;
+      case 'here':
+        return InputType.here;
       default:
         throw ArgumentError('Value "$name" cannot be converted to "InputType"');
     }

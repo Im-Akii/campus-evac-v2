@@ -17,6 +17,11 @@ class RoomManager {
   static const _emptyRoomLife = Duration(minutes: 2);
   static const _maxRooms = 300;
 
+  /// The app speaks about once a second while it is open. A player who has
+  /// been silent for this many ticks, or 5 seconds, has lost the network, even
+  /// if the connection still looks open from here.
+  static const _silentTicks = 25;
+
   /// No letters that look like each other or like digits.
   static const _codeLetters = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
@@ -40,7 +45,7 @@ class RoomManager {
     } while (_byCode.containsKey(code));
     final live = _LiveRoom(GameRoom(code, _random));
     _byCode[code] = live;
-    _timer ??= Timer.periodic(_tick, (_) => _onTick());
+    _timer ??= Timer.periodic(_tick, (_) => tick());
     return _seat(live, role);
   }
 
@@ -79,6 +84,7 @@ class RoomManager {
     }
     final controller = StreamController<GameView>();
     live.connections[token] = controller;
+    live.silence[token] = 0;
     live.room.connect(token);
     _send(live);
     return controller;
@@ -97,14 +103,17 @@ class RoomManager {
   void handle(String token, PlayerInput input) {
     final live = _byToken[token];
     if (live == null) return;
+    live.silence[token] = 0;
     final changed = live.room.handle(token, input);
     // Movement is frequent and goes out with the next tick.
     if (changed && input.type != InputType.move) _send(live);
   }
 
-  void _onTick() {
+  /// Moves every game forward. The timer calls this five times a second.
+  void tick() {
     final now = DateTime.now();
     for (final live in _byCode.values.toList()) {
+      _dropSilent(live);
       final seconds = live.clock.elapsedMicroseconds / 1e6;
       live.clock.reset();
       live.room.tick(seconds);
@@ -117,6 +126,15 @@ class RoomManager {
     if (_byCode.isEmpty) {
       _timer?.cancel();
       _timer = null;
+    }
+  }
+
+  void _dropSilent(_LiveRoom live) {
+    for (final MapEntry(key: token, value: controller)
+        in live.connections.entries.toList()) {
+      final silence = live.silence[token]! + 1;
+      live.silence[token] = silence;
+      if (silence > _silentTicks) disconnect(token, controller);
     }
   }
 
@@ -137,6 +155,9 @@ class _LiveRoom {
   _LiveRoom(this.room);
   final GameRoom room;
   final Map<String, StreamController<GameView>> connections = {};
+
+  /// Ticks since each player was last heard.
+  final Map<String, int> silence = {};
   final Stopwatch clock = Stopwatch()..start();
   DateTime emptySince = DateTime.now();
 }
