@@ -1,0 +1,506 @@
+import 'package:campus_evac_client/campus_evac_client.dart';
+import 'package:campus_evac_shared/campus_evac_shared.dart';
+
+import '../ui/material.dart';
+import '../ui/theme.dart';
+
+/// The close-up of a screen in the campus, with only what the evacuee may see.
+/// It never says which choice looks right: that takes both players.
+class Terminal extends StatelessWidget {
+  const Terminal({
+    super.key,
+    required this.device,
+    required this.view,
+    required this.onChoose,
+    required this.onClose,
+  });
+
+  final Device device;
+  final GameView view;
+  final ValueChanged<String> onChoose;
+  final VoidCallback onClose;
+
+  /// What can be chosen here, in the order of the number keys.
+  static List<String> targetsAt(Device device, EvacueePanel? panel) =>
+      switch (device.kind) {
+        DeviceKind.mailTerminal => [
+          for (final email in panel?.emails ?? const <EmailClue>[]) email.id,
+        ],
+        DeviceKind.computer => [device.id],
+        DeviceKind.badgeTerminal => [
+          for (final badge in panel?.badges ?? const <BadgeClue>[]) badge.id,
+        ],
+        _ => const [],
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = view.evacuee;
+    final (icon, title, body) = switch (device.kind) {
+      DeviceKind.mailTerminal => (
+        Icons.mail_outline,
+        'Mail terminal',
+        _Emails(panel?.emails, panel?.chosen, onChoose),
+      ),
+      DeviceKind.computer => (
+        Icons.computer,
+        device.id,
+        _Computer(
+          device.id,
+          panel?.computers
+              ?.where((computer) => computer.id == device.id)
+              .firstOrNull,
+          panel?.chosen,
+          onChoose,
+        ),
+      ),
+      DeviceKind.directory => (
+        Icons.map_outlined,
+        'Campus directory',
+        _Routes(panel?.routes),
+      ),
+      _ => (
+        Icons.badge_outlined,
+        'Badge terminal',
+        _Badges(panel?.badges, panel?.chosen, onChoose),
+      ),
+    };
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // A click beside the screen steps away from it.
+        GestureDetector(
+          onTap: onClose,
+          child: ColoredBox(color: Sign.night.withValues(alpha: 0.55)),
+        ),
+        SafeArea(
+          minimum: const EdgeInsets.all(16),
+          child: Align(
+            alignment: const Alignment(0, 0.35),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 700),
+              child: Material(
+                color: Sign.paper,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Sign.green, width: 2),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Header(icon, title, onClose),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+                        child: body,
+                      ),
+                    ),
+                    if (device.kind != DeviceKind.directory)
+                      _Status(chosen: panel?.chosen, kind: device.kind),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.icon, this.title, this.onClose);
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: Sign.panel,
+    padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+    child: Row(
+      children: [
+        Icon(icon, color: Sign.bright, size: 26),
+        const SizedBox(width: 12),
+        Expanded(child: Text(title, style: strong(21))),
+        TextButton.icon(
+          onPressed: onClose,
+          style: TextButton.styleFrom(foregroundColor: Sign.text),
+          icon: const Icon(Icons.close, size: 20),
+          label: const Text('Close (E)'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// What happens next, at the bottom of a screen.
+class _Status extends StatelessWidget {
+  const _Status({required this.chosen, required this.kind});
+
+  final String? chosen;
+  final DeviceKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = chosen != null;
+    return Container(
+      color: waiting ? const Color(0xFFFBE8C6) : const Color(0xFFDDF1E4),
+      padding: const EdgeInsets.fromLTRB(20, 11, 20, 10),
+      child: Row(
+        children: [
+          Icon(
+            waiting ? Icons.hourglass_top : Icons.forum_outlined,
+            color: Sign.ink,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              waiting
+                  ? 'You chose $chosen. Tell your warden, who has to confirm '
+                        'the same one.'
+                  : switch (kind) {
+                      DeviceKind.mailTerminal =>
+                        'Your warden knows which domains are trusted. Read '
+                            'yours out.',
+                      DeviceKind.computer =>
+                        'Your warden sees how busy each computer is. Say what '
+                            'this one is doing.',
+                      _ =>
+                        'Your warden saw where each badge was used. Compare '
+                            'with the directory.',
+                    },
+              style: strong(15, Sign.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown for a moment if the evidence is still on its way.
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 40),
+    child: Text(
+      'Starting up',
+      textAlign: TextAlign.center,
+      style: strong(18, Sign.faded),
+    ),
+  );
+}
+
+/// One thing to choose. All look the same until the player picks one.
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.number,
+    required this.chosen,
+    required this.child,
+    required this.action,
+    required this.done,
+    required this.onPressed,
+  });
+
+  final int number;
+  final bool chosen;
+  final Widget child;
+  final String action;
+  final String done;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(
+        color: chosen ? Sign.green : const Color(0xFFBFD6C8),
+        width: chosen ? 2.5 : 1,
+      ),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: const Color(0xFFDDF1E4),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text('$number', style: strong(17, Sign.ink)),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: child),
+        const SizedBox(width: 12),
+        _ActionButton(
+          chosen: chosen,
+          action: action,
+          done: done,
+          onPressed: onPressed,
+        ),
+      ],
+    ),
+  );
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.chosen,
+    required this.action,
+    required this.done,
+    required this.onPressed,
+    this.icon = Icons.flag_outlined,
+  });
+
+  final bool chosen;
+  final String action;
+  final String done;
+  final VoidCallback onPressed;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => chosen
+      ? FilledButton.icon(
+          onPressed: onPressed,
+          icon: const Icon(Icons.check, size: 19),
+          label: Text(done),
+        )
+      : OutlinedButton.icon(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF1B6646),
+          ),
+          icon: Icon(icon, size: 19),
+          label: Text(action),
+        );
+}
+
+class _Emails extends StatelessWidget {
+  const _Emails(this.emails, this.chosen, this.onChoose);
+
+  final List<EmailClue>? emails;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final emails = this.emails;
+    if (emails == null) return const _Loading();
+    return Column(
+      children: [
+        for (final (i, email) in emails.indexed)
+          _Card(
+            number: i + 1,
+            chosen: chosen == email.id,
+            action: 'Report',
+            done: 'Reported',
+            onPressed: () => onChoose(email.id),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(email.senderName, style: strong(17, Sign.ink)),
+                Text(
+                  email.senderAddress,
+                  style: strong(16, const Color(0xFF1B6646)),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${email.subject}. ${email.preview}',
+                  style: plain(14.5, Sign.faded),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Computer extends StatelessWidget {
+  const _Computer(this.id, this.computer, this.chosen, this.onChoose);
+
+  final String id;
+  final ComputerClue? computer;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final computer = this.computer;
+    if (computer == null) return const _Loading();
+    final cutOff = chosen == id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The computer's own screen.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E2A1D),
+            border: Border.all(color: Sign.ink, width: 6),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            children: [
+              Text('On this screen now', style: plain(14.5, Sign.muted)),
+              const SizedBox(height: 6),
+              Text(
+                computer.activity,
+                textAlign: TextAlign.center,
+                style: strong(23, Sign.pale),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            const Icon(Icons.settings_ethernet, color: Sign.ink, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Network switch', style: strong(17, Sign.ink)),
+                  Text(
+                    cutOff ? 'Pulled. Waiting for the desk.' : 'Connected',
+                    style: plain(15, Sign.faded),
+                  ),
+                ],
+              ),
+            ),
+            _ActionButton(
+              chosen: cutOff,
+              action: 'Isolate $id',
+              done: 'Isolating',
+              icon: Icons.link_off,
+              onPressed: () => onChoose(id),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Badges extends StatelessWidget {
+  const _Badges(this.badges, this.chosen, this.onChoose);
+
+  final List<BadgeClue>? badges;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final badges = this.badges;
+    if (badges == null) return const _Loading();
+    return Column(
+      children: [
+        for (final (i, badge) in badges.indexed)
+          _Card(
+            number: i + 1,
+            chosen: chosen == badge.id,
+            action: 'Revoke',
+            done: 'Revoking',
+            onPressed: () => onChoose(badge.id),
+            child: Wrap(
+              spacing: 18,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(badge.id, style: strong(22, Sign.ink)),
+                Text(
+                  '${badge.holder}, ${badge.job.toLowerCase()}',
+                  style: plain(16, Sign.faded),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// How long each route takes, drawn as a line between two places.
+class _Routes extends StatelessWidget {
+  const _Routes(this.routes);
+
+  final List<RouteTime>? routes;
+
+  @override
+  Widget build(BuildContext context) {
+    final routes = this.routes;
+    if (routes == null) return const _Loading();
+    Widget place(String name) => Container(
+      width: 170,
+      padding: const EdgeInsets.fromLTRB(8, 13, 8, 10),
+      decoration: BoxDecoration(
+        color: Sign.panel,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(name, textAlign: TextAlign.center, style: strong(17)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Shortest time on foot, in either direction',
+          style: strong(17, Sign.ink),
+        ),
+        const SizedBox(height: 12),
+        for (final route in routes)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Flexible(flex: 3, child: place(route.from)),
+                Expanded(
+                  flex: 3,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(height: 4, color: Sign.green),
+                      Container(
+                        color: Sign.paper,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            const Icon(Icons.directions_walk, color: Sign.ink),
+                            Text(
+                              '${route.seconds} s',
+                              style: strong(22, Sign.ink),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(flex: 3, child: place(route.to)),
+              ],
+            ),
+          ),
+        Text(
+          'Nobody can walk a route faster than this. Compare with what your '
+          'warden saw, then use the badge terminal.',
+          style: plain(15, Sign.faded),
+        ),
+      ],
+    );
+  }
+}
