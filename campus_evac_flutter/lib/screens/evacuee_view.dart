@@ -4,7 +4,7 @@ import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_scene/scene.dart' show SceneView;
+import 'package:flutter_scene/scene.dart' show PerspectiveCamera, SceneView;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../game/game_connection.dart';
@@ -16,6 +16,7 @@ import '../ui/guide_layer.dart';
 import '../ui/material.dart';
 import '../ui/theme.dart';
 import '../world/campus_scene.dart';
+import '../world/fixtures.dart' show faceOf;
 import 'evacuee_hud.dart';
 import 'terminal.dart';
 
@@ -43,6 +44,7 @@ class EvacueeView extends StatefulWidget {
 class _EvacueeViewState extends State<EvacueeView> {
   late final Walker _walker = Walker(widget.connection);
   final ValueNotifier<GuideFrame?> _guide = ValueNotifier(null);
+  final ValueNotifier<double> _promptHeight = ValueNotifier(0.7);
 
   /// What the evacuee can use from where they stand.
   Device? _near;
@@ -50,6 +52,11 @@ class _EvacueeViewState extends State<EvacueeView> {
   /// The screen that is open, if any.
   Device? _open;
   bool _knowsRoutes = false;
+
+  /// Keys that were down when the window lost the keyboard. It is never told
+  /// when they go up, and nobody should keep walking because of that.
+  final Set<PhysicalKeyboardKey> _stuckKeys = {};
+  late final AppLifecycleListener _lifecycle;
 
   bool _touch = false;
   Offset _pad = Offset.zero;
@@ -67,7 +74,10 @@ class _EvacueeViewState extends State<EvacueeView> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_onKey);
+    final keyboard = HardwareKeyboard.instance..addHandler(_onKey);
+    _lifecycle = AppLifecycleListener(
+      onInactive: () => _stuckKeys.addAll(keyboard.physicalKeysPressed),
+    );
   }
 
   @override
@@ -83,11 +93,14 @@ class _EvacueeViewState extends State<EvacueeView> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _lifecycle.dispose();
     _guide.dispose();
+    _promptHeight.dispose();
     super.dispose();
   }
 
   bool _onKey(KeyEvent event) {
+    _stuckKeys.remove(event.physicalKey);
     if (!widget.active || event is! KeyDownEvent) return false;
     if (event.physicalKey == PhysicalKeyboardKey.keyE) {
       _use();
@@ -170,22 +183,43 @@ class _EvacueeViewState extends State<EvacueeView> {
 
     final near = deviceInFront(view, _walker.x, _walker.z, _walker.yaw);
     if (near != _near) setState(() => _near = near);
+    final eye = _eye();
+    if (near != null) _promptHeight.value = _heightFor(near, eye);
     _guide.value = GuideFrame(
-      _campus.eyeCamera(
-        x: _walker.x,
-        z: _walker.z,
-        yaw: _walker.yaw,
-        pitch: _walker.pitch,
-        walked: _walker.walked,
-      ),
+      eye,
       _open != null ? const [] : _markers(view, room),
       aiming: near != null,
     );
   }
 
+  PerspectiveCamera _eye() => _campus.eyeCamera(
+    x: _walker.x,
+    z: _walker.z,
+    yaw: _walker.yaw,
+    pitch: _walker.pitch,
+    walked: _walker.walked,
+  );
+
+  /// How far down the view the prompt for [device] goes: below it, or above it
+  /// when there is no space left. Either way it is clear of the crosshair.
+  static double _heightFor(Device device, PerspectiveCamera eye) {
+    final face = faceOf(device);
+    double heightOf(double side) {
+      final edge = face.center + vm.Vector3(0, side * face.height / 2, 0);
+      return (1 - seenBy(eye, edge).up) / 2;
+    }
+
+    const gap = 0.07;
+    final below = heightOf(-1) + gap;
+    if (below < 0.85) return math.max(below, 0.62);
+    return (heightOf(1) - gap).clamp(0.2, 0.42);
+  }
+
   void _readKeys() {
     // Physical keys, so WASD sits in the same place on every keyboard layout.
-    final keys = HardwareKeyboard.instance.physicalKeysPressed;
+    final keys = HardwareKeyboard.instance.physicalKeysPressed.difference(
+      _stuckKeys,
+    );
     double axis(
       PhysicalKeyboardKey plus,
       PhysicalKeyboardKey minus, [
@@ -272,26 +306,26 @@ class _EvacueeViewState extends State<EvacueeView> {
               final touch = event.kind == PointerDeviceKind.touch;
               if (touch != _touch) setState(() => _touch = touch);
             },
-            onPointerMove: (event) =>
-                _walker.look(event.delta.dx, event.delta.dy),
-            child: SceneView(
-              _campus.scene,
-              onTick: _tick,
-              warmUp: true,
-              cameraBuilder: (_) => _campus.eyeCamera(
-                x: _walker.x,
-                z: _walker.z,
-                yaw: _walker.yaw,
-                pitch: _walker.pitch,
-                walked: _walker.walked,
-              ),
-              loadingBuilder: (context, progress) => Center(
-                child: Text('Loading the campus', style: strong(22)),
-              ),
-              errorBuilder: (context, error, retry) => Center(
-                child: FilledButton(
-                  onPressed: retry,
-                  child: const Text('The 3D view did not load. Try again'),
+            onPointerMove: (event) {
+              _walker.look(event.delta.dx, event.delta.dy);
+              _try(Control.look);
+            },
+            // The 3D view is painted with every frame, the rest only when it
+            // changes, so they do not share a layer.
+            child: RepaintBoundary(
+              child: SceneView(
+                _campus.scene,
+                onTick: _tick,
+                warmUp: true,
+                cameraBuilder: (_) => _eye(),
+                loadingBuilder: (context, progress) => Center(
+                  child: Text('Loading the campus', style: strong(22)),
+                ),
+                errorBuilder: (context, error, retry) => Center(
+                  child: FilledButton(
+                    onPressed: retry,
+                    child: const Text('The 3D view did not load. Try again'),
+                  ),
                 ),
               ),
             ),
@@ -306,6 +340,7 @@ class _EvacueeViewState extends State<EvacueeView> {
             controls: widget.controls,
             tried: _tried,
             prompt: near == null || open != null ? null : promptFor(view, near),
+            promptHeight: _promptHeight,
             onUse: _use,
             movePad: _touch && open == null
                 ? MovePad(onChanged: (value) => _pad = value)

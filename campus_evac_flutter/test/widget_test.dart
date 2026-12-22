@@ -264,6 +264,7 @@ void main() {
         controls: const SizedBox(),
         tried: const {},
         prompt: (label: 'Open the mail terminal', ready: true),
+        promptHeight: ValueNotifier(0.7),
         onUse: () {},
         movePad: null,
       ),

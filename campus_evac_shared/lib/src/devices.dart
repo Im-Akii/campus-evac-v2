@@ -154,12 +154,12 @@ const List<SecurityCamera> securityCameras = [
   ),
   SecurityCamera(
     RoomId.cafeteria,
-    x: 18.5,
+    x: 15.6,
     y: 3.1,
-    z: -6.6,
-    lookX: 11.4,
+    z: -6.5,
+    lookX: 11.2,
     lookY: 0.7,
-    lookZ: -13.6,
+    lookZ: -13.8,
   ),
   SecurityCamera(
     RoomId.yard,

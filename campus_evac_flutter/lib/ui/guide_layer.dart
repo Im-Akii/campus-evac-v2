@@ -28,6 +28,21 @@ class GuideFrame {
   final bool aiming;
 }
 
+/// Where [camera] sees a spot in the campus. [right] and [up] are distances from
+/// the middle of the view, where one is half the view's height.
+({double ahead, double right, double up}) seenBy(
+  PerspectiveCamera camera,
+  vm.Vector3 spot,
+) {
+  final forward = (camera.target - camera.position)..normalize();
+  final right = forward.cross(vm.Vector3(0, 1, 0))..normalize();
+  final up = right.cross(forward);
+  final to = spot - camera.position;
+  final ahead = to.dot(forward);
+  final half = math.max(0.2, ahead) * math.tan(camera.fovRadiansY / 2);
+  return (ahead: ahead, right: to.dot(right) / half, up: to.dot(up) / half);
+}
+
 /// Draws the markers over the 3D view. It repaints with every frame without
 /// rebuilding any widgets.
 class GuidePainter extends CustomPainter {
@@ -82,28 +97,17 @@ class GuidePainter extends CustomPainter {
     PerspectiveCamera camera,
     GuideMarker marker,
   ) {
-    final box = vm.Vector2(size.width, size.height);
-    final forward = (camera.target - camera.position)..normalize();
-    final right = forward.cross(vm.Vector3(0, 1, 0))..normalize();
-    final up = right.cross(forward);
-    final to = marker.at - camera.position;
-    final ahead = to.dot(forward);
-    final sideways = to.dot(right);
-    final half = math.tan(camera.fovRadiansY / 2);
-    var x = box.x / 2;
-    var y = box.y / 2;
+    final (:ahead, :right, :up) = seenBy(camera, marker.at);
+    var x = (size.width + right * size.height) / 2;
+    var y = (1 - up) * size.height / 2;
     var pointing = 0;
-    if (ahead > 0.2) {
-      x += sideways / ahead / half * box.y / 2;
-      y -= to.dot(up) / ahead / half * box.y / 2;
-    }
     // Out of view, it waits at the edge on the side to turn to.
-    if (ahead <= 0.2 || x < _side || x > box.x - _side) {
-      pointing = sideways < 0 ? -1 : 1;
-      x = pointing < 0 ? _side : box.x - _side;
-      y = ahead > 0.2 ? y : box.y * 0.45;
+    if (ahead <= 0.2 || x < _side || x > size.width - _side) {
+      pointing = right < 0 ? -1 : 1;
+      x = pointing < 0 ? _side : size.width - _side;
+      y = ahead > 0.2 ? y : size.height * 0.45;
     }
-    y = y.clamp(_top, math.max(_top, box.y - _bottom));
+    y = y.clamp(_top, math.max(_top, size.height - _bottom));
 
     final color = marker.mark ? Sign.amber : Sign.bright;
     final label = _label(
@@ -118,7 +122,7 @@ class GuidePainter extends CustomPainter {
     );
     // Near the edge, the pill grows towards the middle of the view.
     final shifted = pill.translate(
-      math.max(0, 12 - pill.left) - math.max(0, pill.right - box.x + 12),
+      math.max(0, 12 - pill.left) - math.max(0, pill.right - size.width + 12),
       0,
     );
     final shape = RRect.fromRectAndRadius(shifted, const Radius.circular(7));

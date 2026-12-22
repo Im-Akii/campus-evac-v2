@@ -246,8 +246,10 @@ void buildTrunk(MeshBaker mesh) {
     );
 }
 
-/// An amber frame round every device, shown while the warden marks it.
-Node buildMarkFrame(Device device, UnlitMaterial amber) {
+/// The upright rectangle that a device fills, and which way it faces.
+({vm.Vector3 center, Side side, double width, double height}) faceOf(
+  Device device,
+) {
   final (side, width, height, out) = switch (device.kind) {
     DeviceKind.accessCard => (Side.south, 0.62, 0.4, 0.0),
     DeviceKind.cardReader => (Side.south, 0.42, 0.56, -0.06),
@@ -264,7 +266,17 @@ Node buildMarkFrame(Device device, UnlitMaterial amber) {
     DeviceKind.gateRelease => 1.32,
     _ => device.y,
   };
-  final center = vm.Vector3(device.x, y, device.z) + facing(side) * out;
+  return (
+    center: vm.Vector3(device.x, y, device.z) + facing(side) * out,
+    side: side,
+    width: width,
+    height: height,
+  );
+}
+
+/// An amber frame round every device, shown while the warden marks it.
+Node buildMarkFrame(Device device, UnlitMaterial amber) {
+  final (:center, :side, :width, :height) = faceOf(device);
   final along = side == Side.south || side == Side.north;
   const bar = 0.035;
   final mesh = MeshBaker.plain();

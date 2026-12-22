@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
+import 'package:flutter/foundation.dart';
 
 import '../game/read_view.dart';
 import '../ui/material.dart';
@@ -20,6 +21,7 @@ class EvacueeHud extends StatelessWidget {
     required this.controls,
     required this.tried,
     required this.prompt,
+    required this.promptHeight,
     required this.onUse,
     required this.movePad,
   });
@@ -30,6 +32,9 @@ class EvacueeHud extends StatelessWidget {
   final Widget controls;
   final Set<Control> tried;
   final ({String label, bool ready})? prompt;
+
+  /// How far down the view the prompt goes, from 0 to 1.
+  final ValueListenable<double> promptHeight;
   final VoidCallback onUse;
   final Widget? movePad;
 
@@ -117,8 +122,12 @@ class EvacueeHud extends StatelessWidget {
                 child: controls,
               ),
               if (prompt != null)
-                Align(
-                  alignment: const Alignment(0, 0.66),
+                ValueListenableBuilder(
+                  valueListenable: promptHeight,
+                  builder: (context, height, prompt) => Align(
+                    alignment: Alignment(0, height * 2 - 1),
+                    child: prompt,
+                  ),
                   child: _Prompt(
                     label: prompt.label,
                     ready: prompt.ready,
