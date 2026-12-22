@@ -40,7 +40,7 @@ void main() {
 
       await until(guestViews, (view) => view.partnerConnected);
       await until(hostViews, (view) => view.partnerConnected);
-      hostInput.add(PlayerInput(type: InputType.start));
+      hostInput.add(PlayerInput(type: InputType.start, action: 1));
 
       final evacuee = await until(
         hostViews,
@@ -54,7 +54,15 @@ void main() {
       expect(evacuee.warden, isNull);
       expect(warden.role, PlayerRole.warden);
       expect(warden.evacuee, isNull);
-      expect(warden.warden!.staffDomains, isNotEmpty);
+      expect(warden.warden!.cards, isNotEmpty);
+
+      // The warden's mark reaches the evacuee.
+      guestInput.add(
+        PlayerInput(type: InputType.mark, target: 'Access card', action: 1),
+      );
+      final marked = await until(hostViews, (view) => view.marks.isNotEmpty);
+      expect(marked.marks, ['Access card']);
+      expect(marked.warden, isNull);
 
       await guestViews.cancel();
       await until(hostViews, (view) => view.phase == GamePhase.paused);

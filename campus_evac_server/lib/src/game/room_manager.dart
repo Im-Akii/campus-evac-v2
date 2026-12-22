@@ -97,9 +97,9 @@ class RoomManager {
   void handle(String token, PlayerInput input) {
     final live = _byToken[token];
     if (live == null) return;
-    live.room.handle(token, input);
+    final changed = live.room.handle(token, input);
     // Movement is frequent and goes out with the next tick.
-    if (input.type != InputType.move) _send(live);
+    if (changed && input.type != InputType.move) _send(live);
   }
 
   void _onTick() {

@@ -3,22 +3,34 @@ import 'dart:math';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import '../generated/protocol.dart';
-import 'puzzles.dart';
+import 'missions.dart';
 
-/// How long a game lasts.
-const double gameSeconds = 420;
-
-/// How much closer a wrong answer brings the smoke.
-const double wrongAnswerSmokeSeconds = 40;
-
-/// How long a dropped player has to come back.
+/// How long a dropped player has to come back before the game ends.
 const double rejoinSeconds = 10;
+
+/// How long the team sees that a room is secured before the next incident, if
+/// the evacuee does not walk on sooner.
+const double securedSeconds = 4;
+
+/// Marks the warden can have up at once: enough to compare two devices.
+const int maxMarks = 2;
+
+/// Actions one player may take in a burst, and how fast that refills.
+const double _actionBurst = 8;
+const double _actionsPerSecond = 4;
+
+/// Position reports handled per tick. The app sends two.
+const int _movesPerTick = 40;
 
 class _Seat {
   _Seat(this.token, this.role);
   final String token;
   PlayerRole role;
   bool connected = false;
+
+  /// The number of the last action taken. Anything not above it is a repeat.
+  int lastAction = 0;
+  double actionBudget = _actionBurst;
 }
 
 /// One game between two players, and the only authority on what happens in it.
@@ -34,10 +46,13 @@ class GameRoom {
   final Random _random;
   final List<_Seat> _seats = [];
 
+  Difficulty difficulty = Difficulty.recruit;
+
   late GamePhase phase;
   late double _elapsed;
-  late double _smokePenalty;
   late double _pausedFor;
+
+  // The evacuee.
   late double _air;
   late double _x;
   late double _z;
@@ -46,40 +61,78 @@ class GameRoom {
   /// Metres the evacuee may still walk. It only refills as time passes, so
   /// sending many small moves gains nothing.
   late double _moveBudget;
-  late int _solved;
-  late int _wrong;
-  late Set<DoorId> _openDoors;
-  Puzzle? _puzzle;
-  GameResult? _result;
-  String? _message;
-  bool _messageGood = true;
-  int _messageId = 0;
+  int _movesThisTick = 0;
   int _correctionId = 0;
+
+  // The room being worked on.
+  late Mission _mission;
+  late MissionStep _step;
+
+  /// What the evacuee acted on, until the warden authorizes something.
+  String? _chosen;
+  late double _securedFor;
+  final List<String> _marks = [];
+  final Set<String> _visited = {};
+
+  // The whole campus.
+  late bool _cardTaken;
+  String? _isolated;
+  final Set<DoorId> _openDoors = {};
+
+  /// The smoke's own clock. See [smokeIn].
+  late double _smokeClock;
+  final Map<RoomId, double> _securedAt = {};
+  final Map<RoomId, int> _wrongIn = {};
+
+  // Hints.
+  late double _idle;
+  late int _hintLevel;
+  late int _hintsAsked;
+
+  Notice? _notice;
+  int _noticeId = 0;
+  GameResult? _result;
 
   void _reset() {
     phase = GamePhase.lobby;
     _elapsed = 0;
-    _smokePenalty = 0;
     _pausedFor = 0;
     _air = fullAir;
     _x = spawnX;
     _z = spawnZ;
     _yaw = 0;
     _moveBudget = walkSpeed * 0.5;
-    _solved = 0;
-    _wrong = 0;
-    _openDoors = {DoorId.foyerLibrary};
-    _puzzle = Puzzle.create(puzzleOrder.first, _random);
-    _result = null;
-    _message = null;
     _correctionId++;
+    _cardTaken = false;
+    _isolated = null;
+    _openDoors.clear();
+    _smokeClock = 0;
+    _securedAt.clear();
+    _wrongIn.clear();
+    _hintsAsked = 0;
+    _notice = null;
+    _result = null;
+    _begin(RoomId.foyer);
+  }
+
+  void _begin(RoomId room) {
+    _mission = Mission.of(room, _random, decoys: difficulty.extraDecoys);
+    _step = room == RoomId.foyer
+        ? MissionStep.takeCard
+        : MissionStep.investigate;
+    _chosen = null;
+    _securedFor = 0;
+    _marks.clear();
+    _visited.clear();
+    _forgetHints();
   }
 
   bool get isFull => _seats.length == 2;
   bool get isEmpty => !_seats.any((seat) => seat.connected);
 
   /// The current answer, for tests only. Views never include it.
-  String? get answerForTesting => _puzzle?.answerId;
+  String get answerForTesting => _mission.answer;
+  Mission get missionForTesting => _mission;
 
   /// The first player takes [preferred]; the second gets the other role.
   void addSeat(String token, {PlayerRole preferred = PlayerRole.evacuee}) {
@@ -105,66 +158,141 @@ class GameRoom {
     }
   }
 
+  /// The tutorial has no time limit, no smoke and no air loss. All three start
+  /// when its door opens.
+  bool get _clockRunning => _securedAt.containsKey(RoomId.foyer);
+
   /// Moves the game forward by [seconds].
   void tick(double seconds) {
+    _movesThisTick = 0;
+    for (final seat in _seats) {
+      seat.actionBudget = min(
+        _actionBurst,
+        seat.actionBudget + seconds * _actionsPerSecond,
+      );
+    }
     if (phase == GamePhase.paused) {
       _pausedFor += seconds;
       if (_pausedFor >= rejoinSeconds) {
-        _finish(escaped: false, headline: 'Your partner lost connection');
+        _finish(
+          escaped: false,
+          headline: 'Connection lost',
+          detail: 'A player did not come back within 10 seconds.',
+        );
       }
       return;
     }
     if (phase != GamePhase.playing) return;
 
-    _elapsed += seconds;
     _moveBudget = min(
       _moveBudget + seconds * walkSpeed * 1.3,
       walkSpeed * 1.5,
     );
-    _air = airAfter(_air, _smokeIn(_evacueeRoom), seconds);
-    if (_air <= 0) {
-      _finish(escaped: false, headline: 'The evacuee ran out of air');
-    } else if (_elapsed >= gameSeconds) {
-      _finish(escaped: false, headline: 'Time ran out');
+    if (_clockRunning) {
+      _elapsed += seconds;
+      _smokeClock += seconds * difficulty.smokeSpeed;
+      _air = airAfter(_air, _smokeIn(_evacueeRoom), seconds);
+      if (_air <= 0) {
+        _finish(
+          escaped: false,
+          headline: 'Out of air',
+          detail: 'The smoke caught up with the evacuee.',
+        );
+        return;
+      }
+      if (_elapsed >= difficulty.seconds) {
+        _finish(
+          escaped: false,
+          headline: 'Out of time',
+          detail: 'The campus was still locked down when time ran out.',
+        );
+        return;
+      }
     }
+    if (_step == MissionStep.secured) {
+      _securedFor += seconds;
+      final next = RoomId.values[_mission.room.index + 1];
+      if (_securedFor >= securedSeconds || _evacueeRoom == next) _begin(next);
+      return;
+    }
+    _idle += seconds;
+    final wait = difficulty.autoHintSeconds;
+    if (wait != null && _idle >= wait) _showNextHint();
   }
 
-  /// Applies one player action. Anything not allowed is ignored.
-  void handle(String token, PlayerInput input) {
+  /// Applies one player action and says whether it was allowed. Anything that
+  /// is not changes nothing.
+  bool handle(String token, PlayerInput input) {
     final seat = _seat(token);
-    switch (input.type) {
-      case InputType.start:
-        if (phase == GamePhase.lobby && _everyoneHere) {
-          phase = GamePhase.playing;
-          _say('Get to the library. The first door is open.', good: true);
-        }
-      case InputType.swapRoles:
-        if (phase == GamePhase.lobby) {
-          for (final seat in _seats) {
-            seat.role = _other(seat.role);
-          }
-        }
-      case InputType.playAgain:
-        if (phase == GamePhase.escaped || phase == GamePhase.failed) _reset();
-      case InputType.move:
-        if (seat.role == PlayerRole.evacuee) _move(input);
-      case InputType.answer:
-        if (seat.role == PlayerRole.evacuee) _answer(input.optionId);
+    if (input.type == InputType.move) {
+      return seat.role == PlayerRole.evacuee && _move(input);
     }
+    final number = input.action;
+    if (number == null || number <= seat.lastAction) return false;
+    if (seat.actionBudget < 1) return false;
+    seat
+      ..lastAction = number
+      ..actionBudget -= 1;
+
+    final playing = phase == GamePhase.playing;
+    final evacuee = playing && seat.role == PlayerRole.evacuee;
+    final warden = playing && seat.role == PlayerRole.warden;
+    return switch (input.type) {
+      InputType.move => false,
+      InputType.takeCard => evacuee && _takeCard(),
+      InputType.choose => evacuee && _choose(input.target),
+      InputType.authorize => warden && _authorize(input.target),
+      InputType.mark => warden && _mark(input.target),
+      InputType.askHint => playing && _askHint(),
+      InputType.start => _start(),
+      InputType.swapRoles => _swapRoles(),
+      InputType.setDifficulty => _setDifficulty(input.target),
+      InputType.playAgain => _playAgain(),
+    };
   }
 
-  void _move(PlayerInput input) {
-    if (phase != GamePhase.playing) return;
+  bool _start() {
+    if (phase != GamePhase.lobby || !_everyoneHere) return false;
+    _begin(RoomId.foyer);
+    phase = GamePhase.playing;
+    return true;
+  }
+
+  bool _swapRoles() {
+    if (phase != GamePhase.lobby) return false;
+    for (final seat in _seats) {
+      seat.role = _other(seat.role);
+    }
+    return true;
+  }
+
+  bool _setDifficulty(String? name) {
+    final chosen = Difficulty.values.asNameMap()[name];
+    if (phase != GamePhase.lobby || chosen == null) return false;
+    difficulty = chosen;
+    return true;
+  }
+
+  bool _playAgain() {
+    if (phase != GamePhase.escaped && phase != GamePhase.failed) return false;
+    _reset();
+    return true;
+  }
+
+  bool _move(PlayerInput input) {
+    if (phase != GamePhase.playing || ++_movesThisTick > _movesPerTick) {
+      return false;
+    }
     final x = input.x;
     final z = input.z;
     final yaw = input.yaw;
     if (yaw != null && yaw.isFinite) _yaw = yaw;
-    if (x == null || z == null) return;
+    if (x == null || z == null) return false;
 
     final dx = x - _x;
     final dz = z - _z;
     final distance = sqrt(dx * dx + dz * dz);
-    if (distance < 0.001) return;
+    if (distance < 0.001) return true;
 
     // Walk the server's own copy toward the reported spot. If it cannot get
     // there, the app moved too fast or through something solid.
@@ -179,141 +307,290 @@ class GameRoom {
     }
     if (!allowed) {
       _correctionId++;
-      return;
+      return false;
     }
     _moveBudget -= distance;
     _x = x;
     _z = z;
-    if (_puzzle == null && isAtAssemblyPoint(_x, _z)) {
-      _finish(escaped: true, headline: 'You both made it out');
+    // Walking up to a new device counts as getting somewhere.
+    for (final device in devicesIn(_mission.room)) {
+      if (canUse(device, _x, _z) && _visited.add(device.id)) _idle = 0;
     }
-  }
-
-  void _answer(String? optionId) {
-    final puzzle = _puzzle;
-    if (phase != GamePhase.playing || puzzle == null || optionId == null) {
-      return;
-    }
-    if (!_atTerminal || !puzzle.optionIds.contains(optionId)) return;
-
-    if (optionId != puzzle.answerId) {
-      _wrong++;
-      _smokePenalty += wrongAnswerSmokeSeconds;
-      // Fresh clues, so a pair cannot get through by trying every option.
-      _puzzle = Puzzle.create(puzzle.room, _random);
-      _say(
-        'Wrong choice. The smoke is moving faster and the hacker has changed '
-        'the data. Compare your screens again.',
-        good: false,
+    if (_step == MissionStep.evacuate && isAtAssemblyPoint(_x, _z)) {
+      _finish(
+        escaped: true,
+        headline: 'You both made it',
+        detail: 'The lockdown is over and the campus is secure.',
       );
+    }
+    return true;
+  }
+
+  bool _takeCard() {
+    final card = deviceOf(DeviceKind.accessCard);
+    if (_step != MissionStep.takeCard || !_isInReach(card)) return false;
+    _cardTaken = true;
+    _marks.remove(card.id);
+    _step = MissionStep.investigate;
+    _forgetHints();
+    return true;
+  }
+
+  /// The evacuee acts on a target. They may change their mind until the warden
+  /// has authorized something.
+  bool _choose(String? target) {
+    if (_step != MissionStep.investigate && _step != MissionStep.authorize) {
+      return false;
+    }
+    if (target == null || !_mission.targets.contains(target)) return false;
+    if (!_isInReach(_mission.deviceFor(target))) return false;
+    _chosen = target;
+    if (_step == MissionStep.investigate) {
+      _step = MissionStep.authorize;
+      _forgetHints();
+    }
+    return true;
+  }
+
+  /// The warden authorizes a target. It only counts when the evacuee has acted
+  /// on the same one first.
+  bool _authorize(String? target) {
+    if (_step != MissionStep.authorize || !_mission.targets.contains(target)) {
+      return false;
+    }
+    if (target == _chosen && target == _mission.answer) {
+      _secure();
+      return true;
+    }
+    if (Mission.incidentIn(_mission.room) == null) {
+      // The tutorial costs nothing, and the card stays on the reader.
+      _say(_mission.failure, good: false);
+      return true;
+    }
+    if (target != _chosen) {
+      // It must not say which of them, if any, was right.
+      _say((
+        title: 'You chose differently',
+        text:
+            'Agree on one target. Then the evacuee acts and the warden '
+            'approves.',
+      ), good: false);
+    } else {
+      _wrongIn.update(_mission.room, (n) => n + 1, ifAbsent: () => 1);
+      _smokeClock += difficulty.wrongChoiceSmoke;
+      _say(_mission.failure, good: false);
+    }
+    // Same evidence, fresh start: both players have to act again.
+    _chosen = null;
+    _step = MissionStep.investigate;
+    _forgetHints();
+    if (difficulty.autoHintSeconds != null) _showNextHint();
+    return true;
+  }
+
+  void _secure() {
+    final room = _mission.room;
+    _openDoors.add(exitOf(room).id);
+    _marks.clear();
+    _chosen = null;
+    _forgetHints();
+    _say(_mission.success, good: true);
+    if (room == RoomId.yard) {
+      _step = MissionStep.evacuate;
       return;
     }
-
-    _openDoors.add(terminalIn(puzzle.room)!.opens);
-    _solved++;
-    _puzzle = _solved < puzzleOrder.length
-        ? Puzzle.create(puzzleOrder[_solved], _random)
-        : null;
-    _say(puzzle.lesson, good: true);
+    if (room == RoomId.lab) _isolated = _mission.answer;
+    _securedAt[room] = _smokeClock;
+    _step = MissionStep.secured;
+    _securedFor = 0;
   }
 
-  void _say(String text, {required bool good}) {
-    _message = text;
-    _messageGood = good;
-    _messageId++;
+  bool _mark(String? id) {
+    final device = id == null ? null : deviceById(id);
+    if (device == null || device.room != _mission.room) return false;
+    if (_step == MissionStep.secured || _step == MissionStep.evacuate) {
+      return false;
+    }
+    if (device.kind == DeviceKind.accessCard && _cardTaken) return false;
+    if (!_marks.remove(device.id)) {
+      _marks.add(device.id);
+      if (_marks.length > maxMarks) _marks.removeAt(0);
+    }
+    return true;
   }
 
-  void _finish({required bool escaped, required String headline}) {
-    phase = escaped ? GamePhase.escaped : GamePhase.failed;
-    final secondsLeft = max(0.0, gameSeconds - _elapsed);
-    final score = escaped
-        ? max(
-            100,
-            (500 + secondsLeft * 2 + _air * 2).round() - _wrong * 100,
-          )
-        : _solved * 100;
-    _result = GameResult(
-      escaped: escaped,
-      headline: headline,
-      secondsUsed: _elapsed.round(),
-      puzzlesSolved: _solved,
-      wrongAnswers: _wrong,
-      score: score,
-      grade: !escaped
-          ? 'Try again'
-          : score >= 1100
-          ? 'S'
-          : score >= 900
-          ? 'A'
-          : score >= 650
-          ? 'B'
-          : 'C',
+  bool _askHint() {
+    final limit = difficulty.hintLimit;
+    if (_step == MissionStep.secured || _hintLevel >= _mostHints) return false;
+    if (limit != null && _hintsAsked >= limit) return false;
+    _hintsAsked++;
+    _showNextHint();
+    return true;
+  }
+
+  int get _mostHints => [
+    for (final role in PlayerRole.values) _mission.hints(role, _step).length,
+  ].reduce(max);
+
+  void _showNextHint() {
+    _idle = 0;
+    _hintLevel = min(_hintLevel + 1, _mostHints);
+  }
+
+  void _forgetHints() {
+    _idle = 0;
+    _hintLevel = 0;
+  }
+
+  void _say(({String title, String text}) news, {required bool good}) {
+    _notice = Notice(
+      id: ++_noticeId,
+      good: good,
+      title: news.title,
+      text: news.text,
     );
   }
 
-  /// Builds what one player may see. The other role's clues are never read
+  void _finish({
+    required bool escaped,
+    required String headline,
+    required String detail,
+  }) {
+    phase = escaped ? GamePhase.escaped : GamePhase.failed;
+    final incidentRooms = [
+      for (final room in RoomId.values)
+        if (Mission.incidentIn(room) != null) room,
+    ];
+    final secured = incidentRooms.where(_securedAt.containsKey).toList();
+    final score = Score.of(
+      escaped: escaped,
+      wrongByRoom: [for (final room in secured) _wrongIn[room] ?? 0],
+      secondsLeft: max(0, difficulty.seconds - _elapsed),
+      secondsAllowed: difficulty.seconds,
+      air: _air,
+    );
+    _result = GameResult(
+      escaped: escaped,
+      headline: headline,
+      detail: detail,
+      secondsUsed: _elapsed.round(),
+      roomsSecured: secured.length,
+      wrongChoices: _wrongChoices,
+      air: _air.round(),
+      score: score.total,
+      grade: score.grade,
+      scoreParts: [
+        ScorePart(
+          label: 'Escape',
+          points: score.escape,
+          outOf: Score.maxEscape,
+        ),
+        ScorePart(
+          label: 'Rooms secured',
+          points: score.rooms,
+          outOf: Score.maxRooms,
+        ),
+        ScorePart(
+          label: 'Accuracy',
+          points: score.accuracy,
+          outOf: Score.maxAccuracy,
+        ),
+        ScorePart(label: 'Speed', points: score.speed, outOf: Score.maxSpeed),
+        ScorePart(label: 'Air left', points: score.air, outOf: Score.maxAir),
+      ],
+      incidents: [
+        for (final room in incidentRooms)
+          IncidentResult(
+            room: room.name,
+            threat: Mission.incidentIn(room)!.threat,
+            skill: Mission.incidentIn(room)!.skill,
+            contained: secured.contains(room),
+            wrongChoices: _wrongIn[room] ?? 0,
+          ),
+      ],
+    );
+  }
+
+  int get _wrongChoices => _wrongIn.values.fold(0, (sum, n) => sum + n);
+
+  /// Builds what one player may see. The other role's evidence is never read
   /// here, let alone sent.
   GameView viewFor(String token) {
     final seat = _seat(token);
     final partner = _seats.where((other) => other != seat).firstOrNull;
     final running = phase == GamePhase.playing || phase == GamePhase.paused;
-    final puzzle = running ? _puzzle : null;
+    final hints = _mission.hints(seat.role, _step);
+    final limit = difficulty.hintLimit;
 
     EvacueePanel? evacuee;
     WardenPanel? warden;
     if (running && seat.role == PlayerRole.evacuee) {
-      evacuee = EvacueePanel(
-        smokeHere: _smokeIn(_evacueeRoom),
-        atTerminal: _atTerminal,
-      );
-      if (_atTerminal) puzzle?.addEvacueeClues(evacuee);
+      evacuee = EvacueePanel(chosen: _chosen);
+      if (_mission.room == RoomId.foyer && _cardTaken) {
+        evacuee.cardId = _mission.answer;
+      }
+      if (_step != MissionStep.secured) {
+        _mission.addEvacueeClues(
+          evacuee,
+          (device) => canUse(device, _x, _z, reach: clueReach),
+        );
+      }
     } else if (running) {
-      warden = WardenPanel(
-        smokeByRoom: {
-          for (final room in RoomId.values) room.name: _smokeIn(room),
-        },
-      );
-      puzzle?.addWardenClues(warden);
+      warden = WardenPanel(targets: _mission.targets);
+      _mission.addWardenClues(warden);
     }
 
     return GameView(
       code: code,
       role: seat.role,
       phase: phase,
+      difficulty: difficulty.name,
       partnerJoined: partner != null,
       partnerConnected: partner?.connected ?? false,
-      secondsLeft: max(0, gameSeconds - _elapsed),
       rejoinSecondsLeft: phase == GamePhase.paused
           ? max(0, rejoinSeconds - _pausedFor)
           : null,
+      lastAction: seat.lastAction,
+      clockRunning: _clockRunning,
+      secondsLeft: max(0, difficulty.seconds - _elapsed),
       air: _air,
+      smokeByRoom: {
+        for (final room in RoomId.values) room.name: _smokeIn(room),
+      },
       openDoors: [for (final door in _openDoors) door.name],
       evacueeX: _x,
       evacueeZ: _z,
       evacueeYaw: _yaw,
       correctionId: _correctionId,
-      puzzleRoom: puzzle?.room.name,
-      puzzlesSolved: _solved,
-      wrongAnswers: _wrong,
-      messageId: _messageId,
-      message: _message,
-      messageGood: _messageGood,
+      mission: _mission.room.name,
+      step: _step,
+      objective: running ? _mission.objective(seat.role, _step) : '',
+      hint: running && _hintLevel > 0 && hints.isNotEmpty
+          ? hints[min(_hintLevel, hints.length) - 1]
+          : null,
+      hintsLeft: limit == null ? null : limit - _hintsAsked,
+      roomsSecured: _securedAt.keys
+          .where((room) => Mission.incidentIn(room) != null)
+          .length,
+      wrongChoices: _wrongChoices,
+      marks: [..._marks],
+      cardTaken: _cardTaken,
+      isolatedComputer: _isolated,
+      notice: _notice,
       result: _result,
       evacuee: evacuee,
       warden: warden,
     );
   }
 
-  RoomId get _evacueeRoom => roomAt(_x, _z) ?? RoomId.foyer;
+  RoomId get _evacueeRoom => roomAt(_x, _z) ?? _mission.room;
 
-  bool get _atTerminal {
-    final puzzle = _puzzle;
-    return puzzle != null &&
-        _evacueeRoom == puzzle.room &&
-        isAtTerminal(puzzle.room, _x, _z);
-  }
+  bool _isInReach(Device device) =>
+      canUse(device, _x, _z, reach: deviceReachLimit);
 
-  double _smokeIn(RoomId room) => smokeIn(room, _elapsed + _smokePenalty);
+  double _smokeIn(RoomId room) => _clockRunning
+      ? smokeIn(room, _smokeClock, securedAt: _securedAt[room])
+      : 0;
 
   _Seat _seat(String token) => _seats.firstWhere(
     (seat) => seat.token == token,

@@ -1,238 +1,605 @@
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:campus_evac_server/src/game/game_room.dart';
-import 'package:campus_evac_server/src/game/puzzles.dart';
 import 'package:campus_evac_server/src/generated/protocol.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:test/test.dart';
 
-const evacuee = 'evacuee-token';
-const warden = 'warden-token';
+import 'team.dart';
 
-GameRoom startedRoom([int seed = 1]) {
-  final room = GameRoom('TEST', Random(seed))
-    ..addSeat(evacuee)
-    ..addSeat(warden)
-    ..connect(evacuee)
-    ..connect(warden)
-    ..handle(evacuee, PlayerInput(type: InputType.start));
-  expect(room.phase, GamePhase.playing);
-  return room;
-}
-
-void answer(GameRoom room, String? option, {String token = evacuee}) =>
-    room.handle(token, PlayerInput(type: InputType.answer, optionId: option));
-
-PlayerInput moveTo(double x, double z) =>
-    PlayerInput(type: InputType.move, x: x, z: z, yaw: 0);
-
-/// Walks in small steps at a legal speed, passing time as it goes.
-void walk(GameRoom room, List<(double, double)> route) {
-  for (final (tx, tz) in route) {
-    while (true) {
-      final view = room.viewFor(evacuee);
-      final dx = tx - view.evacueeX;
-      final dz = tz - view.evacueeZ;
-      final left = sqrt(dx * dx + dz * dz);
-      if (left < 0.01 || room.phase != GamePhase.playing) break;
-      final step = min(left, walkSpeed * 0.1);
-      room
-        ..tick(0.1)
-        ..handle(
-          evacuee,
-          moveTo(
-            view.evacueeX + dx / left * step,
-            view.evacueeZ + dz / left * step,
-          ),
-        );
-      final after = room.viewFor(evacuee);
-      expect(
-        after.evacueeX != view.evacueeX || after.evacueeZ != view.evacueeZ,
-        isTrue,
-        reason: 'stuck at ${view.evacueeX}, ${view.evacueeZ}',
-      );
-    }
-  }
-}
-
-const toLibrary = [(0.0, 5.0), (2.2, 0.0), (2.2, -4.4)];
-const toLab = [(4.0, 0.0), (9.0, 0.0), (17.5, 0.0)];
-const toCafeteria = [(13.0, 0.0), (13.0, -8.0), (10.0, -13.0), (8.7, -14.8)];
-const toYard = [(9.5, -12.0), (4.0, -12.0), (-4.0, -12.0)];
+const incidents = [RoomId.library, RoomId.lab, RoomId.cafeteria];
 
 void main() {
   group('a full game', () {
-    test('can be escaped by solving every room', () {
-      final room = startedRoom();
-      for (final route in [toLibrary, toLab, toCafeteria]) {
-        walk(room, route);
-        answer(room, room.answerForTesting);
-      }
-      walk(room, toYard);
-      expect(room.phase, GamePhase.escaped);
-      final result = room.viewFor(warden).result!;
-      expect(result.escaped, isTrue);
-      expect(result.puzzlesSolved, 3);
-      expect(result.score, greaterThan(500));
+    for (final difficulty in Difficulty.values) {
+      test('can be escaped on ${difficulty.label}', () {
+        for (var seed = 0; seed < 10; seed++) {
+          final team = Team.started(seed: seed, difficulty: difficulty);
+          for (final room in RoomId.values) {
+            expect(team.mission, room);
+            team.solve();
+          }
+          expect(team.inside.step, MissionStep.evacuate);
+          team.goToAssemblyPoint();
+          expect(team.room.phase, GamePhase.escaped);
+
+          final result = team.desk.result!;
+          expect(result.escaped, isTrue);
+          expect(result.roomsSecured, 3);
+          expect(result.wrongChoices, 0);
+          expect(result.incidents.every((i) => i.contained), isTrue);
+          expect(result.score, inInclusiveRange(900, 1000));
+          expect(
+            result.score,
+            result.scoreParts.fold(0, (sum, part) => sum + part.points),
+          );
+          expect(
+            result.scoreParts.fold(0, (sum, part) => sum + part.outOf),
+            1000,
+          );
+          // Both players get the same results.
+          expect(team.inside.result!.toJson(), result.toJson());
+        }
+      });
+    }
+
+    test('runs out of time, or of air, for a team that does nothing', () {
+      final slow = Team.at(RoomId.library);
+      // Clean air to stand in, so only the clock can end this.
+      final still = Team.at(RoomId.yard)
+        ..goToRoom(RoomId.yard)
+        ..wait(Difficulty.recruit.seconds);
+      expect(still.room.phase, GamePhase.failed);
+      expect(still.inside.result!.headline, 'Out of time');
+      expect(still.inside.result!.roomsSecured, 3);
+
+      slow.wait(Difficulty.recruit.seconds);
+      expect(slow.room.phase, GamePhase.failed);
+      expect(slow.inside.result!.headline, 'Out of air');
+      expect(slow.inside.result!.escaped, isFalse);
+      expect(slow.inside.result!.score, 0);
     });
 
-    test('fails when the evacuee never moves', () {
-      final room = startedRoom();
-      for (var i = 0; i < 5000 && room.phase == GamePhase.playing; i++) {
-        room.tick(0.2);
-      }
-      expect(room.phase, GamePhase.failed);
-      expect(room.viewFor(evacuee).result!.escaped, isFalse);
-    });
-
-    test('can be played again from the start', () {
-      final room = startedRoom();
-      while (room.phase == GamePhase.playing) {
-        room.tick(1);
-      }
-      room.handle(warden, PlayerInput(type: InputType.playAgain));
-      final view = room.viewFor(evacuee);
+    test('can be played again from the start, with new evidence', () {
+      final team = Team.at(RoomId.lab)..wait(Difficulty.recruit.seconds);
+      expect(team.room.phase, GamePhase.failed);
+      expect(team.act(Team.warden, InputType.playAgain), isTrue);
+      final view = team.inside;
       expect(view.phase, GamePhase.lobby);
       expect(view.result, isNull);
-      expect(view.evacueeZ, spawnZ);
+      expect(view.notice, isNull);
+      expect(view.openDoors, isEmpty);
       expect(view.air, fullAir);
+      expect((view.evacueeX, view.evacueeZ), (spawnX, spawnZ));
+      expect(view.roomsSecured, 0);
+      expect(view.isolatedComputer, isNull);
+      team.act(Team.evacuee, InputType.start);
+      expect(team.inside.step, MissionStep.takeCard);
+      expect(team.inside.clockRunning, isFalse);
     });
   });
 
-  group('each player only gets their own clues', () {
-    test('in every room, for many games', () {
-      for (var seed = 0; seed < 60; seed++) {
-        final room = startedRoom(seed);
-        for (final route in [toLibrary, toLab, toCafeteria]) {
-          walk(room, route);
-          final mine = room.viewFor(evacuee);
-          final theirs = room.viewFor(warden);
-          expect(mine.warden, isNull);
-          expect(theirs.evacuee, isNull);
+  group('the tutorial', () {
+    test('has no clock, smoke or air loss until its door opens', () {
+      final team = Team.started()..wait(300);
+      expect(team.room.phase, GamePhase.playing);
+      expect(team.inside.clockRunning, isFalse);
+      expect(team.inside.secondsLeft, Difficulty.recruit.seconds);
+      expect(team.inside.air, fullAir);
+      expect(team.inside.smokeByRoom.values, everyElement(0));
 
-          final evacueeJson = jsonEncode(mine.toJson());
-          final wardenJson = jsonEncode(theirs.toJson());
-          for (final key in [
-            'staffDomains',
-            'traffic',
-            'entries',
-            'sentKbps',
-            'smokeByRoom',
-          ]) {
-            expect(evacueeJson, isNot(contains('"$key"')));
+      team.solve();
+      expect(team.inside.clockRunning, isTrue);
+      expect(team.inside.openDoors, [DoorId.foyerLibrary.name]);
+      final left = team.inside.secondsLeft;
+      team.wait(10);
+      expect(team.inside.secondsLeft, closeTo(left - 10, 0.01));
+    });
+
+    test('goes card, reader, warden, in that order', () {
+      final team = Team.started();
+      // Nothing is within reach at the start.
+      expect(team.act(Team.evacuee, InputType.takeCard), isFalse);
+      expect(team.act(Team.evacuee, InputType.choose, team.answer), isFalse);
+      expect(team.act(Team.warden, InputType.authorize, team.answer), isFalse);
+      expect(team.inside.evacuee!.cardId, isNull);
+
+      // The reader does nothing without the card.
+      team.goTo(deviceOf(DeviceKind.cardReader));
+      expect(team.act(Team.evacuee, InputType.choose, team.answer), isFalse);
+
+      team.goTo(deviceOf(DeviceKind.accessCard));
+      expect(team.act(Team.evacuee, InputType.takeCard), isTrue);
+      expect(team.inside.evacuee!.cardId, team.answer);
+      expect(team.act(Team.warden, InputType.authorize, team.answer), isFalse);
+
+      team.choose(team.answer);
+      expect(team.inside.openDoors, isEmpty);
+      expect(team.act(Team.warden, InputType.authorize, team.answer), isTrue);
+      expect(team.inside.openDoors, isNotEmpty);
+    });
+
+    test('does not punish a wrong card', () {
+      final team = Team.started()
+        ..goTo(deviceOf(DeviceKind.accessCard))
+        ..act(Team.evacuee, InputType.takeCard);
+      team.choose(team.answer);
+      expect(
+        team.act(Team.warden, InputType.authorize, team.wrongTarget),
+        isTrue,
+      );
+      expect(team.desk.wrongChoices, 0);
+      expect(team.desk.notice!.good, isFalse);
+      expect(team.desk.openDoors, isEmpty);
+      // The card is still on the reader.
+      expect(team.desk.step, MissionStep.authorize);
+      expect(team.act(Team.warden, InputType.authorize, team.answer), isTrue);
+    });
+  });
+
+  group('every room needs both players', () {
+    for (final id in RoomId.values) {
+      test('${id.label}: neither can open it alone', () {
+        final alone = Team.at(id);
+        if (id == RoomId.foyer) {
+          alone
+            ..goTo(deviceOf(DeviceKind.accessCard))
+            ..act(Team.evacuee, InputType.takeCard);
+        }
+        final open = alone.inside.openDoors.length;
+
+        // The warden cannot go first, whatever they pick.
+        for (final target in alone.targets) {
+          expect(alone.act(Team.warden, InputType.authorize, target), isFalse);
+          alone.wait(1);
+        }
+        // The evacuee can act on everything and still not open the door.
+        for (final target in alone.targets) {
+          alone.choose(target);
+          expect(alone.inside.evacuee!.chosen, target);
+        }
+        expect(alone.inside.openDoors.length, open);
+        expect(alone.inside.step, MissionStep.authorize);
+      });
+    }
+
+    test('and nobody can do the other one\'s part', () {
+      final team = Team.at(RoomId.library);
+      final before = team.inside.toJson();
+      expect(team.act(Team.warden, InputType.choose, team.answer), isFalse);
+      expect(team.act(Team.warden, InputType.takeCard), isFalse);
+      team.goTo(deviceOf(DeviceKind.mailTerminal));
+      team.act(Team.evacuee, InputType.choose, team.answer);
+      expect(team.act(Team.evacuee, InputType.authorize, team.answer), isFalse);
+      expect(team.act(Team.evacuee, InputType.mark, 'Mail terminal'), isFalse);
+      expect(team.inside.openDoors, before['openDoors']);
+    });
+  });
+
+  group('choosing', () {
+    for (final id in incidents) {
+      test('${id.label}: a shared mistake costs smoke, not the evidence', () {
+        final team = Team.at(id);
+        final clues = team.desk.warden!.toJson();
+        final smoke = team.desk.smokeByRoom['foyer']!;
+        final open = team.desk.openDoors;
+        final wrong = team.wrongTarget;
+        team.choose(wrong);
+        final left = team.inside.secondsLeft;
+        expect(team.act(Team.warden, InputType.authorize, wrong), isTrue);
+
+        final after = team.desk;
+        expect(after.wrongChoices, 1);
+        expect(after.notice!.good, isFalse);
+        expect(after.openDoors, open);
+        expect(after.secondsLeft, left);
+        expect(after.smokeByRoom['foyer'], greaterThan(smoke));
+        // The same puzzle, with both players having to act again.
+        expect(after.warden!.toJson(), clues);
+        expect(after.step, MissionStep.investigate);
+        expect(team.inside.evacuee!.chosen, isNull);
+        expect(team.act(Team.warden, InputType.authorize, wrong), isFalse);
+        expect(team.desk.wrongChoices, 1);
+
+        team.solve();
+        expect(team.desk.openDoors, contains(exitOf(id).id.name));
+      });
+
+      test('${id.label}: two different choices cost nothing but a retry', () {
+        final team = Team.at(id);
+        final wrong = team.wrongTarget;
+        for (final (chosen, authorized) in [
+          (team.answer, wrong),
+          (wrong, team.answer),
+        ]) {
+          team.choose(chosen);
+          expect(
+            team.act(Team.warden, InputType.authorize, authorized),
+            isTrue,
+          );
+          final view = team.desk;
+          expect(view.wrongChoices, 0);
+          expect(view.step, MissionStep.investigate);
+          // It must not tell them which of the two was right.
+          for (final target in team.targets) {
+            expect(
+              '${view.notice!.title} ${view.notice!.text}',
+              isNot(contains(target)),
+            );
           }
-          for (final key in [
-            'emails',
-            'computers',
-            'badges',
-            'walkTimes',
-            'senderAddress',
-            'screen',
-          ]) {
-            expect(wardenJson, isNot(contains('"$key"')));
+        }
+      });
+    }
+
+    test('the evacuee may change their mind before the warden decides', () {
+      final team = Team.at(RoomId.lab);
+      team
+        ..choose(team.wrongTarget)
+        ..choose(team.answer);
+      expect(team.act(Team.warden, InputType.authorize, team.answer), isTrue);
+      expect(team.desk.wrongChoices, 0);
+      expect(team.desk.isolatedComputer, team.answer);
+    });
+
+    test('needs a real target, close by, in the room being worked on', () {
+      final team = Team.at(RoomId.lab);
+      final answer = team.answer;
+      expect(team.act(Team.evacuee, InputType.choose, answer), isFalse);
+      team.goTo(deviceById(answer)!);
+      expect(team.act(Team.evacuee, InputType.choose), isFalse);
+      expect(team.act(Team.evacuee, InputType.choose, 'PC-99'), isFalse);
+      // The other computers are out of reach from here.
+      expect(
+        team.act(Team.evacuee, InputType.choose, team.wrongTarget),
+        isFalse,
+      );
+      team.wait(1);
+      expect(team.act(Team.evacuee, InputType.choose, answer), isTrue);
+      expect(team.act(Team.warden, InputType.authorize, 'PC-99'), isFalse);
+      expect(team.act(Team.warden, InputType.authorize), isFalse);
+      expect(team.desk.step, MissionStep.authorize);
+    });
+
+    test('a repeated, old or unnumbered action does nothing', () {
+      final team = Team.at(RoomId.library);
+      final wrong = team.wrongTarget;
+      team.choose(wrong);
+      final last = team.desk.lastAction;
+      PlayerInput authorize(int? number) => PlayerInput(
+        type: InputType.authorize,
+        target: wrong,
+        action: number,
+      );
+      expect(team.room.handle(Team.warden, authorize(null)), isFalse);
+      expect(team.room.handle(Team.warden, authorize(last)), isFalse);
+      expect(team.room.handle(Team.warden, authorize(last - 1)), isFalse);
+      expect(team.desk.wrongChoices, 0);
+      expect(team.room.handle(Team.warden, authorize(last + 1)), isTrue);
+      expect(team.room.handle(Team.warden, authorize(last + 1)), isFalse);
+      expect(team.desk.wrongChoices, 1);
+    });
+
+    test('a flood of actions is cut off, and time restores it', () {
+      final team = Team.at(RoomId.lab)..wait(5);
+      final allowed = [
+        for (var i = 0; i < 50; i++)
+          team.act(Team.warden, InputType.mark, 'PC-01'),
+      ].where((ok) => ok).length;
+      expect(allowed, lessThan(10));
+      team.wait(1);
+      expect(team.act(Team.warden, InputType.mark, 'PC-01'), isTrue);
+    });
+  });
+
+  group('each player only gets their own evidence', () {
+    // Everything that may ever be sent, so that a new field has to be added
+    // here on purpose.
+    const common = {
+      '__className__', 'code', 'role', 'phase', 'difficulty', 'partnerJoined',
+      'partnerConnected', 'rejoinSecondsLeft', 'lastAction', 'clockRunning',
+      'secondsLeft', 'air', 'smokeByRoom', 'openDoors', 'evacueeX', 'evacueeZ',
+      'evacueeYaw', 'correctionId', 'mission', 'step', 'objective', 'hint',
+      'hintsLeft', 'roomsSecured', 'wrongChoices', 'marks', 'cardTaken',
+      'isolatedComputer', 'notice', 'result',
+      // Inside a notice, and the rooms smoke is listed for.
+      'id', 'good', 'title', 'text',
+      'foyer', 'library', 'lab', 'cafeteria', 'yard',
+    };
+    const forEvacuee = {
+      'evacuee',
+      'cardId',
+      'chosen',
+      'emails',
+      'senderName',
+      'senderAddress',
+      'subject',
+      'preview',
+      'computers',
+      'activity',
+      'badges',
+      'holder',
+      'job',
+      'routes',
+      'from',
+      'to',
+      'seconds',
+    };
+    const forWarden = {
+      'warden',
+      'targets',
+      'cards',
+      'issuedTo',
+      'trustedDomains',
+      'traffic',
+      'megabytes',
+      'sightings',
+      'badge',
+      'place',
+      'time',
+      'second',
+    };
+
+    /// Every key and every piece of text in a message.
+    (Set<String>, Set<String>) contents(Object? json) {
+      final keys = <String>{};
+      final texts = <String>{};
+      void visit(Object? value) {
+        if (value is Map) {
+          for (final entry in value.entries) {
+            keys.add('${entry.key}');
+            visit(entry.value);
           }
-          for (final json in [evacueeJson, wardenJson]) {
-            expect(json.toLowerCase(), isNot(contains('answerid')));
-            expect(json, isNot(contains(evacuee)));
-            expect(json, isNot(contains(warden)));
+        } else if (value is Iterable) {
+          value.forEach(visit);
+        } else if (value != null) {
+          texts.add('$value');
+        }
+      }
+
+      visit(json);
+      return (keys, texts);
+    }
+
+    test('in every room and step, for many games', () {
+      for (var seed = 0; seed < 25; seed++) {
+        for (final difficulty in Difficulty.values) {
+          final team = Team.started(seed: seed, difficulty: difficulty);
+
+          void check() {
+            final (insideKeys, insideTexts) = contents(team.inside.toJson());
+            final (deskKeys, deskTexts) = contents(team.desk.toJson());
+            expect(insideKeys.difference({...common, ...forEvacuee}), isEmpty);
+            expect(deskKeys.difference({...common, ...forWarden}), isEmpty);
+            for (final texts in [insideTexts, deskTexts]) {
+              expect(texts, isNot(contains(Team.evacuee)));
+              expect(texts, isNot(contains(Team.warden)));
+            }
+            // The warden is told that something was chosen, never what.
+            expect(deskKeys, isNot(contains('chosen')));
           }
-          answer(room, room.answerForTesting);
+
+          for (final room in RoomId.values) {
+            check();
+            if (room == RoomId.foyer) {
+              team
+                ..goTo(deviceOf(DeviceKind.accessCard))
+                ..act(Team.evacuee, InputType.takeCard);
+              check();
+            }
+            // Every device in the room, one after the other.
+            for (final device in devicesIn(room)) {
+              team.goTo(device);
+              check();
+            }
+            team.act(Team.evacuee, InputType.askHint);
+            check();
+            team.choose(team.answer);
+            check();
+            team.act(Team.warden, InputType.authorize, team.answer);
+            check();
+            team.wait(securedSeconds + 0.1);
+          }
         }
       }
     });
 
-    test('the evacuee gets no clues away from the screen', () {
-      final panel = startedRoom().viewFor(evacuee).evacuee!;
-      expect(panel.atTerminal, isFalse);
-      expect(panel.emails, isNull);
+    test('the evacuee sees nothing of a device from far away', () {
+      final team = Team.at(RoomId.lab)..goToRoom(RoomId.library);
+      expect(team.inside.evacuee!.computers, isNull);
+      team.goTo(deviceById('PC-04')!);
+      expect(team.inside.evacuee!.computers!.map((pc) => pc.id), ['PC-04']);
     });
 
-    test('nobody gets clues in the lobby', () {
-      final room = GameRoom('TEST', Random(1))
-        ..addSeat(evacuee)
-        ..addSeat(warden);
-      expect(room.viewFor(evacuee).evacuee, isNull);
-      expect(room.viewFor(warden).warden, isNull);
-      expect(room.viewFor(warden).puzzleRoom, isNull);
+    test('the warden is not told which target the evacuee chose', () {
+      final views = <String>{};
+      for (final pick in [0, 1, 2]) {
+        final team = Team.at(RoomId.library);
+        team
+          ..goTo(deviceOf(DeviceKind.mailTerminal))
+          ..act(Team.evacuee, InputType.choose, team.targets[pick]);
+        views.add('${team.desk.toJson()}');
+      }
+      expect(views.length, 1);
+    });
+
+    test('hints explain the method and never the answer', () {
+      for (var seed = 0; seed < 30; seed++) {
+        final team = Team.at(RoomId.library, seed: seed);
+        for (final id in incidents) {
+          expect(team.mission, id);
+          final secrets = [
+            ...team.targets,
+            ...?team.desk.warden!.trustedDomains,
+            ...?team.desk.warden!.sightings?.map((event) => event.place),
+          ];
+          for (final step in ['investigate', 'authorize']) {
+            for (var asked = 0; asked < 2; asked++) {
+              team.act(Team.warden, InputType.askHint);
+              for (final view in [team.inside, team.desk]) {
+                expect(view.hint, isNotNull);
+                for (final secret in secrets) {
+                  expect(
+                    '${view.hint} ${view.objective}',
+                    isNot(contains(secret)),
+                    reason: '$id $step',
+                  );
+                }
+              }
+            }
+            if (step == 'investigate') team.choose(team.answer);
+          }
+          team
+            ..act(Team.warden, InputType.authorize, team.answer)
+            ..wait(securedSeconds + 0.1);
+        }
+      }
+    });
+
+    test('nobody gets anything in the lobby', () {
+      final team = Team();
+      expect(team.inside.evacuee, isNull);
+      expect(team.desk.warden, isNull);
+      expect(team.desk.objective, isEmpty);
     });
   });
 
-  group('answers', () {
-    test('a wrong one thickens the smoke, keeps the door shut and changes the '
-        'clues', () {
-      final room = startedRoom();
-      walk(room, toLibrary);
-      final puzzle = room.answerForTesting!;
-      final before = room.viewFor(warden);
-      final wrong = ['email-1', 'email-2', 'email-3'].firstWhere(
-        (id) => id != puzzle,
-      );
-      answer(room, wrong);
-      final after = room.viewFor(warden);
-      expect(after.wrongAnswers, 1);
-      expect(after.messageGood, isFalse);
-      expect(after.openDoors, before.openDoors);
-      expect(
-        after.warden!.smokeByRoom['foyer'],
-        greaterThan(before.warden!.smokeByRoom['foyer']!),
-      );
-      expect(
-        after.warden!.staffDomains,
-        isNot(before.warden!.staffDomains),
-      );
+  group('marks', () {
+    test('show the evacuee two devices at most, and can be taken away', () {
+      final team = Team.at(RoomId.lab);
+      expect(team.act(Team.warden, InputType.mark, 'PC-01'), isTrue);
+      expect(team.act(Team.warden, InputType.mark, 'PC-02'), isTrue);
+      expect(team.inside.marks, ['PC-01', 'PC-02']);
+      team.act(Team.warden, InputType.mark, 'PC-03');
+      expect(team.inside.marks, ['PC-02', 'PC-03']);
+      team.act(Team.warden, InputType.mark, 'PC-02');
+      expect(team.inside.marks, ['PC-03']);
     });
 
-    test('only count from the evacuee, at the screen, for a real option', () {
-      final room = startedRoom();
-      answer(room, room.answerForTesting);
-      expect(room.viewFor(evacuee).puzzlesSolved, 0);
-      walk(room, toLibrary);
-      answer(room, room.answerForTesting, token: warden);
-      answer(room, 'not-an-option');
-      answer(room, null);
-      final view = room.viewFor(evacuee);
-      expect(view.puzzlesSolved, 0);
-      expect(view.wrongAnswers, 0);
-      answer(room, room.answerForTesting);
-      expect(room.viewFor(evacuee).puzzlesSolved, 1);
+    test('only work on devices of the room being worked on', () {
+      final team = Team.at(RoomId.lab);
+      for (final id in ['Mail terminal', 'Badge terminal', 'Nowhere', null]) {
+        expect(team.act(Team.warden, InputType.mark, id), isFalse);
+      }
+      expect(team.inside.marks, isEmpty);
+    });
+
+    test('are gone once the room is secured', () {
+      final team = Team.at(RoomId.library)
+        ..act(Team.warden, InputType.mark, 'Mail terminal');
+      team.solve();
+      expect(team.inside.marks, isEmpty);
+    });
+
+    test('say nothing about whether a computer is the right one', () {
+      final team = Team.at(RoomId.lab);
+      for (final id in team.targets) {
+        final before = team.inside.toJson()..remove('marks');
+        expect(team.act(Team.warden, InputType.mark, id), isTrue);
+        final after = team.inside.toJson()..remove('marks');
+        expect(after, before);
+        team.wait(0.5);
+        team.act(Team.warden, InputType.mark, id);
+      }
+    });
+  });
+
+  group('hints', () {
+    test('come by themselves for a recruit who is stuck', () {
+      final team = Team.at(RoomId.library)
+        ..goTo(deviceOf(DeviceKind.mailTerminal));
+      final wait = Difficulty.recruit.autoHintSeconds!;
+      expect(team.inside.hint, isNull);
+      team.wait(wait + 0.2);
+      final first = team.inside.hint;
+      expect(first, isNotNull);
+      expect(team.desk.hint, isNot(first));
+      team.wait(wait + 0.2);
+      expect(team.inside.hint, isNot(first));
+    });
+
+    test('hold off while the evacuee is getting somewhere', () {
+      final team = Team.at(RoomId.lab)..wait(15);
+      team
+        ..goTo(deviceById('PC-01')!)
+        ..wait(15);
+      expect(team.inside.hint, isNull);
+    });
+
+    test('have to be asked for on the harder levels', () {
+      final team = Team.at(RoomId.library, difficulty: Difficulty.standard)
+        ..wait(40);
+      expect(team.inside.hint, isNull);
+      expect(team.inside.hintsLeft, isNull);
+      expect(team.act(Team.evacuee, InputType.askHint), isTrue);
+      expect(team.inside.hint, isNotNull);
+    });
+
+    test('are limited for a specialist', () {
+      final team = Team.at(RoomId.library, difficulty: Difficulty.specialist);
+      final limit = Difficulty.specialist.hintLimit!;
+      for (var i = 0; i < limit; i++) {
+        expect(team.inside.hintsLeft, limit - i);
+        expect(team.act(Team.warden, InputType.askHint), isTrue);
+      }
+      expect(team.inside.hintsLeft, 0);
+      team.solve();
+      expect(team.act(Team.warden, InputType.askHint), isFalse);
+      expect(team.desk.hint, isNull);
     });
   });
 
   group('the server does not trust reported positions', () {
     void expectRefused(GameRoom room, PlayerInput input, {String? token}) {
-      final before = room.viewFor(evacuee);
-      room.handle(token ?? evacuee, input);
-      final after = room.viewFor(evacuee);
+      final before = room.viewFor(Team.evacuee);
+      expect(room.handle(token ?? Team.evacuee, input), isFalse);
+      final after = room.viewFor(Team.evacuee);
       expect(after.evacueeX, before.evacueeX);
       expect(after.evacueeZ, before.evacueeZ);
     }
 
+    PlayerInput moveTo(double x, double z) =>
+        PlayerInput(type: InputType.move, x: x, z: z, yaw: 0);
+
     test('teleports, walls, bad numbers and the warden are refused', () {
-      final room = startedRoom()..tick(1);
-      final before = room.viewFor(evacuee).correctionId;
+      final room = (Team.started()..wait(1)).room;
+      final before = room.viewFor(Team.evacuee).correctionId;
       expectRefused(room, moveTo(assemblyX, assemblyZ));
-      expect(room.viewFor(evacuee).correctionId, greaterThan(before));
+      expect(room.viewFor(Team.evacuee).correctionId, greaterThan(before));
       expectRefused(room, moveTo(double.nan, 0));
       expectRefused(room, moveTo(double.infinity, 0));
-      expectRefused(room, moveTo(0, 11.8), token: warden);
+      expectRefused(room, moveTo(0, 11.8), token: Team.warden);
     });
 
-    test('a locked door cannot be walked through', () {
-      final room = startedRoom();
-      walk(room, [(0.0, 5.0), (4.0, 0.0), (6.4, 0.0)]);
-      room.tick(1);
-      expectRefused(room, moveTo(7.6, 0));
+    test('a locked door and the closed gate cannot be walked through', () {
+      final foyer = Team.started()..goTo(deviceOf(DeviceKind.cardReader));
+      final z = foyer.inside.evacueeZ;
+      expect(z, lessThan(8.5));
+      foyer.wait(1);
+      expectRefused(foyer.room, moveTo(foyer.inside.evacueeX, 5));
+
+      final yard = Team.at(RoomId.yard)..goTo(deviceOf(DeviceKind.gateRelease));
+      yard.wait(2);
+      expectRefused(yard.room, moveTo(-1, -12));
+    });
+
+    test('the assembly point does not end the game before the gate opens', () {
+      final team = Team.at(RoomId.yard);
+      team.choose(team.answer);
+      expect(team.room.phase, GamePhase.playing);
+      team.act(Team.warden, InputType.authorize, team.answer);
+      expect(team.room.phase, GamePhase.playing);
+      team.goToAssemblyPoint();
+      expect(team.room.phase, GamePhase.escaped);
     });
 
     test('an honest player is never pulled back, whatever they bump into', () {
       final random = Random(7);
-      final open = {DoorId.foyerLibrary};
+      const open = {DoorId.foyerLibrary, DoorId.libraryLab};
       var corrections = 0;
       var walked = 0.0;
-      for (var game = 0; game < 40; game++) {
-        final room = startedRoom(game);
-        final started = room.viewFor(evacuee);
+      for (var game = 0; game < 25; game++) {
+        final team = Team.at(RoomId.lab, seed: game);
+        final started = team.inside;
         var (x, z) = (started.evacueeX, started.evacueeZ);
         var angle = 0.0;
         for (var report = 0; report < 300; report++) {
@@ -250,67 +617,114 @@ void main() {
             walked += (next.x - x).abs() + (next.z - z).abs();
             (x: x, z: z) = next;
           }
-          room
+          team.room
             ..tick(0.1)
-            ..handle(evacuee, moveTo(x, z));
-          if (room.phase != GamePhase.playing) break;
-          final view = room.viewFor(evacuee);
-          if (view.correctionId != started.correctionId) {
+            ..handle(Team.evacuee, moveTo(x, z));
+          if (team.room.phase != GamePhase.playing) break;
+          if (team.inside.correctionId != started.correctionId) {
             corrections++;
             break;
           }
         }
       }
-      expect(walked, greaterThan(500));
+      expect(walked, greaterThan(300));
       expect(corrections, 0);
     });
 
     test('many small moves cannot beat the speed limit', () {
-      final room = startedRoom();
+      final team = Team.started();
       for (var i = 0; i < 200; i++) {
-        final view = room.viewFor(evacuee);
-        room.handle(evacuee, moveTo(0, view.evacueeZ - 0.25));
+        team.room.handle(
+          Team.evacuee,
+          moveTo(0, team.inside.evacueeZ - 0.25),
+        );
       }
-      expect(room.viewFor(evacuee).evacueeZ, greaterThan(spawnZ - 2));
+      expect(team.inside.evacueeZ, greaterThan(spawnZ - 2));
+    });
+  });
+
+  group('smoke and air', () {
+    test('the active room stays clear while the ones behind fill up', () {
+      final team = Team.at(RoomId.lab)..wait(60);
+      final smoke = team.desk.smokeByRoom;
+      expect(smoke['foyer'], greaterThan(breathableSmoke));
+      expect(smoke['library'], greaterThan(breathableSmoke));
+      expect(smoke['lab'], 0);
+      expect(smoke['yard'], 0);
+    });
+
+    test('air falls in smoke and comes back in clean air', () {
+      final team = Team.at(RoomId.lab)
+        ..goToRoom(RoomId.lab)
+        ..wait(70);
+      expect(team.inside.air, fullAir);
+      team
+        ..goToRoom(RoomId.library)
+        ..wait(8);
+      final low = team.inside.air;
+      expect(low, lessThan(fullAir - 5));
+      team
+        ..goToRoom(RoomId.lab)
+        ..wait(5);
+      expect(team.inside.air, greaterThan(low));
     });
   });
 
   group('a dropped connection', () {
-    test('stops the clock, then carries on after a quick rejoin', () {
-      final room = startedRoom()..tick(5);
-      final left = room.viewFor(evacuee).secondsLeft;
-      room
-        ..disconnect(warden)
-        ..tick(4);
-      expect(room.phase, GamePhase.paused);
-      expect(room.viewFor(evacuee).rejoinSecondsLeft, closeTo(6, 0.01));
-      expect(room.viewFor(evacuee).secondsLeft, left);
-      room.connect(warden);
-      expect(room.phase, GamePhase.playing);
-      expect(room.viewFor(warden).rejoinSecondsLeft, isNull);
+    test('stops everything, then carries on after a quick rejoin', () {
+      final team = Team.at(RoomId.library)..wait(5);
+      team.goTo(deviceOf(DeviceKind.mailTerminal));
+      final left = team.inside.secondsLeft;
+      team.room.disconnect(Team.warden);
+      team.wait(4);
+      expect(team.room.phase, GamePhase.paused);
+      expect(team.inside.rejoinSecondsLeft, closeTo(6, 0.01));
+      expect(team.inside.secondsLeft, left);
+      expect(team.act(Team.evacuee, InputType.choose, team.answer), isFalse);
+      team.room.connect(Team.warden);
+      expect(team.room.phase, GamePhase.playing);
+      expect(team.desk.rejoinSecondsLeft, isNull);
+      expect(team.act(Team.evacuee, InputType.choose, team.answer), isTrue);
     });
 
-    test('ends the game after $rejoinSeconds seconds', () {
-      final room = startedRoom()
-        ..disconnect(warden)
-        ..tick(rejoinSeconds + 0.1);
-      expect(room.phase, GamePhase.failed);
+    test('keeps the evacuee\'s choice waiting for the warden', () {
+      final team = Team.at(RoomId.library);
+      team.choose(team.answer);
+      team.room
+        ..disconnect(Team.warden)
+        ..connect(Team.warden);
+      expect(team.desk.step, MissionStep.authorize);
+      expect(team.act(Team.warden, InputType.authorize, team.answer), isTrue);
+    });
+
+    test('ends the game after $rejoinSeconds seconds, with a result', () {
+      final team = Team.at(RoomId.lab);
+      team.room.disconnect(Team.warden);
+      team.wait(rejoinSeconds + 0.1);
+      expect(team.room.phase, GamePhase.failed);
+      expect(team.inside.result!.headline, 'Connection lost');
+      expect(team.inside.result!.roomsSecured, 1);
     });
   });
 
   group('the lobby', () {
     test('needs two connected players to start', () {
       final room = GameRoom('TEST', Random(1))
-        ..addSeat(evacuee)
-        ..connect(evacuee)
-        ..handle(evacuee, PlayerInput(type: InputType.start));
+        ..addSeat(Team.evacuee)
+        ..connect(Team.evacuee);
+      final start = PlayerInput(type: InputType.start, action: 1);
+      expect(room.handle(Team.evacuee, start), isFalse);
       expect(room.phase, GamePhase.lobby);
     });
 
     test('refuses a third player and strangers', () {
-      final room = startedRoom();
+      final room = Team.started().room;
       expect(() => room.addSeat('third'), throwsA(isA<GameException>()));
       expect(() => room.viewFor('third'), throwsA(isA<GameException>()));
+      expect(
+        () => room.handle('third', PlayerInput(type: InputType.start)),
+        throwsA(isA<GameException>()),
+      );
     });
 
     test('gives out opposite roles and can swap them', () {
@@ -319,15 +733,30 @@ void main() {
         ..addSeat('b', preferred: PlayerRole.warden);
       expect(room.viewFor('a').role, PlayerRole.warden);
       expect(room.viewFor('b').role, PlayerRole.evacuee);
-      room.handle('b', PlayerInput(type: InputType.swapRoles));
+      room.handle('b', PlayerInput(type: InputType.swapRoles, action: 1));
       expect(room.viewFor('a').role, PlayerRole.evacuee);
     });
-  });
 
-  test('every room on the route has a puzzle and a door to open', () {
-    for (final id in puzzleOrder) {
-      expect(terminalIn(id), isNotNull);
-      expect(Puzzle.create(id, Random(1)).room, id);
-    }
+    test('sets the difficulty, which is fixed once the game starts', () {
+      final team = Team();
+      expect(team.inside.difficulty, Difficulty.recruit.name);
+      expect(
+        team.act(Team.evacuee, InputType.setDifficulty, 'specialist'),
+        isTrue,
+      );
+      expect(team.desk.secondsLeft, Difficulty.specialist.seconds);
+      expect(
+        team.act(Team.evacuee, InputType.setDifficulty, 'impossible'),
+        isFalse,
+      );
+      team.act(Team.evacuee, InputType.start);
+      expect(
+        team.act(Team.evacuee, InputType.setDifficulty, 'recruit'),
+        isFalse,
+      );
+      expect(team.act(Team.evacuee, InputType.swapRoles), isFalse);
+      expect(team.act(Team.evacuee, InputType.playAgain), isFalse);
+      expect(team.inside.difficulty, 'specialist');
+    });
   });
 }
