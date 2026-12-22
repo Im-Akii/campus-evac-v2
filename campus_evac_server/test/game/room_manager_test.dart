@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 
 void main() {
   late RoomManager rooms;
+  late DateTime time;
   late String evacuee;
   late String warden;
   late List<GameView> wardenViews;
@@ -31,7 +32,8 @@ void main() {
       );
 
   setUp(() {
-    rooms = RoomManager(random: Random(1));
+    time = DateTime(2027);
+    rooms = RoomManager(random: Random(1), now: () => time);
     final host = rooms.create(PlayerRole.evacuee);
     evacuee = host.token;
     warden = rooms.join(host.code).token;
@@ -89,6 +91,37 @@ void main() {
     expect(views.last.role, PlayerRole.evacuee);
     expect(views.last.partnerConnected, isTrue);
     expect(() => rooms.connect(friend.token), throwsA(isA<GameException>()));
+  });
+
+  test('a room that nobody uses closes after an hour', () async {
+    final problems = <Object>[];
+    final host = rooms.create(PlayerRole.warden);
+    rooms.connect(host.token).stream.listen((_) {}, onError: problems.add);
+
+    time = time.add(const Duration(minutes: 59));
+    pass(1, present: [host.token]);
+    rooms.handle(host.token, PlayerInput(type: InputType.swapRoles, action: 1));
+    time = time.add(const Duration(minutes: 59));
+    pass(1, present: [host.token]);
+    await pumpEventQueue();
+    expect(problems, isEmpty);
+
+    time = time.add(const Duration(minutes: 2));
+    pass(1, present: [host.token]);
+    await pumpEventQueue();
+    expect(problems.single, isA<GameException>());
+    expect(() => rooms.join(host.code), throwsA(isA<GameException>()));
+  });
+
+  test('a room that everybody left closes after two minutes', () {
+    final host = rooms.create(PlayerRole.warden);
+    time = time.add(const Duration(minutes: 1));
+    pass(1, present: [evacuee, warden]);
+    expect(rooms.roomCount, 2);
+    time = time.add(const Duration(minutes: 2));
+    pass(1, present: [evacuee, warden]);
+    expect(rooms.roomCount, 1);
+    expect(() => rooms.connect(host.token), throwsA(isA<GameException>()));
   });
 
   test('a ticket for an unknown game is refused', () {

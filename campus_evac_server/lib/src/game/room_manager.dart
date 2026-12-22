@@ -9,12 +9,19 @@ import 'game_room.dart';
 /// Rooms are kept in memory, so both players must reach the same server. Run
 /// one instance, which is plenty for this game.
 class RoomManager {
-  RoomManager({Random? random}) : _random = random ?? Random.secure();
+  /// Tests bring their own [random] and a [now] that they can move.
+  RoomManager({Random? random, this.now = DateTime.now})
+    : _random = random ?? Random.secure();
 
   static final RoomManager instance = RoomManager();
 
   static const _tick = Duration(milliseconds: 200);
   static const _emptyRoomLife = Duration(minutes: 2);
+
+  /// A room where nobody does anything for this long is closed. Someone may
+  /// have forgotten it in an open tab, and that alone would keep the server
+  /// awake, which costs money.
+  static const _idleRoomLife = Duration(hours: 1);
   static const _maxRooms = 300;
 
   /// The app speaks about once a second while it is open. A player who has
@@ -26,6 +33,7 @@ class RoomManager {
   static const _codeLetters = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
   final Random _random;
+  final DateTime Function() now;
   final Map<String, _LiveRoom> _byCode = {};
   final Map<String, _LiveRoom> _byToken = {};
   Timer? _timer;
@@ -43,7 +51,7 @@ class RoomManager {
           _codeLetters[_random.nextInt(_codeLetters.length)],
       ].join();
     } while (_byCode.containsKey(code));
-    final live = _LiveRoom(GameRoom(code, _random));
+    final live = _LiveRoom(GameRoom(code, _random), now());
     _byCode[code] = live;
     _timer ??= Timer.periodic(_tick, (_) => tick());
     return _seat(live, role);
@@ -65,7 +73,7 @@ class RoomManager {
     _byToken
       ..remove(live.room.addSeat(token, preferred: preferred))
       ..[token] = live;
-    live.emptySince = DateTime.now();
+    live.lastUsed = now();
     return SeatTicket(code: live.room.code, token: token);
   }
 
@@ -96,7 +104,7 @@ class RoomManager {
     if (live == null || live.connections[token] != controller) return;
     live.connections.remove(token);
     live.room.disconnect(token);
-    live.emptySince = DateTime.now();
+    live.lastUsed = now();
     unawaited(controller.close());
     _send(live);
   }
@@ -105,6 +113,7 @@ class RoomManager {
     final live = _byToken[token];
     if (live == null) return;
     live.silence[token] = 0;
+    if (input.type != InputType.here) live.lastUsed = now();
     final changed = live.room.handle(token, input);
     // Movement is frequent and goes out with the next tick.
     if (changed && input.type != InputType.move) _send(live);
@@ -112,15 +121,16 @@ class RoomManager {
 
   /// Moves every game forward. The timer calls this five times a second.
   void tick() {
-    final now = DateTime.now();
     for (final live in _byCode.values.toList()) {
       _dropSilent(live);
       final seconds = live.clock.elapsedMicroseconds / 1e6;
       live.clock.reset();
       live.room.tick(seconds);
-      if (live.room.isEmpty) {
-        if (now.difference(live.emptySince) > _emptyRoomLife) _remove(live);
-      } else {
+      final isEmpty = live.room.isEmpty;
+      if (now().difference(live.lastUsed) >
+          (isEmpty ? _emptyRoomLife : _idleRoomLife)) {
+        _remove(live);
+      } else if (!isEmpty) {
         _send(live);
       }
     }
@@ -149,16 +159,24 @@ class RoomManager {
   void _remove(_LiveRoom live) {
     _byCode.remove(live.room.code);
     _byToken.removeWhere((_, room) => room == live);
+    for (final controller in live.connections.values) {
+      controller.addError(
+        GameException(message: 'This room closed, because nobody used it.'),
+      );
+      unawaited(controller.close());
+    }
   }
 }
 
 class _LiveRoom {
-  _LiveRoom(this.room);
+  _LiveRoom(this.room, this.lastUsed);
   final GameRoom room;
   final Map<String, StreamController<GameView>> connections = {};
 
   /// Ticks since each player was last heard.
   final Map<String, int> silence = {};
   final Stopwatch clock = Stopwatch()..start();
-  DateTime emptySince = DateTime.now();
+
+  /// When somebody last did something here, or came or went.
+  DateTime lastUsed;
 }
