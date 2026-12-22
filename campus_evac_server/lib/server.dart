@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'src/cache_busting.dart';
 import 'src/generated/serverpod.dart';
+import 'src/memory_only.dart';
 import 'src/web/cache_start.dart';
 import 'src/web/compress_wasm.dart';
 import 'src/web/routes/app_config_route.dart';
@@ -10,7 +11,7 @@ import 'src/web/routes/app_config_route.dart';
 void run(List<String> args) async {
   // Initialize Serverpod. The generated Serverpod class is already connected
   // with your project's generated code.
-  final pod = Serverpod(args);
+  final pod = Serverpod(args, configOverride: withoutDatabase);
 
   // Serve all files in the web/static relative directory under /web.
   // These are used by the default web page.
