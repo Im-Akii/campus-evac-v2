@@ -445,7 +445,6 @@ class _Routes extends StatelessWidget {
     final routes = this.routes;
     if (routes == null) return const _Loading();
     Widget place(String name) => Container(
-      width: 170,
       padding: const EdgeInsets.fromLTRB(8, 13, 8, 10),
       decoration: BoxDecoration(
         color: Sign.panel,
@@ -466,9 +465,9 @@ class _Routes extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               children: [
-                Flexible(flex: 3, child: place(route.from)),
+                Expanded(flex: 3, child: place(route.from)),
                 Expanded(
-                  flex: 3,
+                  flex: 2,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -491,7 +490,7 @@ class _Routes extends StatelessWidget {
                     ],
                   ),
                 ),
-                Flexible(flex: 3, child: place(route.to)),
+                Expanded(flex: 3, child: place(route.to)),
               ],
             ),
           ),
