@@ -225,7 +225,7 @@ class PhishingMission extends Mission {
       name: 'IT Help Desk',
       mailbox: 'helpdesk',
       subject: 'Planned maintenance tonight',
-      preview: 'Some services will be slow after 22:00.',
+      preview: 'Some services will be slow.',
     ),
     (
       name: 'Library Services',

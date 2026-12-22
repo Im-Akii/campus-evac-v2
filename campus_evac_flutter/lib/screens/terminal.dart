@@ -202,6 +202,7 @@ class _Loading extends StatelessWidget {
 class _Card extends StatelessWidget {
   const _Card({
     required this.number,
+    required this.of,
     required this.chosen,
     required this.child,
     required this.action,
@@ -210,6 +211,10 @@ class _Card extends StatelessWidget {
   });
 
   final int number;
+
+  /// How many there are. A long list sits closer together, so that it fits on
+  /// a small screen.
+  final int of;
   final bool chosen;
   final Widget child;
   final String action;
@@ -218,8 +223,8 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+    margin: EdgeInsets.only(bottom: of > 3 ? 7 : 10),
+    padding: EdgeInsets.fromLTRB(14, of > 3 ? 7 : 12, 12, of > 3 ? 7 : 12),
     decoration: BoxDecoration(
       color: Colors.white,
       border: Border.all(
@@ -305,6 +310,7 @@ class _Emails extends StatelessWidget {
         for (final (i, email) in emails.indexed)
           _Card(
             number: i + 1,
+            of: emails.length,
             chosen: chosen == email.id,
             action: 'Report',
             done: 'Reported',
@@ -413,6 +419,7 @@ class _Badges extends StatelessWidget {
         for (final (i, badge) in badges.indexed)
           _Card(
             number: i + 1,
+            of: badges.length,
             chosen: chosen == badge.id,
             action: 'Revoke',
             done: 'Revoking',
