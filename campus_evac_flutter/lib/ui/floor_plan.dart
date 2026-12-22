@@ -288,7 +288,7 @@ class _Legend extends StatelessWidget {
 
 /// Where each room's name goes, clear of its furniture and devices.
 const _labels = {
-  RoomId.foyer: Offset(1.75, 9.7),
+  RoomId.foyer: Offset(2.3, 10.6),
   RoomId.library: Offset(2.6, 1.9),
   RoomId.lab: Offset(15.5, 1.1),
   RoomId.cafeteria: Offset(10.5, -10.3),
