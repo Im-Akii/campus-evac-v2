@@ -5,6 +5,7 @@
 //   node playthrough.mjs                       two players in two windows
 //   node playthrough.mjs --solo                one person in both seats
 //   node playthrough.mjs --mistakes            with a few wrong choices
+//   node playthrough.mjs --lose                stays in the smoke until the end
 //   node playthrough.mjs --url https://...     against a deployed game
 //   node playthrough.mjs --shots folder        keeps pictures of each step
 //   node playthrough.mjs --level specialist    recruit, standard, specialist
@@ -20,6 +21,7 @@ const { values: options } = parseArgs({
     url: { type: 'string', default: 'http://localhost:8082/' },
     solo: { type: 'boolean', default: false },
     mistakes: { type: 'boolean', default: false },
+    lose: { type: 'boolean', default: false },
     shots: { type: 'string' },
     level: { type: 'string', default: 'recruit' },
     scale: { type: 'string', default: '1' },
@@ -111,6 +113,27 @@ async function play(arrive) {
   await sit('evacuee');
   await sleep(900);
   await evacuee.page.shot(options.shots, '08-door-open');
+
+  // Marking a device makes a sound at the desk, unless it is muted.
+  await sit('warden');
+  const tones = () => second.js('watcher.tones()');
+  const markOnce = async () => {
+    const before = await tones();
+    await warden.click('Mark the mail terminal');
+    await reach(second, 'warden', (v) => v.marks.length === 1, 'the mark');
+    await warden.click('Marked the mail terminal');
+    await reach(second, 'warden', (v) => !v.marks.length, 'no mark');
+    await sleep(300);
+    return (await tones()) - before;
+  };
+  await sleep(1500);
+  const heard = await markOnce();
+  await second.press('KeyM');
+  const muted = await markOnce();
+  await second.press('KeyM');
+  check('there is sound, and M turns it off', heard > 0 && !muted, `${heard} tones, ${muted} muted`);
+  await sit('evacuee');
+  if (options.lose) return lose({ first, second, evacuee });
 
   // Library: the message whose domain the warden does not know.
   await evacuee.walk([[0, 7.5], [0, 2], [2.1, -2.6], [2.1, -4.1]]);
@@ -277,6 +300,29 @@ async function play(arrive) {
   await first.click('Play again');
   await reach(first, 'evacuee', (v) => v.phase === 'lobby', 'the lobby');
   check('the team can play again', true);
+}
+
+/// Goes back into the smoke and stays there until the air runs out.
+async function lose({ first, second, evacuee }) {
+  await evacuee.walk([[0, 7.5], [0, 2]]);
+  await evacuee.face(0, 12);
+  await reach(first, 'evacuee', (v) => v.smokeByRoom.foyer > 0.4, 'the smoke', 120000);
+  await first.shot(options.shots, '40-smoke-behind');
+  await evacuee.walk([[0, 7.5], [0, 10.5]]);
+  await evacuee.face(0, 6);
+  for (const air of [90, 60, 35, 15]) {
+    await reach(first, 'evacuee', (v) => v.air <= air, `${air}% air`, 60000);
+    await first.shot(options.shots, `41-air-${air}`);
+    if (air === 35) await second.shot(options.shots, '42-smoke-desk');
+  }
+  const { result } = await reach(first, 'evacuee', (v) => v.phase === 'failed', 'the end', 40000);
+  await sleep(700);
+  await first.shot(options.shots, '43-lost');
+  check('the team loses when the air runs out', !result.escaped && result.score < 450,
+    `${result.headline}, ${result.score}, grade ${result.grade}, ${result.secondsUsed} s`);
+  if (second === first) return;
+  const theirs = await reach(second, 'warden', (v) => v.phase === 'failed', 'the same end');
+  check('both see the same result', JSON.stringify(theirs.result) === JSON.stringify(result));
 }
 
 /// The badge that was seen in two places sooner than the route between them

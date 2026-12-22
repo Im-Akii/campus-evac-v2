@@ -17,10 +17,16 @@ const chromePath =
 
 /// Runs in every page before the app starts. It keeps the latest game state
 /// each seat was sent and the last position the app reported, both read off
-/// the app's own connection. It can also break that connection.
+/// the app's own connection. It can also break that connection, and it counts
+/// the tones the app plays.
 const watcher = `(() => {
   const seats = {}, keys = new Set(), open = new Set(), dead = new Set();
-  let own = null;
+  let own = null, tones = 0;
+  const makeTone = AudioContext.prototype.createOscillator;
+  AudioContext.prototype.createOscillator = function () {
+    tones++;
+    return makeTone.call(this);
+  };
   const dig = (value, found) => {
     if (typeof value === 'string' && value.startsWith('{')) {
       try { value = JSON.parse(value); } catch { return; }
@@ -56,6 +62,7 @@ const watcher = `(() => {
     seats,
     received: () => [...keys],
     own: () => own,
+    tones: () => tones,
     close: () => open.forEach((socket) => socket.close()),
     // Nothing gets through any more, and nobody is told, as when the internet
     // goes away behind the router.
