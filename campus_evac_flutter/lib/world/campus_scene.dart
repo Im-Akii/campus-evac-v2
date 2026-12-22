@@ -142,7 +142,7 @@ class CampusScene {
       final behind = RoomId.values[room.index <= i ? i + 1 : i];
       final extra = _densityOf(view.smokeAt(behind)) - _densityOf(_smoke);
       haze.update(
-        _doors[i].isAjar ? 1 - math.exp(-math.max(0, extra) * 7) : 0,
+        _doors[i].isAjar ? 1 - math.exp(-math.max(0, extra) * 10) : 0,
       );
     }
 
