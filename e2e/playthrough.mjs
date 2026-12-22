@@ -8,6 +8,7 @@
 //   node playthrough.mjs --url https://...     against a deployed game
 //   node playthrough.mjs --shots folder        keeps pictures of each step
 //   node playthrough.mjs --level specialist    recruit, standard, specialist
+//   node playthrough.mjs --js                  the version for older browsers
 import { parseArgs } from 'node:util';
 
 import { launch, sleep } from './browser.mjs';
@@ -20,6 +21,7 @@ const { values: options } = parseArgs({
     shots: { type: 'string' },
     level: { type: 'string', default: 'recruit' },
     scale: { type: 'string', default: '1' },
+    js: { type: 'boolean', default: false },
   },
 });
 
@@ -127,7 +129,7 @@ process.exit(failed ? 1 : 0);
 
 async function play() {
   // Two people meet in a room, or one person takes both seats.
-  const first = await chrome.open(options.url);
+  const first = await chrome.open(options.url, { wasm: !options.js });
   pages.push(first);
   await first.shot(options.shots, '01-menu');
   let second = first;
@@ -136,7 +138,7 @@ async function play() {
   } else {
     await first.click('Create a room');
     const { code } = await first.until(() => first.view('evacuee'), 'a room');
-    second = await chrome.open(options.url);
+    second = await chrome.open(options.url, { wasm: !options.js });
     pages.push(second);
     await second.shot(options.shots, '02-menu-second');
     const field = await second.until(() => second.box('input'), 'the code field');
@@ -362,7 +364,7 @@ async function play() {
   await sit('evacuee');
   await sleep(900);
   await evacuee.page.shot(options.shots, '30-gate-open');
-  await evacuee.walk([[1.6, -12], [-2.6, -12]], { until: async () => (await inside()).phase !== 'playing' });
+  await evacuee.walk([[1.6, -12], [-4, -12]], { until: async () => (await inside()).phase !== 'playing' });
   view = await reach(first, 'evacuee', (v) => v.phase === 'escaped', 'the escape');
   const { result } = view;
   await sleep(700);

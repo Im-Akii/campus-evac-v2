@@ -92,8 +92,11 @@ export async function launch({ width = 1366, height = 700, scale = 1 } = {}) {
   const browser = await connect(version.webSocketDebuggerUrl);
 
   return {
-    /// Opens a page in a window of its own.
-    async open(url) {
+    /// Opens a page in a window of its own. Without [semantics] the app does
+    /// not describe its screen, which is how most people run it, and nothing
+    /// can be found by its label. Without [wasm] it takes this for a browser
+    /// that needs the JavaScript version of the app.
+    async open(url, { semantics = true, wasm = true } = {}) {
       const { targetId } = await browser.send('Target.createTarget', {
         url: 'about:blank',
         newWindow: true,
@@ -101,7 +104,7 @@ export async function launch({ width = 1366, height = 700, scale = 1 } = {}) {
       const tabs = await fetch(at).then((r) => r.json());
       const { webSocketDebuggerUrl } = tabs.find((tab) => tab.id === targetId);
       const page = new Page(await connect(webSocketDebuggerUrl), width, height);
-      await page.start(url, scale);
+      await page.start(url, { scale, semantics, wasm });
       return page;
     },
     async close() {
@@ -152,7 +155,7 @@ class Page {
     this.problems = [];
   }
 
-  async start(url, scale) {
+  async start(url, { scale, semantics, wasm }) {
     const { send, listeners } = this.link;
     listeners.push((method, params) => {
       if (method === 'Runtime.exceptionThrown') {
@@ -179,7 +182,10 @@ class Page {
     });
     // Keys reach the page even when another window is in front.
     await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: watcher });
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      // Flutter's WebAssembly version needs this browser feature.
+      source: wasm ? watcher : `${watcher} delete window.ImageDecoder;`,
+    });
     await send('Page.navigate', { url });
     await this.until(
       () => this.js(`!!document.querySelector('flt-semantics-placeholder')`),
@@ -188,6 +194,7 @@ class Page {
     );
     // The app describes its screen for screen readers. That is also how the
     // buttons are found here, instead of by fixed positions.
+    if (!semantics) return;
     await this.js(`document.querySelector('flt-semantics-placeholder').click()`);
   }
 
