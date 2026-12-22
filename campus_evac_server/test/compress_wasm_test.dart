@@ -41,11 +41,11 @@ void main() {
     final accept = {'accept-encoding': 'gzip, deflate, br'};
     for (var visit = 0; visit < 2; visit++) {
       final (response, body) = await get('/app.wasm', accept);
-      expect(response.headers.value('content-encoding'), 'gzip');
+      expect(response.headers.value('content-encoding'), 'deflate');
       expect(response.headers.contentType?.mimeType, 'application/wasm');
       expect(response.contentLength, body.length);
       expect(body.length, lessThan(original.length ~/ 10));
-      expect(gzip.decode(body), original);
+      expect(zlib.decode(body), original);
     }
   });
 
