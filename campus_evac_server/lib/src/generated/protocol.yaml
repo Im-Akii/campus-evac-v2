@@ -1,0 +1,4 @@
+game:
+  - createRoom:
+  - joinRoom:
+  - play:
