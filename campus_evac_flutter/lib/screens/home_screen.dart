@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
@@ -18,6 +20,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _code = TextEditingController();
   bool _busy = false;
+
+  /// Set when an answer takes so long that the player should know why.
+  bool _waking = false;
   String? _problem;
 
   @override
@@ -46,15 +51,25 @@ class _HomeScreenState extends State<HomeScreen> {
       _busy = true;
       _problem = null;
     });
+    final slow = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _waking = true);
+    });
     try {
-      final seats = await getSeats();
+      final seats = await patiently(getSeats);
+      slow.cancel();
       if (mounted) await _play(seats);
     } on GameException catch (error) {
       _problem = error.message;
     } catch (_) {
       _problem = 'The game server did not answer. Check your connection.';
     } finally {
-      if (mounted) setState(() => _busy = false);
+      slow.cancel();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _waking = false;
+        });
+      }
     }
   }
 
@@ -135,17 +150,24 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        if (_problem != null) ...[
-          const SizedBox(height: 14),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              const Icon(Icons.error_outline, color: Sign.red, size: 21),
-              Flexible(child: Text(_problem!, style: strong(17, Sign.red))),
-            ],
+        if (_waking)
+          const _News(
+            'Waking the game server. This can take half a minute.',
+            Sign.amber,
+            icon: SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: Sign.amber,
+              ),
+            ),
+          )
+        else if (_problem case final problem?)
+          _News(
+            problem,
+            Sign.red,
+            icon: const Icon(Icons.error_outline, color: Sign.red, size: 21),
           ),
-        ],
         const SizedBox(height: 26),
         TextButton.icon(
           onPressed: _busy ? null : _solo,
@@ -198,6 +220,28 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+/// What the menu has to say after a button was pressed.
+class _News extends StatelessWidget {
+  const _News(this.text, this.color, {required this.icon});
+
+  final String text;
+  final Color color;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 9,
+      children: [
+        icon,
+        Flexible(child: Text(text, style: strong(17, color))),
+      ],
+    ),
+  );
 }
 
 /// Plays the escape once on the floor plan: the marker runs the route with

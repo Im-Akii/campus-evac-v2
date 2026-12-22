@@ -12,3 +12,17 @@ Future<void> initializeClient() async => client = Client(await getServerUrl());
 
 /// A client with a connection of its own, for a seat in a game.
 Client newClient() => Client(client.host);
+
+/// Makes [call] to the server, and once more if there was no answer.
+///
+/// The server sleeps while nobody plays. The call that wakes it can take longer
+/// than a call may, but by the next one it is up.
+Future<T> patiently<T>(Future<T> Function() call) async {
+  try {
+    return await call();
+  } on GameException {
+    rethrow;
+  } catch (_) {
+    return call();
+  }
+}
