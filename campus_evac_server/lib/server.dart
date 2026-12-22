@@ -30,12 +30,10 @@ void run(List<String> args) async {
   if (appDir.existsSync()) {
     // Serve the flutter web app under /.
     pod.webServer.addRoute(
-      FlutterRoute(
-        appDir,
-        // If building the Flutter app with WASM, set the below parameter to
-        // true and add the --wasm flag to the flutter build command.
-        enableWasmHeaders: false,
-      ),
+      // The app is built with --wasm, because it draws more frames than the
+      // JavaScript version, which browsers without support for it get. These
+      // headers let it draw on a thread of its own.
+      FlutterRoute(appDir, enableWasmHeaders: true),
       '/',
     );
   } else {

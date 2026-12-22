@@ -23,13 +23,10 @@ const double cameraFrameRate = 12;
 class CampusScene {
   CampusScene() {
     scene.exposure = 1.08;
-    // Frame time follows the number of pixels, so the engine may lower the
-    // resolution when frames run late. Edge smoothing stays on: without it, or
-    // below this scale, edges turn into visible steps.
+    // Frame time follows the number of pixels, so the engine may change the
+    // resolution, but not turn off the smoothing of edges.
     scene.renderQuality
       ..adaptive = true
-      ..targetFrameRate = 60
-      ..minRenderScale = 0.6
       ..adaptiveTiers = false;
     scene.fog
       ..enabled = true
@@ -82,23 +79,29 @@ class CampusScene {
     }
   }
 
-  /// Gets ready for the evacuee's view. Large and high-density screens start
-  /// at a pixel count that ordinary laptops can draw, instead of leaving the
-  /// engine to find it frame by frame.
+  /// Gets ready for the evacuee's view on a screen with this many [pixels].
+  /// It starts with as many as an ordinary laptop draws in time. From there the
+  /// engine sharpens the picture while frames are on time, and gives up some
+  /// sharpness when they run late.
   void showWalk(Size pixels) {
-    const enough = 1600 * 1000;
     final count = math.max(1.0, pixels.width * pixels.height);
-    scene
-      ..renderScale = math.min(1, math.sqrt(enough / count))
-      ..renderQuality.targetFrameRate = 60;
+    double scaleFor(double drawn) => math.min(1, math.sqrt(drawn / count));
+    final start = scaleFor(700e3);
+    scene.renderScale = start;
+    scene.renderQuality
+      ..targetFrameRate = 60
+      ..minRenderScale = scaleFor(380e3) / start
+      ..maxRenderScale = scaleFor(1800e3) / start;
   }
 
   /// Gets ready for the warden's small camera picture, which is slow on
   /// purpose. The engine must not take that for a struggling computer.
   void showCamera() {
-    scene
-      ..renderScale = 1
-      ..renderQuality.targetFrameRate = cameraFrameRate;
+    scene.renderScale = 1;
+    scene.renderQuality
+      ..targetFrameRate = cameraFrameRate
+      ..minRenderScale = 0.6
+      ..maxRenderScale = 1;
   }
 
   /// Brings the campus up to date with the game, for somebody looking from

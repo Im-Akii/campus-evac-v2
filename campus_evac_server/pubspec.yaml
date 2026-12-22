@@ -33,14 +33,14 @@ serverpod:
       windows: >-
         (if exist web\app rmdir /S /Q web\app)
         & cd /D ..\campus_evac_flutter
-        & set ARGS=web --base-href /
+        & set ARGS=web --wasm --base-href /
         && (call flutter build %ARGS% || (flutter clean && call flutter build %ARGS%))
         && xcopy /E /I /Y build\web ..\campus_evac_server\web\app
         && del /S /Q /A ..\campus_evac_server\web\app\.gitignore
       posix: |
         rm -rf ../campus_evac_server/web/app
         cd ../campus_evac_flutter
-        set -- web --base-href / --output ../campus_evac_server/web/app
+        set -- web --wasm --base-href / --output ../campus_evac_server/web/app
         flutter build "$@" || { flutter clean && flutter build "$@"; }
         find ../campus_evac_server/web/app -name .gitignore -delete
 
