@@ -1,0 +1,330 @@
+// A small driver for real Chrome windows. It needs Node 22 or newer and an
+// installed Chrome, and nothing else.
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const chromePath =
+  process.env.CHROME ??
+  {
+    win32: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  }[process.platform] ??
+  'google-chrome';
+
+/// Runs in every page before the app starts. It keeps the latest game state
+/// each seat was sent and the last position the app reported, both read off
+/// the app's own connection.
+const watcher = `(() => {
+  const seats = {}, keys = new Set();
+  let own = null;
+  const dig = (value, found) => {
+    if (typeof value === 'string' && value.startsWith('{')) {
+      try { value = JSON.parse(value); } catch { return; }
+    }
+    if (!value || typeof value !== 'object') return;
+    found(value);
+    for (const inner of Object.values(value)) dig(inner, found);
+  };
+  const Socket = WebSocket;
+  window.WebSocket = class extends Socket {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener('message', (event) => {
+        if (typeof event.data !== 'string') return;
+        dig(event.data, (part) => {
+          for (const key of Object.keys(part)) keys.add(key);
+          if ('evacueeX' in part) seats[part.role] = part;
+        });
+      });
+    }
+    send(data) {
+      if (typeof data === 'string' && data.includes('yaw')) {
+        dig(data, (part) => { if ('yaw' in part && 'x' in part) own = part; });
+      }
+      return super.send(data);
+    }
+  };
+  window.watcher = { seats, received: () => [...keys], own: () => own };
+})();`;
+
+const codes = {
+  Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39,
+  ...Object.fromEntries([...'ADEHMSW'].map((c) => [`Key${c}`, c.charCodeAt(0)])),
+  ...Object.fromEntries([...'12345'].map((c) => [`Digit${c}`, c.charCodeAt(0)])),
+};
+
+export async function launch({ width = 1366, height = 700, scale = 1 } = {}) {
+  const profile = mkdtempSync(join(tmpdir(), 'campus-evac-'));
+  const port = 9300 + Math.floor(Math.random() * 500);
+  const chrome = spawn(
+    chromePath,
+    [
+      '--headless=new',
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profile}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--mute-audio',
+      `--window-size=${width},${height}`,
+      // Draw with the real graphics chip, also in the window at the back.
+      '--enable-gpu',
+      '--ignore-gpu-blocklist',
+      ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []),
+      '--disable-renderer-backgrounding',
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+
+  const at = `http://127.0.0.1:${port}/json`;
+  let version;
+  for (let i = 0; i < 80 && !version; i++) {
+    await sleep(250);
+    version = await fetch(`${at}/version`).then((r) => r.json(), () => null);
+  }
+  if (!version) throw new Error(`Chrome did not start: ${chromePath}`);
+  const browser = await connect(version.webSocketDebuggerUrl);
+
+  return {
+    /// Opens a page in a window of its own.
+    async open(url) {
+      const { targetId } = await browser.send('Target.createTarget', {
+        url: 'about:blank',
+        newWindow: true,
+      });
+      const tabs = await fetch(at).then((r) => r.json());
+      const { webSocketDebuggerUrl } = tabs.find((tab) => tab.id === targetId);
+      const page = new Page(await connect(webSocketDebuggerUrl), width, height);
+      await page.start(url, scale);
+      return page;
+    },
+    async close() {
+      await browser.send('Browser.close').catch(() => {});
+      await sleep(500);
+      chrome.kill();
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+      } catch {
+        // Chrome can hold on to its files a little longer. They are temporary.
+      }
+    },
+  };
+}
+
+async function connect(url) {
+  const socket = new WebSocket(url);
+  await new Promise((done, fail) => {
+    socket.onopen = done;
+    socket.onerror = () => fail(new Error('Chrome refused the connection'));
+  });
+  const waiting = new Map();
+  const listeners = [];
+  let last = 0;
+  socket.onmessage = ({ data }) => {
+    const { id, error, result, method, params } = JSON.parse(data);
+    if (!id) return listeners.forEach((listen) => listen(method, params));
+    const { done, fail } = waiting.get(id);
+    waiting.delete(id);
+    error ? fail(new Error(error.message)) : done(result);
+  };
+  return {
+    listeners,
+    send: (method, params = {}) =>
+      new Promise((done, fail) => {
+        waiting.set(++last, { done, fail });
+        socket.send(JSON.stringify({ id: last, method, params }));
+      }),
+  };
+}
+
+class Page {
+  constructor(link, width, height) {
+    this.link = link;
+    this.width = width;
+    this.height = height;
+    /// Everything that went wrong inside the page.
+    this.problems = [];
+  }
+
+  async start(url, scale) {
+    const { send, listeners } = this.link;
+    listeners.push((method, params) => {
+      if (method === 'Runtime.exceptionThrown') {
+        const { exception, text } = params.exceptionDetails;
+        this.problems.push(exception?.description ?? text);
+      }
+      if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
+        const words = params.args.map((arg) => arg.value ?? arg.description);
+        this.problems.push(words.join(' '));
+      }
+      if (method === 'Network.responseReceived') {
+        const { status, url: from } = params.response;
+        if (status >= 400) this.problems.push(`${status} for ${from}`);
+      }
+    });
+    for (const domain of ['Page', 'Runtime', 'Network']) {
+      await send(`${domain}.enable`);
+    }
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: this.width,
+      height: this.height,
+      deviceScaleFactor: scale,
+      mobile: false,
+    });
+    // Keys reach the page even when another window is in front.
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: watcher });
+    await send('Page.navigate', { url });
+    await this.until(
+      () => this.js(`!!document.querySelector('flt-semantics-placeholder')`),
+      'the app to start',
+      60000,
+    );
+    // The app describes its screen for screen readers. That is also how the
+    // buttons are found here, instead of by fixed positions.
+    await this.js(`document.querySelector('flt-semantics-placeholder').click()`);
+  }
+
+  async js(expression) {
+    const { result, exceptionDetails } = await this.link.send(
+      'Runtime.evaluate',
+      { expression, awaitPromise: true, returnByValue: true },
+    );
+    if (exceptionDetails) {
+      const { exception, text } = exceptionDetails;
+      throw new Error(exception?.description ?? text);
+    }
+    return result.value;
+  }
+
+  /// Waits for [check] to give something true, and returns it.
+  async until(check, what, limit = 8000) {
+    const end = Date.now() + limit;
+    for (;;) {
+      const value = await check();
+      if (value) return value;
+      if (Date.now() > end) throw new Error(`Waited too long for ${what}`);
+      await sleep(40);
+    }
+  }
+
+  /// The latest game state sent to a seat in this window.
+  view(role) {
+    return this.js(`watcher.seats['${role}']`);
+  }
+
+  /// Where the app itself says the evacuee is.
+  position() {
+    return this.js('watcher.own()');
+  }
+
+  /// The middle of the first element matching [selector] whose text starts
+  /// with [start].
+  box(selector, start = '') {
+    return this.js(`(() => {
+      const node = [...document.querySelectorAll(${JSON.stringify(selector)})]
+        .find((node) => (node.getAttribute('aria-label') ?? node.innerText ?? '')
+          .trim().startsWith(${JSON.stringify(start)}));
+      const box = node?.getBoundingClientRect();
+      return box?.width && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    })()`);
+  }
+
+  /// The middle of the [index]th button labelled exactly [label].
+  place(label, index = 0) {
+    return this.js(`(() => {
+      const boxes = [...document.querySelectorAll('flt-semantics[role=button]')]
+        .filter((node) => ${JSON.stringify(label)} ===
+          (node.getAttribute('aria-label') ?? node.innerText ?? '').trim())
+        .map((node) => node.getBoundingClientRect())
+        .filter((box) => box.width > 0 && box.height > 0);
+      const box = boxes[${index}];
+      return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    })()`);
+  }
+
+  async mouse(type, x, y, held = false) {
+    await this.link.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: type === 'mouseMoved' && !held ? 'none' : 'left',
+      buttons: type === 'mousePressed' || held ? 1 : 0,
+      clickCount: 1,
+    });
+  }
+
+  async clickAt(x, y) {
+    await this.mouse('mouseMoved', x, y);
+    await this.mouse('mousePressed', x, y);
+    await sleep(30);
+    await this.mouse('mouseReleased', x, y);
+  }
+
+  async click(label, index = 0) {
+    const { x, y } = await this.until(
+      () => this.place(label, index),
+      `"${label}" to appear`,
+    );
+    await this.clickAt(x, y);
+  }
+
+  key(type, code) {
+    const key = code.startsWith('Key')
+      ? code.at(-1).toLowerCase()
+      : code.replace('Digit', '');
+    return this.link.send('Input.dispatchKeyEvent', {
+      type,
+      code,
+      key,
+      windowsVirtualKeyCode: codes[code],
+    });
+  }
+
+  async press(code) {
+    await this.key('rawKeyDown', code);
+    await sleep(40);
+    await this.key('keyUp', code);
+  }
+
+  async type(text) {
+    await this.link.send('Input.insertText', { text });
+  }
+
+  async shot(folder, name) {
+    if (!folder) return;
+    mkdirSync(folder, { recursive: true });
+    const { data } = await this.link.send('Page.captureScreenshot', {
+      format: 'jpeg',
+      quality: 80,
+    });
+    writeFileSync(join(folder, `${name}.jpg`), Buffer.from(data, 'base64'));
+  }
+
+  /// Frames per second over [ms], and how long the slowest 5% took.
+  measure(ms = 1500) {
+    return this.js(`new Promise((done) => {
+      const frames = [], start = performance.now();
+      let last = start;
+      const next = () => {
+        const now = performance.now();
+        frames.push(now - last);
+        last = now;
+        if (now - start < ${ms}) return requestAnimationFrame(next);
+        frames.shift();
+        frames.sort((a, b) => a - b);
+        done({
+          fps: Math.round(frames.length / ((now - start) / 1000)),
+          slowest: Math.round(frames[Math.floor(frames.length * 0.95)]),
+        });
+      };
+      requestAnimationFrame(next);
+    })`);
+  }
+}
