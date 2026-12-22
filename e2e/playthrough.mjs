@@ -9,9 +9,11 @@
 //   node playthrough.mjs --shots folder        keeps pictures of each step
 //   node playthrough.mjs --level specialist    recruit, standard, specialist
 //   node playthrough.mjs --js                  the version for older browsers
+//   node playthrough.mjs --size 1280x600       in a window of this size
 import { parseArgs } from 'node:util';
 
-import { launch, sleep } from './browser.mjs';
+import { sleep } from './browser.mjs';
+import { check, createRoom, Evacuee, joinRoom, reach, test } from './players.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -22,6 +24,7 @@ const { values: options } = parseArgs({
     level: { type: 'string', default: 'recruit' },
     scale: { type: 'string', default: '1' },
     js: { type: 'boolean', default: false },
+    size: { type: 'string', default: '1366x700' },
   },
 });
 
@@ -29,128 +32,18 @@ const { values: options } = parseArgs({
 const evacueeOnly = ['emails', 'computers', 'badges', 'routes', 'cardId', 'chosen'];
 const wardenOnly = ['cards', 'trustedDomains', 'traffic', 'sightings', 'targets'];
 
-const started = Date.now();
-const seconds = () => ((Date.now() - started) / 1000).toFixed(0).padStart(3);
-let failed = 0;
+await test(options, play);
 
-function check(what, passed, detail = '') {
-  if (!passed) failed++;
-  console.log(`${seconds()}s ${passed ? 'ok  ' : 'FAIL'} ${what} ${detail}`);
-}
-
-/// Walks and looks around with the keyboard and the mouse.
-class Evacuee {
-  constructor(page) {
-    this.page = page;
-  }
-
-  /// The app reports a position only when it changes.
-  async at() {
-    const own = await this.page.position();
-    if (own) return own;
-    const view = await this.page.view('evacuee');
-    return { x: view.evacueeX, z: view.evacueeZ, yaw: view.evacueeYaw };
-  }
-
-  /// Turns to look at a spot by dragging the mouse.
-  async face(x, z) {
-    for (let tries = 0; tries < 3; tries++) {
-      const at = await this.at();
-      let turn = (Math.atan2(x - at.x, at.z - z) - at.yaw) % (2 * Math.PI);
-      if (turn > Math.PI) turn -= 2 * Math.PI;
-      if (turn < -Math.PI) turn += 2 * Math.PI;
-      if (Math.abs(turn) < 0.05) return;
-      let left = turn / 0.0042;
-      const { page } = this;
-      const y = page.height * 0.36;
-      while (Math.abs(left) > 1) {
-        const step = Math.max(-560, Math.min(560, left));
-        const from = page.width / 2 - step / 2;
-        await page.mouse('mouseMoved', from, y);
-        await page.mouse('mousePressed', from, y);
-        for (let i = 1; i <= 6; i++) {
-          await page.mouse('mouseMoved', from + (step * i) / 6, y, true);
-          await sleep(14);
-        }
-        await page.mouse('mouseReleased', from + step, y);
-        left -= step;
-      }
-      await sleep(180);
-    }
-  }
-
-  /// Walks straight from spot to spot.
-  async walk(spots, { until = async () => false } = {}) {
-    for (const [x, z] of spots) {
-      for (let tries = 0; tries < 4; tries++) {
-        let at = await this.at();
-        const distance = (p) => Math.hypot(x - p.x, z - p.z);
-        if (distance(at) < 0.45) break;
-        await this.face(x, z);
-        await this.page.key('rawKeyDown', 'KeyW');
-        const end = Date.now() + 9000;
-        let nearest = distance(at);
-        while (Date.now() < end) {
-          await sleep(25);
-          at = await this.at();
-          const now = distance(at);
-          if (now < 0.35 || now > nearest + 0.15 || (await until())) break;
-          nearest = Math.min(nearest, now);
-        }
-        await this.page.key('keyUp', 'KeyW');
-        await sleep(140);
-        if (await until()) return;
-      }
-      const at = await this.at();
-      if (Math.hypot(x - at.x, z - at.z) > 1) {
-        throw new Error(`Could not walk to ${x}, ${z}. Stuck at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
-      }
-    }
-  }
-}
-
-const chrome = await launch({ scale: Number(options.scale) });
-const pages = [];
-try {
-  await play();
-} catch (error) {
-  check(`stopped early: ${error.message}`, false);
-  for (const [i, page] of pages.entries()) {
-    await page.shot(options.shots, `stopped-${i}`).catch(() => {});
-  }
-}
-for (const page of pages) {
-  const problems = [...new Set(page.problems)];
-  check('no errors in the page', !problems.length, problems.join('\n').slice(0, 1500));
-}
-await chrome.close();
-console.log(failed ? `${failed} checks failed` : 'everything passed');
-process.exit(failed ? 1 : 0);
-
-async function play() {
+async function play(arrive) {
   // Two people meet in a room, or one person takes both seats.
-  const arrive = async (shot) => {
-    const page = await chrome.open(options.url, { wasm: !options.js });
-    pages.push(page);
-    await page.until(() => page.place('Create a room'), 'the menu', 30000);
-    await sleep(400);
-    await page.shot(options.shots, shot);
-    return page;
-  };
   const first = await arrive('01-menu');
   let second = first;
   if (options.solo) {
     await first.click('On your own? Play both seats');
   } else {
-    await first.click('Create a room');
-    const { code } = await first.until(() => first.view('evacuee'), 'a room');
+    const code = await createRoom(first);
     second = await arrive('02-menu-second');
-    const field = await second.until(() => second.box('input'), 'the code field');
-    await second.clickAt(field.x, field.y);
-    await sleep(300);
-    await second.type(code);
-    await second.click('Join room');
-    await second.until(() => second.view('warden'), 'the second seat');
+    await joinRoom(second, code);
   }
 
   const evacuee = new Evacuee(first);
@@ -179,12 +72,6 @@ async function play() {
 
   const inside = () => first.view('evacuee');
   const desk = () => second.view('warden');
-  const reach = (page, role, test, what) =>
-    page.until(async () => {
-      const view = await page.view(role);
-      return test(view) && view;
-    }, what);
-
   /// The evacuee has acted. The warden now picks [target] and confirms it.
   const confirm = async (target, button, shot) => {
     await sit('warden');

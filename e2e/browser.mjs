@@ -17,9 +17,9 @@ const chromePath =
 
 /// Runs in every page before the app starts. It keeps the latest game state
 /// each seat was sent and the last position the app reported, both read off
-/// the app's own connection.
+/// the app's own connection. It can also break that connection.
 const watcher = `(() => {
-  const seats = {}, keys = new Set();
+  const seats = {}, keys = new Set(), open = new Set(), dead = new Set();
   let own = null;
   const dig = (value, found) => {
     if (typeof value === 'string' && value.startsWith('{')) {
@@ -33,7 +33,10 @@ const watcher = `(() => {
   window.WebSocket = class extends Socket {
     constructor(...args) {
       super(...args);
+      open.add(this);
+      this.addEventListener('close', () => open.delete(this));
       this.addEventListener('message', (event) => {
+        if (dead.has(this)) return event.stopImmediatePropagation();
         if (typeof event.data !== 'string') return;
         dig(event.data, (part) => {
           for (const key of Object.keys(part)) keys.add(key);
@@ -42,13 +45,22 @@ const watcher = `(() => {
       });
     }
     send(data) {
+      if (dead.has(this)) return;
       if (typeof data === 'string' && data.includes('yaw')) {
         dig(data, (part) => { if ('yaw' in part && 'x' in part) own = part; });
       }
       return super.send(data);
     }
   };
-  window.watcher = { seats, received: () => [...keys], own: () => own };
+  window.watcher = {
+    seats,
+    received: () => [...keys],
+    own: () => own,
+    close: () => open.forEach((socket) => socket.close()),
+    // Nothing gets through any more, and nobody is told, as when the internet
+    // goes away behind the router.
+    silence: () => open.forEach((socket) => dead.add(socket)),
+  };
 })();`;
 
 const codes = {
@@ -187,15 +199,35 @@ class Page {
       source: wasm ? watcher : `${watcher} delete window.ImageDecoder;`,
     });
     await send('Page.navigate', { url });
-    await this.until(
+    await this.started();
+    if (semantics) await this.describe();
+  }
+
+  started() {
+    return this.until(
       () => this.js(`!!document.querySelector('flt-semantics-placeholder')`),
       'the app to start',
       60000,
     );
-    // The app describes its screen for screen readers. That is also how the
-    // buttons are found here, instead of by fixed positions.
-    if (!semantics) return;
-    await this.js(`document.querySelector('flt-semantics-placeholder').click()`);
+  }
+
+  /// The app describes its screen for screen readers. That is also how the
+  /// buttons are found here, instead of by fixed positions.
+  describe() {
+    return this.js(`document.querySelector('flt-semantics-placeholder').click()`);
+  }
+
+  /// Loads the page again, like a player who presses F5.
+  async reload() {
+    await this.link.send('Page.reload');
+    await this.until(() => this.js(`!document.querySelector('flt-semantics-placeholder')`), 'the reload');
+    await this.started();
+    await this.describe();
+  }
+
+  /// Leaves for good.
+  close() {
+    this.link.send('Page.close').catch(() => {});
   }
 
   async js(expression) {

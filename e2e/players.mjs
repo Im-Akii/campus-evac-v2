@@ -1,0 +1,135 @@
+// What the browser tests share: the report, and the players themselves.
+import { launch, sleep } from './browser.mjs';
+
+const started = Date.now();
+let failed = 0;
+
+export function check(what, passed, detail = '') {
+  if (!passed) failed++;
+  const seconds = ((Date.now() - started) / 1000).toFixed(0).padStart(3);
+  console.log(`${seconds}s ${passed ? 'ok  ' : 'FAIL'} ${what} ${detail}`);
+}
+
+/// Runs [play] in a new Chrome, reports what went wrong inside its pages, and
+/// ends the program. [play] is given a way to open the game, up to the menu.
+export async function test({ url, shots, js, scale = 1, size = '1366x700' }, play) {
+  const [width, height] = size.split('x').map(Number);
+  const chrome = await launch({ width, height, scale: Number(scale) });
+  const pages = [];
+  try {
+    await play(async (shot) => {
+      const page = await chrome.open(url, { wasm: !js });
+      pages.push(page);
+      await page.until(() => page.place('Create a room'), 'the menu', 30000);
+      await sleep(400);
+      await page.shot(shots, shot);
+      return page;
+    });
+  } catch (error) {
+    check(`stopped early: ${error.message}`, false);
+    for (const [i, page] of pages.entries()) {
+      await page.shot(shots, `stopped-${i}`).catch(() => {});
+    }
+  }
+  for (const page of pages) {
+    const problems = [...new Set(page.problems)];
+    check('no errors in the page', !problems.length, problems.join('\n').slice(0, 1500));
+  }
+  await chrome.close();
+  console.log(failed ? `${failed} checks failed` : 'everything passed');
+  process.exit(failed ? 1 : 0);
+}
+
+/// Opens a room and gives its code.
+export async function createRoom(page) {
+  await page.click('Create a room');
+  const { code } = await page.until(() => page.view('evacuee'), 'a room');
+  return code;
+}
+
+export async function joinRoom(page, code) {
+  const field = await page.until(() => page.box('input'), 'the code field');
+  await page.clickAt(field.x, field.y);
+  await sleep(300);
+  await page.type(code);
+  await page.click('Join room');
+  await page.until(() => page.view('warden'), 'the second seat');
+}
+
+/// Waits until the player with this [role] is sent a view that passes [test].
+export const reach = (page, role, test, what, limit) =>
+  page.until(async () => {
+    const view = await page.view(role);
+    return view && test(view) && view;
+  }, what, limit);
+
+/// Walks and looks around with the keyboard and the mouse.
+export class Evacuee {
+  constructor(page) {
+    this.page = page;
+  }
+
+  /// The app reports a position only when it changes.
+  async at() {
+    const own = await this.page.position();
+    if (own) return own;
+    const view = await this.page.view('evacuee');
+    return { x: view.evacueeX, z: view.evacueeZ, yaw: view.evacueeYaw };
+  }
+
+  /// Turns to look at a spot by dragging the mouse.
+  async face(x, z) {
+    for (let tries = 0; tries < 3; tries++) {
+      const at = await this.at();
+      let turn = (Math.atan2(x - at.x, at.z - z) - at.yaw) % (2 * Math.PI);
+      if (turn > Math.PI) turn -= 2 * Math.PI;
+      if (turn < -Math.PI) turn += 2 * Math.PI;
+      if (Math.abs(turn) < 0.05) return;
+      let left = turn / 0.0042;
+      const { page } = this;
+      const y = page.height * 0.36;
+      while (Math.abs(left) > 1) {
+        const step = Math.max(-560, Math.min(560, left));
+        const from = page.width / 2 - step / 2;
+        await page.mouse('mouseMoved', from, y);
+        await page.mouse('mousePressed', from, y);
+        for (let i = 1; i <= 6; i++) {
+          await page.mouse('mouseMoved', from + (step * i) / 6, y, true);
+          await sleep(14);
+        }
+        await page.mouse('mouseReleased', from + step, y);
+        left -= step;
+      }
+      await sleep(180);
+    }
+  }
+
+  /// Walks straight from spot to spot.
+  async walk(spots, { until = async () => false } = {}) {
+    for (const [x, z] of spots) {
+      for (let tries = 0; tries < 4; tries++) {
+        let at = await this.at();
+        const distance = (p) => Math.hypot(x - p.x, z - p.z);
+        if (distance(at) < 0.45) break;
+        await this.face(x, z);
+        await this.page.key('rawKeyDown', 'KeyW');
+        const end = Date.now() + 9000;
+        let nearest = distance(at);
+        while (Date.now() < end) {
+          await sleep(25);
+          at = await this.at();
+          const now = distance(at);
+          if (now < 0.35 || now > nearest + 0.15 || (await until())) break;
+          nearest = Math.min(nearest, now);
+        }
+        await this.page.key('keyUp', 'KeyW');
+        await sleep(140);
+        if (await until()) return;
+      }
+      const at = await this.at();
+      if (Math.hypot(x - at.x, z - at.z) > 1) {
+        throw new Error(`Could not walk to ${x}, ${z}. Stuck at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+      }
+    }
+  }
+}
