@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:flutter/services.dart';
 
@@ -6,6 +8,8 @@ import '../game/game_connection.dart';
 import '../game/seat_store.dart';
 import '../game/sound.dart';
 import '../ui/material.dart';
+import '../ui/panels.dart';
+import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
 import '../world/campus_scene.dart';
 import 'evacuee_view.dart';
@@ -14,7 +18,7 @@ import 'result_view.dart';
 import 'warden_desk.dart';
 
 /// Holds the seats this tab is playing: one normally, or both when somebody
-/// plays alone. Each seat has its own connection and only its own clues.
+/// plays alone. Each seat has its own connection and only its own evidence.
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.tickets});
 
@@ -34,8 +38,10 @@ class _GameScreenState extends State<GameScreen> {
   CampusScene get _campus =>
       _loadedCampus ??= CampusScene()..prepare().ignore();
 
-  /// The view the last sounds were played for.
-  GameView? _heard;
+  /// Plays the sounds that go with what changes in the game.
+  late final _sounds = SoundEffects(
+    roles: () => {for (final seat in _seats) ?seat.view?.role},
+  );
 
   bool get _solo => _seats.length > 1;
 
@@ -44,7 +50,12 @@ class _GameScreenState extends State<GameScreen> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
     // Both seats hear the same game, so one is enough when playing alone.
-    _seats.first.addListener(_playChanges);
+    _seats.first.addListener(_onChange);
+    // Builds the campus while the players are still in the lobby, just after
+    // the lobby itself is on screen.
+    Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _campus;
+    });
   }
 
   @override
@@ -57,33 +68,30 @@ class _GameScreenState extends State<GameScreen> {
     super.dispose();
   }
 
-  void _playChanges() {
-    final now = _seats.first.view;
-    final before = _heard;
-    _heard = now;
-    if (now == null || before == null) return;
-    if (now.phase != before.phase) {
-      if (now.phase == GamePhase.escaped) playCue(Cue.escaped);
-      if (now.phase == GamePhase.failed) playCue(Cue.failed);
-    }
-    if (now.phase != GamePhase.playing) return;
-    if (now.puzzlesSolved > before.puzzlesSolved) playCue(Cue.right);
-    if (now.wrongAnswers > before.wrongAnswers) playCue(Cue.wrong);
-    if (now.secondsLeft <= 30 &&
-        now.secondsLeft.ceil() < before.secondsLeft.ceil()) {
-      playCue(Cue.tick);
+  void _onChange() {
+    final view = _seats.first.view;
+    if (view != null) _sounds.follow(view);
+    // A new game starts in the evacuee's seat, where the tutorial begins.
+    if (_solo && view?.phase == GamePhase.lobby) {
+      _active = _seats.indexWhere(
+        (seat) => seat.view?.role == PlayerRole.evacuee,
+      );
+      if (_active < 0) _active = 0;
     }
   }
 
   bool _onKey(KeyEvent event) {
     if (!_running) return false;
+    void Function()? action;
     if (event.physicalKey == PhysicalKeyboardKey.keyM) {
-      if (event is KeyDownEvent) soundOn.value = !soundOn.value;
-      return true;
+      action = () => soundOn.value = !soundOn.value;
+    } else if (event.physicalKey == PhysicalKeyboardKey.keyH) {
+      action = _askHint;
+    } else if (_solo && event.logicalKey == LogicalKeyboardKey.tab) {
+      action = _switchSeat;
     }
-    if (!_solo) return false;
-    if (event.logicalKey != LogicalKeyboardKey.tab) return false;
-    if (event is KeyDownEvent) _switchSeat();
+    if (action == null) return false;
+    if (event is KeyDownEvent) action();
     return true;
   }
 
@@ -91,6 +99,8 @@ class _GameScreenState extends State<GameScreen> {
     final phase = _seats[_active].view?.phase;
     return phase == GamePhase.playing || phase == GamePhase.paused;
   }
+
+  void _askHint() => _seats[_active].act(InputType.askHint);
 
   void _switchSeat() => setState(() => _active = (_active + 1) % _seats.length);
 
@@ -107,25 +117,24 @@ class _GameScreenState extends State<GameScreen> {
         final seat = _seats[_active];
         final ended = _seats.map((s) => s.ended).nonNulls.firstOrNull;
         if (ended != null) {
-          return _Notice(ended, action: 'Back to start', onPressed: _leave);
+          return _Message(ended, action: 'Back to start', onPressed: _leave);
         }
         final view = seat.view;
         if (view == null || _seats.any((s) => s.view == null)) {
-          return const _Notice('Connecting to the campus');
+          return const _Message('Connecting to the campus');
         }
-        // Loads the campus while the players are still in the lobby.
-        if (_seats.any((s) => s.view!.role == PlayerRole.evacuee)) _campus;
         return switch (view.phase) {
           GamePhase.lobby => LobbyView(
             view: view,
             solo: _solo,
             onStart: () => seat.act(InputType.start),
             onSwap: () => seat.act(InputType.swapRoles),
+            onDifficulty: (name) => seat.act(InputType.setDifficulty, name),
             onLeave: _leave,
           ),
           GamePhase.playing || GamePhase.paused => _buildGame(seat),
           GamePhase.escaped || GamePhase.failed => ResultView(
-            result: view.result!,
+            view: view,
             onAgain: () => seat.act(InputType.playAgain),
             onLeave: _leave,
           ),
@@ -134,70 +143,57 @@ class _GameScreenState extends State<GameScreen> {
     ),
   );
 
-  Widget _buildGame(GameConnection active) => Stack(
-    fit: StackFit.expand,
-    children: [
-      // Both seats stay mounted when playing alone, so switching is instant.
-      for (final seat in _seats)
-        Offstage(
-          key: ValueKey(seat.ticket.token),
-          offstage: seat != active,
-          child: TickerMode(
-            enabled: seat == active,
-            child: seat.view!.role == PlayerRole.evacuee
-                ? EvacueeView(
-                    connection: seat,
-                    campus: _campus,
-                    active: seat == active,
-                  )
-                : WardenDesk(view: seat.view!),
+  Widget _buildGame(GameConnection active) {
+    Widget controls(GameView view) => SeatControls(
+      view: view,
+      onHint: _askHint,
+      onSwitch: _solo ? _switchSeat : null,
+    );
+    final view = active.view!;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Both seats stay mounted when playing alone, so switching is instant.
+        for (final seat in _seats)
+          Offstage(
+            key: ValueKey(seat.ticket.token),
+            offstage: seat != active,
+            child: TickerMode(
+              enabled: seat == active,
+              child: seat.view!.role == PlayerRole.evacuee
+                  ? EvacueeView(
+                      connection: seat,
+                      campus: _campus,
+                      active: seat == active,
+                      controls: controls(seat.view!),
+                    )
+                  : WardenDesk(
+                      connection: seat,
+                      campus: _campus,
+                      active: seat == active,
+                      controls: controls(seat.view!),
+                    ),
+            ),
+          ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 84, 16, 0),
+              child: NoticeHolder(notice: view.notice),
+            ),
           ),
         ),
-      // Under the timer in the 3D view, clear of the puzzle panel.
-      if (active.view!.role == PlayerRole.evacuee)
-        const Positioned(right: 20, top: 96, child: _SoundButton()),
-      Positioned(
-        right: 20,
-        bottom: 20,
-        child: Row(
-          spacing: 12,
-          children: [
-            if (active.view!.role == PlayerRole.warden) const _SoundButton(),
-            if (_solo)
-              FilledButton(
-                onPressed: _switchSeat,
-                child: Text(
-                  active.view!.role == PlayerRole.evacuee
-                      ? 'Go to the security desk (Tab)'
-                      : 'Go to the evacuee (Tab)',
-                ),
-              ),
-          ],
-        ),
-      ),
-      if (!active.online)
-        const _Banner('Connection lost. Trying to rejoin.')
-      else if (active.view!.phase == GamePhase.paused)
-        _Banner(
-          'Your partner dropped out. The clock is stopped for '
-          '${active.view!.rejoinSecondsLeft?.ceil() ?? 0} seconds.',
-        ),
-    ],
-  );
-}
-
-class _SoundButton extends StatelessWidget {
-  const _SoundButton();
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: soundOn,
-    builder: (context, on, _) => FilledButton(
-      style: FilledButton.styleFrom(backgroundColor: Sign.ink),
-      onPressed: () => soundOn.value = !on,
-      child: Text(on ? 'Sound on (M)' : 'Sound off (M)'),
-    ),
-  );
+        if (!active.online)
+          const _Banner('Connection lost. Trying to rejoin.')
+        else if (view.phase == GamePhase.paused)
+          _Banner(
+            'Your partner dropped out. The clock is stopped for '
+            '${view.rejoinSecondsLeft?.ceil() ?? 0} seconds.',
+          ),
+      ],
+    );
+  }
 }
 
 class _Banner extends StatelessWidget {
@@ -205,39 +201,49 @@ class _Banner extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      margin: const EdgeInsets.all(24),
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
-      color: Sign.yellow,
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Theme.of(
-          context,
-        ).textTheme.titleLarge!.copyWith(fontWeight: FontWeight.w800).sign,
+  Widget build(BuildContext context) => ColoredBox(
+    color: Sign.night.withValues(alpha: 0.6),
+    child: Center(
+      child: Container(
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+        decoration: BoxDecoration(
+          color: Sign.amber,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 14,
+          children: [
+            const Icon(Icons.sync_problem, color: Sign.night, size: 30),
+            Flexible(child: Text(text, style: strong(21, Sign.night))),
+          ],
+        ),
       ),
     ),
   );
 }
 
-class _Notice extends StatelessWidget {
-  const _Notice(this.text, {this.action, this.onPressed});
+class _Message extends StatelessWidget {
+  const _Message(this.text, {this.action, this.onPressed});
   final String text;
   final String? action;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(text, style: Theme.of(context).textTheme.headlineSmall),
-        if (action != null) ...[
-          const SizedBox(height: 20),
-          FilledButton(onPressed: onPressed, child: Text(action!)),
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, textAlign: TextAlign.center, style: strong(24)),
+          if (action != null) ...[
+            const SizedBox(height: 20),
+            FilledButton(onPressed: onPressed, child: Text(action!)),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }

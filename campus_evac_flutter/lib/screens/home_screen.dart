@@ -83,32 +83,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final intro = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Campus Evac',
-          style: text.displayLarge!
+          'Campus Evac 2.0',
+          style: strong(58)
               .copyWith(
                 fontWeight: FontWeight.w900,
-                letterSpacing: -2,
-                height: 1,
+                letterSpacing: -1.5,
+                height: 1.05,
               )
               .sign,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Text(
-          'A hacker has locked the campus and smoke is spreading. One of you is '
-          'inside. The other is at the security desk. Neither of you can see '
-          'enough to get out alone, so talk to each other.',
-          style: text.titleLarge!.copyWith(height: 1.4),
+          'A hacker has locked the campus and smoke is spreading. One of you '
+          'is inside. The other runs the security desk. Each of you sees half '
+          'of every clue, so keep talking.',
+          style: plain(20),
         ),
-        const SizedBox(height: 32),
-        FilledButton(
+        const SizedBox(height: 30),
+        FilledButton.icon(
           onPressed: _busy ? null : _create,
-          child: const Text('Create a room'),
+          icon: const Icon(Icons.group_add),
+          label: const Text('Create a room'),
         ),
         const SizedBox(height: 16),
         Row(
@@ -121,12 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 maxLength: 4,
                 textCapitalization: TextCapitalization.characters,
                 onSubmitted: (_) => _join(),
-                style: text.titleMedium!
-                    .copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 3,
-                    )
-                    .sign,
+                style: strong(20).copyWith(letterSpacing: 3),
                 decoration: const InputDecoration(
                   labelText: 'Room code',
                   counterText: '',
@@ -142,20 +137,20 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         if (_problem != null) ...[
           const SizedBox(height: 14),
-          Text(
-            _problem!,
-            style: text.bodyLarge!
-                .copyWith(
-                  color: Sign.red,
-                  fontWeight: FontWeight.w700,
-                )
-                .sign,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              const Icon(Icons.error_outline, color: Sign.red, size: 21),
+              Flexible(child: Text(_problem!, style: strong(17, Sign.red))),
+            ],
           ),
         ],
-        const SizedBox(height: 28),
-        TextButton(
+        const SizedBox(height: 26),
+        TextButton.icon(
           onPressed: _busy ? null : _solo,
-          child: const Text('On your own? Play both seats'),
+          icon: const Icon(Icons.person),
+          label: const Text('On your own? Play both seats'),
         ),
       ],
     );
@@ -216,17 +211,14 @@ class _EscapeDrill extends StatefulWidget {
 
 class _EscapeDrillState extends State<_EscapeDrill>
     with SingleTickerProviderStateMixin {
-  static const _route = [
-    Offset(spawnX, spawnZ),
-    Offset(0, 0),
-    Offset(13, 0),
-    Offset(13, -12),
-    Offset(assemblyX, assemblyZ),
+  static final List<Offset> _route = [
+    const Offset(spawnX, spawnZ),
+    ...wayOutFrom(RoomId.foyer),
   ];
 
   late final _run = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 7),
+    duration: const Duration(seconds: 9),
   );
   bool _started = false;
 
@@ -249,33 +241,37 @@ class _EscapeDrillState extends State<_EscapeDrill>
     animation: _run,
     builder: (context, _) {
       final legs = [
-        for (var i = 1; i < _route.length; i++)
-          (_route[i] - _route[i - 1]).distance,
+        for (var i = 1; i < _route.length; i++) _route[i] - _route[i - 1],
       ];
-      var left = legs.reduce((a, b) => a + b) * _run.value;
-      var here = _route.last;
-      var heading = _route.last - _route[_route.length - 2];
-      final passed = [_route.first];
-      for (var i = 0; i < legs.length; i++) {
-        final leg = _route[i + 1] - _route[i];
-        if (left < legs[i]) {
-          here = _route[i] + leg * (left / legs[i]);
-          heading = leg;
-          break;
-        }
-        left -= legs[i];
-        passed.add(_route[i + 1]);
+      var left = legs.fold(0.0, (sum, leg) => sum + leg.distance) * _run.value;
+      var leg = 0;
+      while (leg < legs.length - 1 && left >= legs[leg].distance) {
+        left -= legs[leg].distance;
+        leg++;
       }
+      final here = _route[leg] + legs[leg] * (left / legs[leg].distance);
+      final room = roomAt(here.dx, here.dy) ?? RoomId.foyer;
+      final ahead = _route.sublist(leg + 1);
       return FloorPlan(
-        smokeByRoom: {
-          for (final room in RoomId.values)
-            room: smokeIn(room, _run.value * 330),
+        person: (
+          x: here.dx,
+          z: here.dy,
+          yaw: Offset(-legs[leg].dy, legs[leg].dx).direction,
+        ),
+        smoke: {
+          for (final id in RoomId.values) id: smokeIn(id, _run.value * 330),
         },
-        openDoors: DoorId.values.toSet(),
-        evacueeX: here.dx,
-        evacueeZ: here.dy,
-        evacueeYaw: Offset(-heading.dy, heading.dx).direction,
-        route: [...passed, here],
+        // Each door opens as the runner gets close to it.
+        openDoors: {
+          for (final door in doors)
+            if (door.from.index < room.index ||
+                (here - Offset(door.x, door.z)).distance < 3 ||
+                here.dx < door.x && room == RoomId.yard)
+              door.id,
+        },
+        wayOut: ahead,
+        legend: false,
+        glide: Duration.zero,
       );
     },
   );
