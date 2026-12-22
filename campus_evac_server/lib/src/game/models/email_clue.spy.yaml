@@ -1,0 +1,7 @@
+class: EmailClue
+fields:
+  id: String
+  senderName: String
+  senderAddress: String
+  subject: String
+  body: String

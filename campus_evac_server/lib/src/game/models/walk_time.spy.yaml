@@ -1,0 +1,5 @@
+class: WalkTime
+fields:
+  from: String
+  to: String
+  minutes: int

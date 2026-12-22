@@ -1,0 +1,6 @@
+class: ComputerClue
+fields:
+  id: String
+  label: String
+  address: String
+  screen: String

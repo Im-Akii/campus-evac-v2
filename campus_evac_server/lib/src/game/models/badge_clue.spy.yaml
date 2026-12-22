@@ -1,0 +1,5 @@
+class: BadgeClue
+fields:
+  id: String
+  holder: String
+  job: String

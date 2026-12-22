@@ -1,0 +1,5 @@
+class: EntryRow
+fields:
+  time: String
+  badge: String
+  place: String
