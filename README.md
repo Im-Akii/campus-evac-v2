@@ -134,8 +134,18 @@ To see what would be uploaded without deploying, add `--wet-run --show-files`.
 `web/app` must be in that list, with its `flutter_scene_generated` files: they
 are the 3D shaders, and without them players see "The 3D view did not load". Git
 ignores that folder, so `.scloudignore` brings it back for deploys, and the build
-removes the `.gitignore` files the 3D package puts inside it.
+removes the `.gitignore` files the 3D package puts inside it. `web/app/canvaskit`
+stays out, because browsers get those files from Google.
 
 Games live in the server's memory, so run a single instance. A deploy or restart
-ends any game in progress. On the Starter plan the server sleeps after about
-five idle minutes and takes a few seconds to wake for the first visitor.
+ends any game in progress.
+
+On the Starter plan the server sleeps after about five minutes without visitors
+and needs about 8 seconds to wake up. The start page and the app come from copies
+near the visitor. So the game loads in the meantime, and the start page wakes the
+server.
+
+Do not keep the server awake around the clock, for example with an uptime
+monitor. Starter pauses a project that uses more than its $5 of credits in a
+month, which is at most 8 days of running time. A room where nobody does anything
+for an hour closes for the same reason.
