@@ -22,6 +22,8 @@ EmailClue email(int number) => EmailClue(
 );
 
 void main() {
+  setUpAll(loadLetters);
+
   group('the evacuee\'s screens', () {
     Future<List<String>> open(
       WidgetTester tester,
@@ -36,6 +38,7 @@ void main() {
           view: gameView(mission: device.room, evacuee: panel),
           onChoose: chosen.add,
           onClose: () => chosen.add('closed'),
+          onSwitch: null,
         ),
       );
       return chosen;
@@ -108,6 +111,43 @@ void main() {
       await tester.tap(find.text('Revoke'));
       await tester.tap(find.text('Close (E)'));
       expect(chosen, ['B-204', 'closed']);
+    });
+
+    testWidgets('all of them fit on a phone, with the address in one piece', (
+      tester,
+    ) async {
+      final panel = EvacueePanel(
+        chosen: 'Message 2',
+        emails: [for (var i = 1; i <= 5; i++) email(i)],
+        badges: [BadgeClue(id: 'B-204', holder: 'R. Menon', job: 'Catering')],
+        computers: [ComputerClue(id: 'PC-01', activity: 'Idle.')],
+        routes: [RouteTime(from: 'Library', to: 'Lecture', seconds: 45)],
+      );
+      for (final kind in [
+        DeviceKind.mailTerminal,
+        DeviceKind.computer,
+        DeviceKind.directory,
+        DeviceKind.badgeTerminal,
+      ]) {
+        final device = deviceOf(kind);
+        var switched = 0;
+        await show(
+          tester,
+          Terminal(
+            device: device,
+            view: gameView(mission: device.room, evacuee: panel),
+            onChoose: (_) {},
+            onClose: () {},
+            onSwitch: () => switched++,
+          ),
+          size: const Size(390, 844),
+          touch: true,
+        );
+        expect(find.text('Close'), findsOneWidget);
+        if (kind == DeviceKind.directory) continue;
+        await tester.tap(find.text('Security desk'));
+        expect(switched, 1);
+      }
     });
 
     testWidgets('evidence that has not arrived yet does not break them', (
@@ -317,27 +357,70 @@ void main() {
     });
   });
 
-  testWidgets('the evacuee sees time, air, progress and what to do', (
-    tester,
-  ) async {
-    await show(
+  group('the evacuee', () {
+    Widget hud({RoomId mission = RoomId.library, Widget? movePad}) =>
+        EvacueeHud(
+          view: gameView(mission: mission).copyWith(
+            hint: 'Read out each address.',
+          ),
+          tried: const {},
+          onHint: () {},
+          onSwitch: () {},
+          prompt: (label: 'Open the mail terminal', ready: true),
+          promptHeight: ValueNotifier(0.7),
+          onUse: () {},
+          movePad: movePad,
+        );
+
+    testWidgets('sees time, air, progress and what to do', (tester) async {
+      await show(tester, hud());
+      expect(find.text('5:00'), findsOneWidget);
+      expect(find.text('90%'), findsOneWidget);
+      expect(find.text('0 / 3  secured', findRichText: true), findsOneWidget);
+      expect(find.text('Do the next thing.'), findsOneWidget);
+      expect(find.text('Read out each address.'), findsOneWidget);
+      expect(find.text('Open the mail terminal'), findsOneWidget);
+    });
+
+    testWidgets('learns the keys, or what to do with their fingers', (
       tester,
-      EvacueeHud(
-        view: gameView().copyWith(hint: 'Read out each address.'),
-        controls: const SizedBox(),
-        tried: const {},
-        prompt: (label: 'Open the mail terminal', ready: true),
-        promptHeight: ValueNotifier(0.7),
-        onUse: () {},
-        movePad: null,
-      ),
-    );
-    expect(find.text('5:00'), findsOneWidget);
-    expect(find.text('90%'), findsOneWidget);
-    expect(find.text('0 / 3  secured', findRichText: true), findsOneWidget);
-    expect(find.text('Do the next thing.'), findsOneWidget);
-    expect(find.text('Read out each address.'), findsOneWidget);
-    expect(find.text('Open the mail terminal'), findsOneWidget);
+    ) async {
+      await show(tester, hud(mission: RoomId.foyer));
+      expect(find.text('to walk'), findsOneWidget);
+      expect(find.text('Security desk (Tab)'), findsOneWidget);
+      await show(tester, hud(mission: RoomId.foyer), touch: true);
+      expect(find.text('Pad to walk'), findsOneWidget);
+      expect(find.text('Security desk'), findsOneWidget);
+      expect(find.textContaining('('), findsNothing);
+    });
+
+    testWidgets('has nothing on top of each other on a phone', (tester) async {
+      for (final size in const [Size(390, 844), Size(844, 390)]) {
+        await show(
+          tester,
+          hud(movePad: MovePad(onChanged: (_) {})),
+          size: size,
+          touch: true,
+        );
+        final boxes = [
+          for (final found in [
+            find.text('5:00'),
+            find.text('0 / 3  secured', findRichText: true),
+            find.byType(HintAndSound),
+            find.byType(SwitchSeat),
+            find.byType(MovePad),
+            find.byType(Mission),
+          ])
+            tester.getRect(found),
+        ];
+        for (final (i, box) in boxes.indexed) {
+          expect((Offset.zero & size).intersect(box), box);
+          for (final other in boxes.skip(i + 1)) {
+            expect(box.overlaps(other), isFalse, reason: '$box and $other');
+          }
+        }
+      }
+    });
   });
 
   testWidgets('a notice shows for a while and then leaves', (tester) async {
@@ -402,10 +485,9 @@ void main() {
       var switched = 0;
       await show(
         tester,
-        SeatControls(
+        SwitchSeat(
           view: gameView(role: role, step: MissionStep.authorize),
-          onHint: () {},
-          onSwitch: () => switched++,
+          onPressed: () => switched++,
         ),
       );
       await tester.tap(find.text(label));

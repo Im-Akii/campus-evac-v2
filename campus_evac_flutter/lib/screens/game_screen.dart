@@ -9,8 +9,8 @@ import '../game/seat_store.dart';
 import '../game/sound.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
-import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
+import '../ui/touch.dart';
 import '../world/campus_scene.dart';
 import 'evacuee_view.dart';
 import 'lobby_view.dart';
@@ -112,7 +112,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: ListenableBuilder(
-      listenable: Listenable.merge(_seats),
+      listenable: Listenable.merge([..._seats, usesTouch]),
       builder: (context, _) {
         final seat = _seats[_active];
         final ended = _seats.map((s) => s.ended).nonNulls.firstOrNull;
@@ -160,10 +160,9 @@ class _GameScreenState extends State<GameScreen> {
           child: Align(
             alignment: Alignment.topCenter,
             child: Padding(
-              // Higher up in a small window, where a terminal needs the rest.
               padding: EdgeInsets.fromLTRB(
                 16,
-                MediaQuery.sizeOf(context).height < 680 ? 12 : 84,
+                _noticeTop(MediaQuery.sizeOf(context)),
                 16,
                 0,
               ),
@@ -182,25 +181,32 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
+  /// How far down the news goes: below the buttons in a narrow window, and at
+  /// the very top of a low one, where a terminal needs the rest.
+  static double _noticeTop(Size size) => size.width < 760
+      ? 124
+      : size.height < 480
+      ? 66
+      : size.height < 680
+      ? 12
+      : 84;
+
   Widget _buildSeat(GameConnection seat, {required bool active}) {
-    final view = seat.view!;
-    final controls = SeatControls(
-      view: view,
-      onHint: _askHint,
-      onSwitch: _solo ? _switchSeat : null,
-    );
-    return view.role == PlayerRole.evacuee
+    final onSwitch = _solo ? _switchSeat : null;
+    return seat.view!.role == PlayerRole.evacuee
         ? EvacueeView(
             connection: seat,
             campus: _campus,
             active: active,
-            controls: controls,
+            onHint: _askHint,
+            onSwitch: onSwitch,
           )
         : WardenDesk(
             connection: seat,
             campus: _campus,
             active: active,
-            controls: controls,
+            onHint: _askHint,
+            onSwitch: onSwitch,
           );
   }
 }
@@ -225,12 +231,12 @@ class _Seat extends StatefulWidget {
 
 class _SeatState extends State<_Seat> {
   Widget? _drawn;
-  (bool active, GameView? view, bool online)? _drawnFor;
+  (bool active, GameView? view, bool online, bool touch)? _drawnFor;
 
   @override
   Widget build(BuildContext context) {
     final seat = widget.connection;
-    final now = (widget.active, seat.view, seat.online);
+    final now = (widget.active, seat.view, seat.online, usesTouch.value);
     if (now != _drawnFor && (widget.active || _drawnFor?.$1 != false)) {
       _drawnFor = now;
       _drawn = widget.build();

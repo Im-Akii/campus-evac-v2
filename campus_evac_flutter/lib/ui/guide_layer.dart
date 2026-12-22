@@ -46,16 +46,17 @@ class GuideFrame {
 /// Draws the markers over the 3D view. It repaints with every frame without
 /// rebuilding any widgets.
 class GuidePainter extends CustomPainter {
-  GuidePainter(this.frame) : super(repaint: frame);
+  GuidePainter(this.frame, {required this.edges}) : super(repaint: frame);
 
   final ValueNotifier<GuideFrame?> frame;
+
+  /// The height of the panels at the top and the bottom of the view.
+  final ({double top, double bottom}) edges;
 
   /// Laid out labels, kept because they rarely change from frame to frame.
   final Map<String, TextPainter> _labels = {};
 
   static const _side = 74.0;
-  static const _top = 96.0;
-  static const _bottom = 190.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -68,8 +69,12 @@ class GuidePainter extends CustomPainter {
       }
       _labels.clear();
     }
-    for (final marker in now.markers) {
-      _marker(canvas, size, now.camera, marker);
+    // The nearest one keeps its place when two of them meet.
+    final taken = <Rect>[];
+    for (final marker
+        in now.markers.toList()
+          ..sort((a, b) => a.distance.compareTo(b.distance))) {
+      _marker(canvas, size, now.camera, marker, taken);
     }
   }
 
@@ -96,6 +101,7 @@ class GuidePainter extends CustomPainter {
     Size size,
     PerspectiveCamera camera,
     GuideMarker marker,
+    List<Rect> taken,
   ) {
     final (:ahead, :right, :up) = seenBy(camera, marker.at);
     var x = (size.width + right * size.height) / 2;
@@ -107,7 +113,8 @@ class GuidePainter extends CustomPainter {
       x = pointing < 0 ? _side : size.width - _side;
       y = ahead > 0.2 ? y : size.height * 0.45;
     }
-    y = y.clamp(_top, math.max(_top, size.height - _bottom));
+    final top = edges.top + 16;
+    y = y.clamp(top, math.max(top, size.height - edges.bottom - 106));
 
     final color = marker.mark ? Sign.amber : Sign.bright;
     final label = _label(
@@ -121,9 +128,33 @@ class GuidePainter extends CustomPainter {
       height: label.height + 12,
     );
     // Near the edge, the pill grows towards the middle of the view.
-    final shifted = pill.translate(
+    var shifted = pill.translate(
       math.max(0, 12 - pill.left) - math.max(0, pill.right - size.width + 12),
       0,
+    );
+    // With its arrow, it goes below or above the ones that are there already.
+    const arrowHeight = 22.0;
+    for (final other in taken) {
+      final here =
+          shifted.top < other.bottom &&
+          other.top < shifted.bottom + arrowHeight &&
+          shifted.left < other.right &&
+          other.left < shifted.right;
+      if (!here) continue;
+      shifted = shifted.translate(
+        0,
+        pointing == 0
+            ? other.top - arrowHeight - shifted.bottom
+            : other.bottom - shifted.top + 4,
+      );
+    }
+    taken.add(
+      Rect.fromLTRB(
+        shifted.left,
+        shifted.top,
+        shifted.right,
+        shifted.bottom + arrowHeight,
+      ),
     );
     final shape = RRect.fromRectAndRadius(shifted, const Radius.circular(7));
     canvas
@@ -179,5 +210,6 @@ class GuidePainter extends CustomPainter {
       );
 
   @override
-  bool shouldRepaint(GuidePainter old) => old.frame != frame;
+  bool shouldRepaint(GuidePainter old) =>
+      old.frame != frame || old.edges != edges;
 }

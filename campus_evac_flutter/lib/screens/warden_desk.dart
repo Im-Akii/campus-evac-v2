@@ -10,6 +10,7 @@ import '../game/read_view.dart';
 import '../game/sound.dart';
 import '../ui/floor_plan.dart';
 import '../ui/material.dart';
+import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
 import '../world/campus_scene.dart';
 import 'evacuee_hud.dart' show airColor;
@@ -23,7 +24,8 @@ class WardenDesk extends StatefulWidget {
     required this.connection,
     required this.campus,
     required this.active,
-    required this.controls,
+    required this.onHint,
+    required this.onSwitch,
   });
 
   final GameConnection connection;
@@ -31,7 +33,10 @@ class WardenDesk extends StatefulWidget {
 
   /// False while the same person is looking at the other seat.
   final bool active;
-  final Widget controls;
+  final VoidCallback onHint;
+
+  /// Null when somebody else holds the other seat.
+  final VoidCallback? onSwitch;
 
   @override
   State<WardenDesk> createState() => _WardenDeskState();
@@ -145,26 +150,39 @@ class _WardenDeskState extends State<WardenDesk> {
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
-            if (box.maxWidth < 900) {
-              return ListView(
-                padding: const EdgeInsets.all(10),
+            final narrow = box.maxWidth < 900;
+            final bar = _TopBar(
+              view: view,
+              narrow: narrow,
+              controls: [
+                HintAndSound(view: view, onHint: widget.onHint, small: narrow),
+                if (widget.onSwitch case final onSwitch?)
+                  SwitchSeat(view: view, onPressed: onSwitch),
+              ],
+            );
+            if (narrow) {
+              return Column(
                 children: [
-                  _TopBar(view: view, narrow: true),
-                  const SizedBox(height: 10),
-                  incident,
-                  const SizedBox(height: 10),
-                  plan,
-                  const SizedBox(height: 10),
-                  AspectRatio(aspectRatio: 1.5, child: camera),
-                  const SizedBox(height: 10),
-                  Center(child: widget.controls),
+                  bar,
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(10),
+                      children: [
+                        incident,
+                        const SizedBox(height: 10),
+                        plan,
+                        const SizedBox(height: 10),
+                        AspectRatio(aspectRatio: 1.5, child: camera),
+                      ],
+                    ),
+                  ),
                 ],
               );
             }
             const gap = 12.0;
             return Column(
               children: [
-                _TopBar(view: view, narrow: false, controls: widget.controls),
+                bar,
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(gap),
@@ -226,11 +244,15 @@ class _Panel extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.view, required this.narrow, this.controls});
+  const _TopBar({
+    required this.view,
+    required this.narrow,
+    required this.controls,
+  });
 
   final GameView view;
   final bool narrow;
-  final Widget? controls;
+  final List<Widget> controls;
 
   @override
   Widget build(BuildContext context) {
@@ -302,41 +324,53 @@ class _TopBar extends StatelessWidget {
         ),
       ],
     );
-    if (narrow) {
-      return _Panel(
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 8,
-          children: [state, time, air, partner],
-        ),
-      );
-    }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 18, vertical: 9),
       decoration: const BoxDecoration(
         color: Sign.panel,
         border: Border(bottom: BorderSide(color: Sign.green)),
       ),
       child: LayoutBuilder(
-        builder: (context, box) => Row(
-          children: [
-            if (box.maxWidth > 1120) ...[
-              Text('Campus Security', style: strong(23)),
+        builder: (context, box) {
+          if (narrow) {
+            return SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 14,
+                runSpacing: 8,
+                children: [
+                  if (box.maxWidth > 700) state,
+                  time,
+                  air,
+                  partner,
+                  ...controls,
+                ],
+              ),
+            );
+          }
+          return Row(
+            children: [
+              if (box.maxWidth > 1120) ...[
+                Text('Campus Security', style: strong(23)),
+                const _Divider(),
+              ],
+              state,
               const _Divider(),
+              time,
+              const _Divider(),
+              air,
+              const _Divider(),
+              partner,
+              const Spacer(),
+              for (final control in controls) ...[
+                const SizedBox(width: 8),
+                control,
+              ],
             ],
-            state,
-            const _Divider(),
-            time,
-            const _Divider(),
-            air,
-            const _Divider(),
-            partner,
-            const Spacer(),
-            ?controls,
-          ],
-        ),
+          );
+        },
       ),
     );
   }

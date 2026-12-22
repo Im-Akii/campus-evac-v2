@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart';
 import '../game/read_view.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
+import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
+import '../ui/touch.dart';
 
 /// What the tutorial teaches.
 enum Control { walk, look, use }
@@ -18,8 +20,9 @@ class EvacueeHud extends StatelessWidget {
   const EvacueeHud({
     super.key,
     required this.view,
-    required this.controls,
     required this.tried,
+    required this.onHint,
+    required this.onSwitch,
     required this.prompt,
     required this.promptHeight,
     required this.onUse,
@@ -27,10 +30,11 @@ class EvacueeHud extends StatelessWidget {
   });
 
   final GameView view;
-
-  /// Hints, sound and the way to the other seat.
-  final Widget controls;
   final Set<Control> tried;
+  final VoidCallback onHint;
+
+  /// Null when somebody else holds the other seat.
+  final VoidCallback? onSwitch;
   final ({String label, bool ready})? prompt;
 
   /// How far down the view the prompt goes, from 0 to 1.
@@ -38,13 +42,41 @@ class EvacueeHud extends StatelessWidget {
   final VoidCallback onUse;
   final Widget? movePad;
 
+  /// Whether everything fits in one line along the top.
+  static bool _isWide(Size size) => size.width >= 1150;
+
+  /// Whether the buttons are held in two hands, below each other.
+  static bool _isUpright(Size size) =>
+      size.width < size.height && (size.width < 760 || usesTouch.value);
+
+  /// How much of a view of this [size] the panels take at the top and at the
+  /// bottom. Whatever moves over the view stays clear of it.
+  static ({double top, double bottom}) edges(Size size) => (
+    top: _isWide(size) ? 80 : 124,
+    bottom: _isUpright(size) ? 236 : 84,
+  );
+
   @override
   Widget build(BuildContext context) {
     final inSmoke = view.smokeAt(view.evacueeRoom) > breathableSmoke;
     final lowAir = view.air < 30;
     final prompt = this.prompt;
-    final width = MediaQuery.sizeOf(context).width;
-    final narrow = width < 760;
+    final size = MediaQuery.sizeOf(context);
+    final wide = _isWide(size);
+    final small = size.width < 760 || usesTouch.value;
+    final hintAndSound = HintAndSound(view: view, onHint: onHint, small: small);
+    final switchSeat = onSwitch == null
+        ? null
+        : SwitchSeat(view: view, onPressed: onSwitch!);
+    final tutorial = view.missionRoom == RoomId.foyer ? _Controls(tried) : null;
+    final mission = Align(
+      alignment: Alignment.bottomLeft,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Mission(view: view),
+      ),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -65,61 +97,83 @@ class EvacueeHud extends StatelessWidget {
             ),
           ),
         SafeArea(
-          minimum: EdgeInsets.all(narrow ? 10 : 20),
+          minimum: EdgeInsets.all(small ? 10 : 20),
           child: Stack(
             children: [
-              Align(
-                alignment: Alignment.topLeft,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    _TimeAndAir(view: view, falling: inSmoke),
-                    if (inSmoke)
-                      const Plate(
-                        edge: Sign.amber,
-                        child: IconLabel(
-                          Icons.warning_amber,
-                          'Smoke. Get to clear air',
-                          color: Sign.amber,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Align(
-                alignment: Alignment.topRight,
-                child: Plate(
-                  child: Text.rich(
-                    TextSpan(
-                      text: '${view.roomsSecured} / 3',
-                      style: strong(22, Sign.bright),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
                       children: [
-                        TextSpan(text: '  secured', style: strong(18)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _TimeAndAir(
+                            view: view,
+                            falling: inSmoke,
+                            explain: size.width >= 760,
+                          ),
+                        ),
+                        if (inSmoke)
+                          const Plate(
+                            edge: Sign.amber,
+                            child: IconLabel(
+                              Icons.warning_amber,
+                              'Smoke. Get to clear air',
+                              color: Sign.amber,
+                            ),
+                          ),
+                        if (!wide) ?tutorial,
                       ],
                     ),
                   ),
-                ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: 8,
+                    children: [
+                      _Progress(view.roomsSecured),
+                      if (small)
+                        hintAndSound
+                      else if (!wide)
+                        Row(spacing: 8, children: [hintAndSound, ?switchSeat]),
+                    ],
+                  ),
+                ],
               ),
-              if (view.missionRoom == RoomId.foyer && !narrow)
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: _Controls(tried),
-                ),
+              if (wide && tutorial != null)
+                Align(alignment: Alignment.topCenter, child: tutorial),
+              // The pad and the way to the other seat are under the thumbs.
               Align(
-                alignment: Alignment.bottomLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Mission(view: view),
-                ),
-              ),
-              // Beside what to do now, or below the progress without the space.
-              Align(
-                alignment: width < 1100
-                    ? const Alignment(1, -0.8)
-                    : Alignment.bottomRight,
-                child: controls,
+                alignment: Alignment.bottomCenter,
+                child: _isUpright(size)
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 10,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [?movePad, const Spacer(), ?switchSeat],
+                          ),
+                          mission,
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        spacing: 12,
+                        children: [
+                          ?movePad,
+                          Expanded(child: mission),
+                          if (small)
+                            ?switchSeat
+                          else if (wide) ...[
+                            hintAndSound,
+                            ?switchSeat,
+                          ],
+                        ],
+                      ),
               ),
               if (prompt != null)
                 ValueListenableBuilder(
@@ -134,8 +188,6 @@ class EvacueeHud extends StatelessWidget {
                     onUse: onUse,
                   ),
                 ),
-              if (movePad != null)
-                Align(alignment: const Alignment(-1, 0.45), child: movePad),
             ],
           ),
         ),
@@ -144,12 +196,36 @@ class EvacueeHud extends StatelessWidget {
   }
 }
 
+/// How many of the three rooms are done.
+class _Progress extends StatelessWidget {
+  const _Progress(this.secured);
+  final int secured;
+
+  @override
+  Widget build(BuildContext context) => Plate(
+    child: Text.rich(
+      TextSpan(
+        text: '$secured / 3',
+        style: strong(22, Sign.bright),
+        children: [TextSpan(text: '  secured', style: strong(18))],
+      ),
+    ),
+  );
+}
+
 /// Time and air. The clock waits until the tutorial is over.
 class _TimeAndAir extends StatelessWidget {
-  const _TimeAndAir({required this.view, required this.falling});
+  const _TimeAndAir({
+    required this.view,
+    required this.falling,
+    required this.explain,
+  });
 
   final GameView view;
   final bool falling;
+
+  /// Says why the clock is not running yet, if there is space for it.
+  final bool explain;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +251,7 @@ class _TimeAndAir extends StatelessWidget {
                 ),
               ),
             ),
-            if (!view.clockRunning) ...[
+            if (!view.clockRunning && explain) ...[
               const SizedBox(width: 8),
               Text('starts at\nthe door', style: plain(12, Sign.muted)),
             ],
@@ -270,7 +346,7 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget entry(List<String> keys, String label, Control control) {
+    Widget entry(Control control, List<Widget> how, String label) {
       final done = tried.contains(control);
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -279,7 +355,7 @@ class _Controls extends StatelessWidget {
           if (done)
             const Icon(Icons.check, color: Sign.bright, size: 20)
           else
-            for (final key in keys) KeyCap(key),
+            ...how,
           const SizedBox(width: 2),
           Padding(
             padding: const EdgeInsets.only(top: 3),
@@ -292,15 +368,27 @@ class _Controls extends StatelessWidget {
       );
     }
 
+    List<Widget> keys(List<String> names) => [
+      for (final name in names) KeyCap(name),
+    ];
+    List<Widget> finger(IconData icon) => [
+      Icon(icon, color: Sign.bright, size: 20),
+    ];
     return Plate(
       child: Wrap(
         spacing: 20,
         runSpacing: 8,
-        children: [
-          entry(const ['W', 'A', 'S', 'D'], 'to walk', Control.walk),
-          entry(const ['←', '→'], 'or drag to look', Control.look),
-          entry(const ['E'], 'to use things', Control.use),
-        ],
+        children: usesTouch.value
+            ? [
+                entry(Control.walk, finger(Icons.gamepad), 'Pad to walk'),
+                entry(Control.look, finger(Icons.swipe), 'Drag to look'),
+                entry(Control.use, finger(Icons.touch_app), 'Tap to use'),
+              ]
+            : [
+                entry(Control.walk, keys(['W', 'A', 'S', 'D']), 'to walk'),
+                entry(Control.look, keys(['←', '→']), 'or drag to look'),
+                entry(Control.use, keys(['E']), 'to use things'),
+              ],
       ),
     );
   }
@@ -331,8 +419,19 @@ class _Prompt extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (ready) ...[const KeyCap('E'), const SizedBox(width: 12)],
-              Text(label, style: strong(20, ready ? Sign.text : Sign.muted)),
+              if (ready) ...[
+                if (usesTouch.value)
+                  const Icon(Icons.touch_app, color: Sign.bright, size: 24)
+                else
+                  const KeyCap('E'),
+                const SizedBox(width: 12),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: strong(20, ready ? Sign.text : Sign.muted),
+                ),
+              ),
             ],
           ),
         ),
@@ -372,21 +471,26 @@ class _MovePadState extends State<MovePad> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onPanDown: (details) => _move(details.localPosition),
-    onPanUpdate: (details) => _move(details.localPosition),
-    onPanEnd: (_) => _set(Offset.zero),
-    onPanCancel: () => _set(Offset.zero),
-    child: Container(
-      width: _radius * 2,
-      height: _radius * 2,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Sign.night.withValues(alpha: 0.6),
-        border: Border.all(color: Sign.green),
+  Widget build(BuildContext context) => Semantics(
+    label: 'Walk',
+    container: true,
+    child: GestureDetector(
+      excludeFromSemantics: true,
+      onPanDown: (details) => _move(details.localPosition),
+      onPanUpdate: (details) => _move(details.localPosition),
+      onPanEnd: (_) => _set(Offset.zero),
+      onPanCancel: () => _set(Offset.zero),
+      child: Container(
+        width: _radius * 2,
+        height: _radius * 2,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Sign.night.withValues(alpha: 0.6),
+          border: Border.all(color: Sign.green),
+        ),
+        alignment: Alignment(_thumb.dx * 0.7, _thumb.dy * 0.7),
+        child: const CircleAvatar(radius: 24, backgroundColor: Sign.bright),
       ),
-      alignment: Alignment(_thumb.dx * 0.7, _thumb.dy * 0.7),
-      child: const CircleAvatar(radius: 24, backgroundColor: Sign.bright),
     ),
   );
 }

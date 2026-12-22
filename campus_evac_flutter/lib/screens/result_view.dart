@@ -81,31 +81,41 @@ class _Headline extends StatelessWidget {
   final Difficulty level;
 
   @override
-  Widget build(BuildContext context) => Container(
-    color: result.escaped ? Sign.green : const Color(0xFF9C3B32),
-    padding: const EdgeInsets.fromLTRB(24, 18, 24, 16),
-    child: Row(
-      children: [
-        Icon(
-          result.escaped ? Icons.verified_user : Icons.report,
-          color: Colors.white,
-          size: 50,
-        ),
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(result.headline, style: strong(34, Colors.white)),
-              Text(result.detail, style: plain(18, Colors.white)),
-            ],
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 640;
+    final played = Text(
+      '${level.label} level',
+      style: strong(18, Colors.white),
+    );
+    return Container(
+      color: result.escaped ? Sign.green : const Color(0xFF9C3B32),
+      padding: const EdgeInsets.fromLTRB(24, 18, 24, 16),
+      child: Row(
+        spacing: 18,
+        children: [
+          Icon(
+            result.escaped ? Icons.verified_user : Icons.report,
+            color: Colors.white,
+            size: 50,
           ),
-        ),
-        const SizedBox(width: 18),
-        Text('${level.label} level', style: strong(18, Colors.white)),
-      ],
-    ),
-  );
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  result.headline,
+                  style: strong(narrow ? 27 : 34, Colors.white),
+                ),
+                Text(result.detail, style: plain(18, Colors.white)),
+                if (narrow) ...[const SizedBox(height: 6), played],
+              ],
+            ),
+          ),
+          if (!narrow) played,
+        ],
+      ),
+    );
+  }
 }
 
 class _Report extends StatelessWidget {

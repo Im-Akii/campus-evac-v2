@@ -2,7 +2,9 @@ import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import '../ui/material.dart';
+import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
+import '../ui/touch.dart';
 
 /// The close-up of a screen in the campus, with only what the evacuee may see.
 /// It never says which choice looks right: that takes both players.
@@ -13,12 +15,16 @@ class Terminal extends StatelessWidget {
     required this.view,
     required this.onChoose,
     required this.onClose,
+    required this.onSwitch,
   });
 
   final Device device;
   final GameView view;
   final ValueChanged<String> onChoose;
   final VoidCallback onClose;
+
+  /// Null when somebody else holds the other seat.
+  final VoidCallback? onSwitch;
 
   /// What can be chosen here, in the order of the number keys.
   static List<String> targetsAt(Device device, EvacueePanel? panel) =>
@@ -98,7 +104,13 @@ class Terminal extends StatelessWidget {
                       ),
                     ),
                     if (device.kind != DeviceKind.directory)
-                      _Status(chosen: panel?.chosen, kind: device.kind),
+                      _Status(
+                        chosen: panel?.chosen,
+                        kind: device.kind,
+                        next: onSwitch == null
+                            ? null
+                            : SwitchSeat(view: view, onPressed: onSwitch!),
+                      ),
                   ],
                 ),
               ),
@@ -130,7 +142,7 @@ class _Header extends StatelessWidget {
           onPressed: onClose,
           style: TextButton.styleFrom(foregroundColor: Sign.text),
           icon: const Icon(Icons.close, size: 20),
-          label: const Text('Close (E)'),
+          label: Text(withKey('Close', 'E')),
         ),
       ],
     ),
@@ -139,49 +151,65 @@ class _Header extends StatelessWidget {
 
 /// What happens next, at the bottom of a screen.
 class _Status extends StatelessWidget {
-  const _Status({required this.chosen, required this.kind});
+  const _Status({required this.chosen, required this.kind, this.next});
 
   final String? chosen;
   final DeviceKind kind;
 
+  /// Where somebody playing alone goes after choosing.
+  final Widget? next;
+
   @override
   Widget build(BuildContext context) {
     final waiting = chosen != null;
+    final next = waiting ? this.next : null;
+    final below = _isNarrow(context);
     return Container(
       color: waiting ? const Color(0xFFFBE8C6) : const Color(0xFFDDF1E4),
       padding: const EdgeInsets.fromLTRB(20, 11, 20, 10),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: 8,
         children: [
-          Icon(
-            waiting ? Icons.hourglass_top : Icons.forum_outlined,
-            color: Sign.ink,
-            size: 20,
+          Row(
+            spacing: 10,
+            children: [
+              Icon(
+                waiting ? Icons.hourglass_top : Icons.forum_outlined,
+                color: Sign.ink,
+                size: 20,
+              ),
+              Expanded(
+                child: Text(
+                  waiting
+                      ? 'You chose $chosen. Tell your warden, who has to '
+                            'confirm the same one.'
+                      : switch (kind) {
+                          DeviceKind.mailTerminal =>
+                            'Your warden knows which domains are trusted. '
+                                'Read yours out.',
+                          DeviceKind.computer =>
+                            'Your warden sees how busy each computer is. Say '
+                                'what this one is doing.',
+                          _ =>
+                            'Your warden saw where each badge was used. '
+                                'Compare with the directory.',
+                        },
+                  style: strong(15, Sign.ink),
+                ),
+              ),
+              if (!below) ?next,
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              waiting
-                  ? 'You chose $chosen. Tell your warden, who has to confirm '
-                        'the same one.'
-                  : switch (kind) {
-                      DeviceKind.mailTerminal =>
-                        'Your warden knows which domains are trusted. Read '
-                            'yours out.',
-                      DeviceKind.computer =>
-                        'Your warden sees how busy each computer is. Say what '
-                            'this one is doing.',
-                      _ =>
-                        'Your warden saw where each badge was used. Compare '
-                            'with the directory.',
-                    },
-              style: strong(15, Sign.ink),
-            ),
-          ),
+          if (below) ?next,
         ],
       ),
     );
   }
 }
+
+/// Whether a screen has only the width of a phone held upright.
+bool _isNarrow(BuildContext context) => MediaQuery.sizeOf(context).width < 560;
 
 /// Shown for a moment if the evidence is still on its way.
 class _Loading extends StatelessWidget {
@@ -208,8 +236,11 @@ class _Card extends StatelessWidget {
     required this.action,
     required this.done,
     required this.onPressed,
+    this.stacked = false,
   });
 
+  /// Puts the button below, so that the rest has the whole width.
+  final bool stacked;
   final int number;
 
   /// How many there are. A long list sits closer together, so that it fits on
@@ -222,18 +253,14 @@ class _Card extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: EdgeInsets.only(bottom: of > 3 ? 7 : 10),
-    padding: EdgeInsets.fromLTRB(14, of > 3 ? 7 : 12, 12, of > 3 ? 7 : 12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(
-        color: chosen ? Sign.green : const Color(0xFFBFD6C8),
-        width: chosen ? 2.5 : 1,
-      ),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Row(
+  Widget build(BuildContext context) {
+    final button = _ActionButton(
+      chosen: chosen,
+      action: action,
+      done: done,
+      onPressed: onPressed,
+    );
+    final content = Row(
       children: [
         Container(
           width: 30,
@@ -250,16 +277,29 @@ class _Card extends StatelessWidget {
         ),
         const SizedBox(width: 14),
         Expanded(child: child),
-        const SizedBox(width: 12),
-        _ActionButton(
-          chosen: chosen,
-          action: action,
-          done: done,
-          onPressed: onPressed,
-        ),
+        if (!stacked) ...[const SizedBox(width: 12), button],
       ],
-    ),
-  );
+    );
+    return Container(
+      margin: EdgeInsets.only(bottom: of > 3 ? 7 : 10),
+      padding: EdgeInsets.fromLTRB(14, of > 3 ? 7 : 12, 12, of > 3 ? 7 : 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: chosen ? Sign.green : const Color(0xFFBFD6C8),
+          width: chosen ? 2.5 : 1,
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 8,
+              children: [content, button],
+            )
+          : content,
+    );
+  }
 }
 
 class _ActionButton extends StatelessWidget {
@@ -314,14 +354,19 @@ class _Emails extends StatelessWidget {
             chosen: chosen == email.id,
             action: 'Report',
             done: 'Reported',
+            stacked: _isNarrow(context),
             onPressed: () => onChoose(email.id),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(email.senderName, style: strong(17, Sign.ink)),
-                Text(
-                  email.senderAddress,
-                  style: strong(16, const Color(0xFF1B6646)),
+                // Never broken up, because every letter counts.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    email.senderAddress,
+                    style: strong(16, const Color(0xFF1B6646)),
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -472,32 +517,37 @@ class _Routes extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               children: [
-                Expanded(flex: 3, child: place(route.from)),
-                Expanded(
-                  flex: 2,
+                Expanded(child: place(route.from)),
+                SizedBox(
+                  width: _isNarrow(context) ? 94 : 164,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
                       Container(height: 4, color: Sign.green),
                       Container(
                         color: Sign.paper,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            const Icon(Icons.directions_walk, color: Sign.ink),
-                            Text(
-                              '${route.seconds} s',
-                              style: strong(22, Sign.ink),
-                            ),
-                          ],
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            spacing: 4,
+                            children: [
+                              const Icon(
+                                Icons.directions_walk,
+                                color: Sign.ink,
+                              ),
+                              Text(
+                                '${route.seconds} s',
+                                style: strong(22, Sign.ink),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                Expanded(flex: 3, child: place(route.to)),
+                Expanded(child: place(route.to)),
               ],
             ),
           ),

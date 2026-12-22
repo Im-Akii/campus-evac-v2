@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_scene/scene.dart' show PerspectiveCamera, SceneView;
 import 'package:vector_math/vector_math.dart' as vm;
@@ -15,6 +14,7 @@ import '../game/walker.dart';
 import '../ui/guide_layer.dart';
 import '../ui/material.dart';
 import '../ui/theme.dart';
+import '../ui/touch.dart';
 import '../world/campus_scene.dart';
 import '../world/fixtures.dart' show faceOf;
 import 'evacuee_hud.dart';
@@ -27,7 +27,8 @@ class EvacueeView extends StatefulWidget {
     required this.connection,
     required this.campus,
     required this.active,
-    required this.controls,
+    required this.onHint,
+    required this.onSwitch,
   });
 
   final GameConnection connection;
@@ -35,7 +36,10 @@ class EvacueeView extends StatefulWidget {
 
   /// False while the same person is looking at the other seat.
   final bool active;
-  final Widget controls;
+  final VoidCallback onHint;
+
+  /// Null when somebody else holds the other seat.
+  final VoidCallback? onSwitch;
 
   @override
   State<EvacueeView> createState() => _EvacueeViewState();
@@ -58,7 +62,6 @@ class _EvacueeViewState extends State<EvacueeView> {
   final Set<PhysicalKeyboardKey> _stuckKeys = {};
   late final AppLifecycleListener _lifecycle;
 
-  bool _touch = false;
   Offset _pad = Offset.zero;
   int _steps = 0;
 
@@ -117,6 +120,7 @@ class _EvacueeViewState extends State<EvacueeView> {
       PhysicalKeyboardKey.digit2,
       PhysicalKeyboardKey.digit3,
       PhysicalKeyboardKey.digit4,
+      PhysicalKeyboardKey.digit5,
     ].indexOf(event.physicalKey);
     final targets = Terminal.targetsAt(open, _view.evacuee);
     if (number < 0 || number >= targets.length) return false;
@@ -184,7 +188,9 @@ class _EvacueeViewState extends State<EvacueeView> {
     final near = deviceInFront(view, _walker.x, _walker.z, _walker.yaw);
     if (near != _near) setState(() => _near = near);
     final eye = _eye();
-    if (near != null) _promptHeight.value = _heightFor(near, eye);
+    if (near != null) {
+      _promptHeight.value = _heightFor(near, eye, MediaQuery.sizeOf(context));
+    }
     _guide.value = GuideFrame(
       eye,
       _open != null ? const [] : _markers(view, room),
@@ -202,7 +208,7 @@ class _EvacueeViewState extends State<EvacueeView> {
 
   /// How far down the view the prompt for [device] goes: below it, or above it
   /// when there is no space left. Either way it is clear of the crosshair.
-  static double _heightFor(Device device, PerspectiveCamera eye) {
+  static double _heightFor(Device device, PerspectiveCamera eye, Size size) {
     final face = faceOf(device);
     double heightOf(double side) {
       final edge = face.center + vm.Vector3(0, side * face.height / 2, 0);
@@ -210,8 +216,9 @@ class _EvacueeViewState extends State<EvacueeView> {
     }
 
     const gap = 0.07;
-    final below = heightOf(-1) + gap;
-    if (below < 0.85) return math.max(below, 0.62);
+    final lowest = 1 - (EvacueeHud.edges(size).bottom + 32) / size.height;
+    final below = math.max(heightOf(-1) + gap, 0.62);
+    if (below < math.min(lowest, 0.85)) return below;
     return (heightOf(1) - gap).clamp(0.2, 0.42);
   }
 
@@ -302,12 +309,10 @@ class _EvacueeViewState extends State<EvacueeView> {
         children: [
           Listener(
             behavior: HitTestBehavior.opaque,
-            onPointerDown: (event) {
-              final touch = event.kind == PointerDeviceKind.touch;
-              if (touch != _touch) setState(() => _touch = touch);
-            },
             onPointerMove: (event) {
-              _walker.look(event.delta.dx, event.delta.dy);
+              // A small screen has less space to drag over.
+              final drag = event.delta * (usesTouch.value ? 1.5 : 1);
+              _walker.look(drag.dx, drag.dy);
               _try(Control.look);
             },
             // The 3D view is painted with every frame, the rest only when it
@@ -332,26 +337,35 @@ class _EvacueeViewState extends State<EvacueeView> {
           ),
           IgnorePointer(
             child: RepaintBoundary(
-              child: CustomPaint(painter: GuidePainter(_guide)),
+              child: CustomPaint(
+                painter: GuidePainter(
+                  _guide,
+                  edges: EvacueeHud.edges(MediaQuery.sizeOf(context)),
+                ),
+              ),
             ),
           ),
           EvacueeHud(
             view: view,
-            controls: widget.controls,
             tried: _tried,
+            onHint: widget.onHint,
+            onSwitch: widget.onSwitch,
             prompt: near == null || open != null ? null : promptFor(view, near),
             promptHeight: _promptHeight,
             onUse: _use,
-            movePad: _touch && open == null
+            movePad: usesTouch.value && open == null
                 ? MovePad(onChanged: (value) => _pad = value)
                 : null,
           ),
           if (open != null)
-            Terminal(
-              device: open,
-              view: view,
-              onChoose: _choose,
-              onClose: _close,
+            BlockSemantics(
+              child: Terminal(
+                device: open,
+                view: view,
+                onChoose: _choose,
+                onClose: _close,
+                onSwitch: widget.onSwitch,
+              ),
             ),
         ],
       ),

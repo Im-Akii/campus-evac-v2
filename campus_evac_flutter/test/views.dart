@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:campus_evac/ui/material.dart';
 import 'package:campus_evac/ui/theme.dart';
+import 'package:campus_evac/ui/touch.dart';
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A game in the middle of a room, as one player's app receives it.
@@ -44,10 +48,34 @@ GameView gameView({
   warden: warden,
 );
 
-/// Shows [child] the way the app would, on a laptop screen.
-Future<void> show(WidgetTester tester, Widget child) {
+/// Loads real letters, from a font that comes with Flutter. Without them every
+/// letter is as wide as it is high, and nothing fits on a phone.
+Future<void> loadLetters() async {
+  final fonts =
+      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
+      'material_fonts';
+  for (final (family, name) in const [
+    ('Overpass_regular', 'Roboto-Regular.ttf'),
+    ('Overpass_700', 'Roboto-Bold.ttf'),
+  ]) {
+    final bytes = File('$fonts/$name').readAsBytesSync();
+    final loader = FontLoader(family)
+      ..addFont(Future.value(ByteData.sublistView(bytes)));
+    await loader.load();
+  }
+}
+
+/// Shows [child] the way the app would, on a laptop with a mouse unless told
+/// otherwise.
+Future<void> show(
+  WidgetTester tester,
+  Widget child, {
+  Size size = const Size(1366, 768),
+  bool touch = false,
+}) {
+  usesTouch.value = touch;
   tester.view
-    ..physicalSize = const Size(1366, 768)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   return tester.pumpWidget(

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../game/read_view.dart';
 import '../ui/material.dart';
 import '../ui/theme.dart';
+import '../ui/touch.dart';
 
 /// Where the two players meet, see who does what, and pick a level.
 class LobbyView extends StatelessWidget {
@@ -53,7 +54,8 @@ class LobbyView extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 solo
-                    ? 'Press Tab to move between them. The clock runs in both.'
+                    ? '${usesTouch.value ? 'A button takes you' : 'Press Tab to move'} '
+                          'between them. The clock runs in both.'
                     : ready
                     ? 'Your partner is here. Get on a call so you can talk.'
                     : 'Give this code to your partner. Waiting for them to '

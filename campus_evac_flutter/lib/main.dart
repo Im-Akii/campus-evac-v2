@@ -4,6 +4,7 @@ import 'client.dart';
 import 'screens/home_screen.dart';
 import 'ui/material.dart';
 import 'ui/theme.dart';
+import 'ui/touch.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,10 @@ class CampusEvacApp extends StatelessWidget {
     title: 'Campus Evac',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    builder: (context, screen) => Listener(
+      onPointerDown: noticeTouch,
+      child: screen,
+    ),
     home: const HomeScreen(),
   );
 }
