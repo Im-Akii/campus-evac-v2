@@ -224,10 +224,13 @@ class CampusScene {
     );
   }
 
-  PerspectiveCamera securityCamera(RoomId room) {
+  /// The view of the camera in [room], for a picture [aspect] times as wide as
+  /// it is high. A wide picture sees less height, not more width: past about
+  /// 95 degrees everything in the middle looks far away.
+  PerspectiveCamera securityCamera(RoomId room, {double aspect = 1.8}) {
     final camera = cameraIn(room);
     return PerspectiveCamera(
-      fovRadiansY: 58 * math.pi / 180,
+      fovRadiansY: 2 * math.atan(math.min(0.56, 1.09 / aspect)),
       position: vm.Vector3(camera.x, camera.y, camera.z),
       target: vm.Vector3(camera.lookX, camera.lookY, camera.lookZ),
       fovFar: 90,

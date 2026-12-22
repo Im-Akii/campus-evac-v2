@@ -1,0 +1,457 @@
+import 'package:campus_evac_client/campus_evac_client.dart';
+import 'package:campus_evac_shared/campus_evac_shared.dart';
+
+import '../game/read_view.dart';
+import '../ui/material.dart';
+import '../ui/theme.dart';
+
+String incidentTitle(RoomId room) => switch (room) {
+  RoomId.foyer => 'Locked front door',
+  RoomId.library => 'Fake message in the mail',
+  RoomId.lab => 'Suspicious network activity',
+  RoomId.cafeteria => 'Copied badge in use',
+  RoomId.yard => 'Emergency gate',
+};
+
+/// Only the records that belong to the room being worked on.
+class Evidence extends StatelessWidget {
+  const Evidence({super.key, required this.view, required this.onMark});
+
+  final GameView view;
+
+  /// Null once there is nothing left to point at.
+  final ValueChanged<String>? onMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = view.warden;
+    final cards = panel?.cards;
+    final domains = panel?.trustedDomains;
+    final traffic = panel?.traffic;
+    final sightings = panel?.sightings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (cards != null) _Cards(cards),
+        if (domains != null) _Domains(domains),
+        if (traffic != null)
+          _Traffic(
+            traffic,
+            isolated: view.isolatedComputer,
+            marks: view.marks,
+            onMark: onMark,
+          ),
+        if (sightings != null) _Sightings(sightings),
+        // The lab has its mark buttons in the table.
+        if (traffic == null && onMark != null) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final device in devicesIn(view.missionRoom))
+                if (device.kind != DeviceKind.accessCard || !view.cardTaken)
+                  _MarkButton(
+                    ' the ${device.id[0].toLowerCase()}'
+                    '${device.id.substring(1)}',
+                    marked: view.marks.contains(device.id),
+                    onPressed: () => onMark!(device.id),
+                  ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Puts a marker in the evacuee's view, or takes it away.
+class _MarkButton extends StatelessWidget {
+  const _MarkButton(
+    this.what, {
+    required this.marked,
+    required this.onPressed,
+  });
+
+  /// What to mark, when that is not clear from where the button is.
+  final String what;
+  final bool marked;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: marked ? Sign.amber : Sign.bright,
+      side: BorderSide(color: marked ? Sign.amber : Sign.green, width: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      minimumSize: Size.zero,
+      textStyle: strong(15),
+    ),
+    icon: Icon(marked ? Icons.place : Icons.place_outlined, size: 18),
+    label: Text(marked ? 'Marked$what' : 'Mark$what'),
+  );
+}
+
+/// A line under a row of records.
+const _rule = BoxDecoration(
+  border: Border(top: BorderSide(color: Sign.line)),
+);
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Text(text, style: plain(14.5, Sign.muted)),
+  );
+}
+
+class _Cards extends StatelessWidget {
+  const _Cards(this.cards);
+  final List<AccessCard> cards;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('Emergency cards on record'),
+      for (final card in cards)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              const Icon(Icons.badge_outlined, color: Sign.pale, size: 20),
+              const SizedBox(width: 10),
+              SizedBox(width: 90, child: Text(card.id, style: strong(18))),
+              Expanded(child: Text(card.issuedTo, style: plain(16))),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+class _Domains extends StatelessWidget {
+  const _Domains(this.domains);
+  final List<String> domains;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('Trusted domains. Real campus mail uses only these.'),
+      for (final domain in domains)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle, color: Sign.bright, size: 19),
+              const SizedBox(width: 10),
+              Expanded(child: Text(domain, style: strong(18))),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+class _Traffic extends StatelessWidget {
+  const _Traffic(
+    this.rows, {
+    required this.isolated,
+    required this.marks,
+    required this.onMark,
+  });
+
+  final List<TrafficRow> rows;
+  final String? isolated;
+  final List<String> marks;
+  final ValueChanged<String>? onMark;
+
+  static const _high = 50;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('Traffic leaving each computer'),
+      for (final row in rows)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: _row(row),
+        ),
+    ],
+  );
+
+  Widget _row(TrafficRow row) {
+    final cutOff = row.id == isolated;
+    final busy = !cutOff && row.megabytes >= _high;
+    final color = busy ? Sign.amber : Sign.bright;
+    final onMark = this.onMark;
+    return Row(
+      children: [
+        SizedBox(width: 66, child: Text(row.id, style: strong(18))),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: TweenAnimationBuilder(
+              tween: Tween(end: cutOff ? 0.0 : row.megabytes / 100),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 15,
+                color: color,
+                backgroundColor: Sign.night,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          width: 118,
+          child: cutOff
+              ? Text('Cut off', style: strong(16, Sign.bright))
+              : Text(
+                  '${row.megabytes} MB/s${busy ? ', high' : ''}',
+                  style: strong(16, busy ? Sign.amber : Sign.text),
+                ),
+        ),
+        if (onMark != null)
+          SizedBox(
+            width: 108,
+            child: _MarkButton(
+              '',
+              marked: marks.contains(row.id),
+              onPressed: () => onMark(row.id),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Where cameras saw each badge, two sightings to a line with the time between
+/// them.
+class _Sightings extends StatelessWidget {
+  const _Sightings(this.sightings);
+  final List<BadgeSighting> sightings;
+
+  @override
+  Widget build(BuildContext context) {
+    final byBadge = <String, List<BadgeSighting>>{};
+    for (final sighting in sightings) {
+      byBadge.putIfAbsent(sighting.badge, () => []).add(sighting);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Heading('Where the door cameras saw each badge'),
+        for (final MapEntry(key: badge, value: seen) in byBadge.entries)
+          Container(
+            decoration: _rule,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                SizedBox(width: 72, child: Text(badge, style: strong(18))),
+                Expanded(child: _place(seen.first)),
+                const Icon(
+                  Icons.arrow_forward,
+                  color: Sign.muted,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: _place(seen.last)),
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    '${seen.last.second - seen.first.second} s apart',
+                    textAlign: TextAlign.right,
+                    style: strong(16),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _place(BadgeSighting sighting) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        sighting.place,
+        style: strong(16),
+        overflow: TextOverflow.ellipsis,
+      ),
+      Text(sighting.time, style: plain(14, Sign.muted)),
+    ],
+  );
+}
+
+/// The warden's half of the action. It opens once the evacuee has done theirs,
+/// and asks which target that was: only talking tells.
+class Decision extends StatelessWidget {
+  const Decision({
+    super.key,
+    required this.view,
+    required this.target,
+    required this.onPick,
+    required this.onAuthorize,
+  });
+
+  final GameView view;
+  final String? target;
+  final ValueChanged<String> onPick;
+  final ValueChanged<String> onAuthorize;
+
+  static ({String waiting, String ask, String button}) _words(
+    RoomId room,
+  ) => switch (room) {
+    RoomId.foyer => (
+      waiting: 'When your partner scans the card, you authorize it here.',
+      ask: 'Which card did your partner scan?',
+      button: 'Authorize card',
+    ),
+    RoomId.library => (
+      waiting: 'When your partner reports a message, you approve it here.',
+      ask: 'Which message did your partner report?',
+      button: 'Approve quarantine',
+    ),
+    RoomId.lab => (
+      waiting: 'When your partner isolates a computer, you authorize it here.',
+      ask: 'Which computer did your partner isolate?',
+      button: 'Authorize isolation',
+    ),
+    RoomId.cafeteria => (
+      waiting: 'When your partner revokes a badge, you approve it here.',
+      ask: 'Which badge did your partner revoke?',
+      button: 'Approve revocation',
+    ),
+    RoomId.yard => (
+      waiting: 'When your partner requests the gate, you approve it here.',
+      ask: 'Your partner is at the gate.',
+      button: 'Approve release',
+    ),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final words = _words(view.missionRoom);
+    final targets = view.warden?.targets ?? const [];
+    final (icon, color, text) = switch (view.step) {
+      MissionStep.secured => (
+        Icons.check_circle,
+        Sign.bright,
+        '${view.missionRoom.label} secured',
+      ),
+      MissionStep.evacuate => (
+        Icons.directions_run,
+        Sign.bright,
+        'The gate is open',
+      ),
+      MissionStep.authorize => (
+        Icons.notification_important,
+        Sign.amber,
+        words.ask,
+      ),
+      _ => (Icons.hourglass_empty, Sign.muted, words.waiting),
+    };
+    final deciding = view.step == MissionStep.authorize;
+    // With only one possible target there is nothing to pick.
+    final chosen = targets.length == 1 ? targets.single : target;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: Sign.night,
+        border: Border.all(color: deciding ? Sign.amber : Sign.line),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 21),
+              const SizedBox(width: 10),
+              Expanded(child: Text(text, style: strong(16.5, color))),
+            ],
+          ),
+          if (deciding) ...[
+            const SizedBox(height: 11),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (targets.length > 1)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final id in targets)
+                        _TargetButton(
+                          id,
+                          picked: id == target,
+                          onPressed: () => onPick(id),
+                        ),
+                    ],
+                  ),
+                FilledButton.icon(
+                  onPressed: chosen == null ? null : () => onAuthorize(chosen),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Sign.amber,
+                    foregroundColor: Sign.night,
+                  ),
+                  icon: const Icon(Icons.verified_user, size: 20),
+                  label: Text(words.button),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TargetButton extends StatelessWidget {
+  const _TargetButton(
+    this.id, {
+    required this.picked,
+    required this.onPressed,
+  });
+
+  final String id;
+  final bool picked;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: picked,
+    child: OutlinedButton.icon(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: picked ? Sign.pale : null,
+        foregroundColor: picked ? Sign.night : Sign.text,
+        side: BorderSide(color: picked ? Sign.pale : Sign.green, width: 1.5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        minimumSize: Size.zero,
+        textStyle: strong(16),
+      ),
+      icon: Icon(
+        picked ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        size: 18,
+      ),
+      label: Text(id),
+    ),
+  );
+}
