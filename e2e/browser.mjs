@@ -270,15 +270,16 @@ class Page {
     return this.js('watcher.own()');
   }
 
-  /// The middle of the first element matching [selector] whose text starts
-  /// with [start].
+  /// The middle of the first visible element matching [selector] whose text
+  /// starts with [start].
   box(selector, start = '') {
     return this.js(`(() => {
-      const node = [...document.querySelectorAll(${JSON.stringify(selector)})]
-        .find((node) => (node.getAttribute('aria-label') ?? node.innerText ?? '')
-          .trim().startsWith(${JSON.stringify(start)}));
-      const box = node?.getBoundingClientRect();
-      return box?.width && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const box = [...document.querySelectorAll(${JSON.stringify(selector)})]
+        .filter((node) => (node.getAttribute('aria-label') ?? node.innerText ?? '')
+          .trim().startsWith(${JSON.stringify(start)}))
+        .map((node) => node.getBoundingClientRect())
+        .find((box) => box.width > 0);
+      return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     })()`);
   }
 
