@@ -205,17 +205,24 @@ List<Rect2> _buildWalls() {
   alongX(14, -4, 4);
   alongX(6, -7, 19, [0]);
   alongX(-6, -7, 19, [13]);
-  alongX(-18, -7, 19);
+  alongX(-18, 7, 19);
   alongZ(-4, 6, 14);
   alongZ(4, 6, 14);
   alongZ(-7, -6, 6);
-  alongZ(-7, -18, -6);
   alongZ(7, -6, 6, [0]);
   alongZ(7, -18, -6, [-12]);
   alongZ(19, -6, 6);
   alongZ(19, -18, -6);
   return out;
 }
+
+/// The low walls round the open sides of the yard.
+const List<Rect2> yardWalls = [
+  Rect2(-7.15, -18.15, 6.85, -17.85),
+  Rect2(-7.15, -17.85, -6.85, -6.15),
+];
+
+const double yardWallHeight = 1.1;
 
 /// The railings across the yard, either side of the gate.
 const List<Rect2> fences = [
@@ -234,6 +241,7 @@ enum FurnitureKind {
   /// The library's long desk, used from its south side.
   mailDesk,
   table,
+  chair,
   counter,
   planter,
 
@@ -243,11 +251,22 @@ enum FurnitureKind {
   gatePost,
 }
 
+enum Side { north, east, south, west }
+
 class Furniture {
-  const Furniture(this.kind, this.bounds, this.height);
+  const Furniture(
+    this.kind,
+    this.bounds,
+    this.height, {
+    this.back = Side.north,
+  });
+
   final FurnitureKind kind;
   final Rect2 bounds;
   final double height;
+
+  /// The side a chair's backrest is on.
+  final Side back;
 }
 
 const List<Furniture> furniture = [
@@ -261,19 +280,93 @@ const List<Furniture> furniture = [
   Furniture(FurnitureKind.shelf, Rect2(-6, -0.4, -2, 0.2), 2.3),
   Furniture(FurnitureKind.shelf, Rect2(2.6, 5.2, 6.4, 5.8), 2.3),
   Furniture(FurnitureKind.table, Rect2(-5.4, 2.6, -2.8, 4.0), 0.75),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(-4.3, 4.0, -3.85, 4.45),
+    0.9,
+    back: Side.south,
+  ),
+  Furniture(FurnitureKind.chair, Rect2(-4.3, 2.15, -3.85, 2.6), 0.9),
   Furniture(FurnitureKind.mailDesk, Rect2(0.4, -5.75, 4.0, -4.95), 0.78),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(0.75, -5.0, 1.2, -4.55),
+    0.9,
+    back: Side.south,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(3.2, -5.0, 3.65, -4.55),
+    0.9,
+    back: Side.south,
+  ),
   Furniture(FurnitureKind.planter, Rect2(5.9, -5.6, 6.5, -5.0), 0.6),
   // Computer lab
   Furniture(FurnitureKind.desk, Rect2(11.2, -3.9, 12.1, -2.1), 0.75),
   Furniture(FurnitureKind.desk, Rect2(11.2, 2.1, 12.1, 3.9), 0.75),
   Furniture(FurnitureKind.desk, Rect2(16.2, -3.9, 17.1, -2.1), 0.75),
   Furniture(FurnitureKind.desk, Rect2(16.2, 2.1, 17.1, 3.9), 0.75),
+  // Pushed to the far end of each desk, so the way to the screen is clear.
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(10.7, -3.85, 11.15, -3.4),
+    0.9,
+    back: Side.west,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(10.7, 3.4, 11.15, 3.85),
+    0.9,
+    back: Side.west,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(15.7, -3.85, 16.15, -3.4),
+    0.9,
+    back: Side.west,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(15.7, 3.4, 16.15, 3.85),
+    0.9,
+    back: Side.west,
+  ),
   Furniture(FurnitureKind.serverRack, Rect2(18.1, -0.5, 18.8, 0.5), 2.1),
   // Cafeteria
   Furniture(FurnitureKind.counter, Rect2(17.4, -16, 18.4, -9), 1.1),
   Furniture(FurnitureKind.table, Rect2(14.4, -11.4, 16, -10), 0.75),
   Furniture(FurnitureKind.table, Rect2(14.4, -15.4, 16, -14), 0.75),
-  Furniture(FurnitureKind.table, Rect2(8.2, -8.8, 9.8, -7.4), 0.75),
+  Furniture(FurnitureKind.table, Rect2(8.4, -8.6, 10, -7.2), 0.75),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(14, -10.95, 14.45, -10.5),
+    0.9,
+    back: Side.west,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(15.95, -10.95, 16.4, -10.5),
+    0.9,
+    back: Side.east,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(14, -14.95, 14.45, -14.5),
+    0.9,
+    back: Side.west,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(15.95, -14.95, 16.4, -14.5),
+    0.9,
+    back: Side.east,
+  ),
+  Furniture(
+    FurnitureKind.chair,
+    Rect2(8, -8.1, 8.45, -7.65),
+    0.9,
+    back: Side.west,
+  ),
   Furniture(FurnitureKind.kiosk, Rect2(7.3, -15.4, 7.9, -14.4), 1.0),
   // Yard
   Furniture(FurnitureKind.gatePost, Rect2(0.3, -10.6, 0.7, -10.2), 1.25),
@@ -281,6 +374,14 @@ const List<Furniture> furniture = [
   Furniture(FurnitureKind.planter, Rect2(3.4, -16.8, 4.4, -15.8), 0.6),
   Furniture(FurnitureKind.planter, Rect2(-6, -8.2, -5, -7.2), 0.6),
   Furniture(FurnitureKind.planter, Rect2(-6, -17, -5, -16), 0.6),
+];
+
+/// Everything that always blocks the way. Doors come on top of these.
+final List<Rect2> solids = [
+  ...walls,
+  ...yardWalls,
+  ...fences,
+  for (final item in furniture) item.bounds,
 ];
 
 /// The evacuee starts at the south end of the foyer, facing north.

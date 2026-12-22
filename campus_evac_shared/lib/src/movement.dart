@@ -16,14 +16,8 @@ const double _cornerSlip = 0.4;
 bool canStand(double x, double z, Set<DoorId> openDoors) {
   if (!x.isFinite || !z.isFinite) return false;
   if (roomAt(x, z) == null) return false;
-  for (final wall in walls) {
-    if (wall.overlapsCircle(x, z, playerRadius)) return false;
-  }
-  for (final fence in fences) {
-    if (fence.overlapsCircle(x, z, playerRadius)) return false;
-  }
-  for (final item in furniture) {
-    if (item.bounds.overlapsCircle(x, z, playerRadius)) return false;
+  for (final solid in solids) {
+    if (solid.overlapsCircle(x, z, playerRadius)) return false;
   }
   for (final door in doors) {
     if (openDoors.contains(door.id)) continue;
