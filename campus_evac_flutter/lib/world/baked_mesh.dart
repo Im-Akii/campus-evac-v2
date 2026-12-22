@@ -5,191 +5,261 @@ import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
-/// The lamp of each room. A lamp lights its own room only.
-const Map<RoomId, Rgba> lampColors = {
-  RoomId.foyer: Rgba(1.0, 0.95, 0.86),
-  RoomId.library: Rgba(1.0, 0.91, 0.78),
-  RoomId.lab: Rgba(0.84, 0.94, 1.0),
-  RoomId.cafeteria: Rgba(1.0, 0.94, 0.84),
-  RoomId.yard: Rgba(0.60, 0.72, 1.0),
-};
+import 'light.dart';
 
-/// Builds boxes whose light is worked out once, while loading, and stored in
-/// the mesh. Nothing here moves, so lighting every pixel of every frame would
-/// be wasted work. It also allows soft shadows for free.
-class BakedMesh {
-  BakedMesh([vm.Vector3? origin]) : origin = origin ?? vm.Vector3.zero();
+typedef _Light =
+    vm.Vector3 Function(vm.Vector3 at, vm.Vector3 normal, RoomId room);
 
-  /// Where the finished node sits. Boxes are given in world positions.
+/// Builds simple shapes whose light is worked out once, while loading, and
+/// stored in the mesh. Lighting every pixel of every frame would be wasted
+/// work, and this way soft shadows are free.
+///
+/// Each face goes into the mesh of the room it looks into. Faces that look
+/// into no room can never be seen and are left out.
+class MeshBaker {
+  /// Shapes that stay where they are, anywhere on the campus. With [tile], a
+  /// picture on their material repeats every so many metres.
+  MeshBaker({this.tile = 1})
+    : origin = vm.Vector3.zero(),
+      _room = null,
+      _light = lightAt;
+
+  /// Shapes that move together, lit as if they stay at [origin] in [room].
+  /// Their positions are still given as places on the campus.
+  MeshBaker.moving(this.origin, RoomId room)
+    : tile = 1,
+      _room = room,
+      _light = lightAt;
+
+  /// Shapes that go from place to place or are far away, with plain light
+  /// from above.
+  MeshBaker.plain([this._room = RoomId.yard])
+    : origin = vm.Vector3.zero(),
+      tile = 1,
+      _light = _plainLight;
+
+  final double tile;
+
+  /// Where the finished node sits.
   final vm.Vector3 origin;
-
-  final List<double> _positions = [];
-  final List<double> _colors = [];
-  final List<int> _indices = [];
+  final RoomId? _room;
+  final _Light _light;
+  final Map<RoomId, _Buffer> _buffers = {};
 
   /// The spacing between lit points, in metres.
-  static const _grid = 0.4;
+  static const _grid = 0.5;
+
+  static vm.Vector3 _plainLight(vm.Vector3 at, vm.Vector3 normal, RoomId _) =>
+      vm.Vector3.all(0.62 + 0.3 * normal.y + 0.1 * normal.x + 0.05 * normal.z);
 
   /// Adds a box. A [glow] above zero ignores the lamps and shines by itself.
-  void box(vm.Vector3 center, vm.Vector3 size, Rgba color, {double glow = 0}) {
-    final paint = color.toLinearRgba();
+  /// [paintIn] can give it another colour in some rooms, or null to leave its
+  /// faces out there.
+  void box(
+    vm.Vector3 center,
+    vm.Vector3 size,
+    Rgba color, {
+    double glow = 0,
+    Rgba? Function(RoomId room)? paintIn,
+  }) {
     for (var axis = 0; axis < 3; axis++) {
       for (final side in const [-1.0, 1.0]) {
-        _face(center, size, axis, side, paint, glow);
+        // Nobody can look at something from under the floor.
+        final below = axis == 1 && side < 0 && center.y - size.y / 2 < 0.001;
+        if (below) continue;
+        final normal = vm.Vector3.zero()..[axis] = side;
+        // u, v and the normal form a right-handed set, so faces wind outward.
+        final uAxis = (axis + (side > 0 ? 1 : 2)) % 3;
+        final vAxis = (axis + (side > 0 ? 2 : 1)) % 3;
+        final corner = center.clone()
+          ..[axis] += side * size[axis] / 2
+          ..[uAxis] -= size[uAxis] / 2
+          ..[vAxis] -= size[vAxis] / 2;
+        _face(
+          corner,
+          vm.Vector3.zero()..[uAxis] = size[uAxis],
+          vm.Vector3.zero()..[vAxis] = size[vAxis],
+          normal,
+          paintIn ?? (_) => color,
+          glow,
+        );
       }
     }
   }
 
+  /// Adds a floor, or with [faceDown] a ceiling, that covers [area].
+  void sheet(Rect2 area, double y, Rgba color, {bool faceDown = false}) {
+    final across = vm.Vector3(area.width, 0, 0);
+    final along = vm.Vector3(0, 0, area.depth);
+    _face(
+      vm.Vector3(area.minX, y, area.minZ),
+      faceDown ? across : along,
+      faceDown ? along : across,
+      vm.Vector3(0, faceDown ? -1 : 1, 0),
+      (_) => color,
+      0,
+    );
+  }
+
+  /// Adds an upright shape with flat sides, such as a pot, a post or, with no
+  /// [topRadius], a cone.
+  void prism(
+    vm.Vector3 base, {
+    required double radius,
+    double? topRadius,
+    required double height,
+    int sides = 8,
+    required Rgba color,
+    double glow = 0,
+  }) {
+    final top = topRadius ?? radius;
+    final paint = color.toLinearRgba();
+    final room = _room ?? roomAt(base.x, base.z);
+    if (room == null) return;
+    final buffer = _buffers.putIfAbsent(room, _Buffer.new);
+    vm.Vector3 rim(int i, double radius, double y) {
+      final angle = i * 2 * math.pi / sides;
+      return base +
+          vm.Vector3(math.sin(angle) * radius, y, math.cos(angle) * radius);
+    }
+
+    int vertex(vm.Vector3 at, vm.Vector3 normal) => buffer.vertex(
+      at - origin,
+      paint,
+      glow > 0 ? vm.Vector3.all(glow) : _light(at, normal, room),
+      (0, 0),
+    );
+
+    for (var i = 0; i < sides; i++) {
+      final middle = (i + 0.5) * 2 * math.pi / sides;
+      final normal = vm.Vector3(
+        math.sin(middle),
+        (radius - top) / height,
+        math.cos(middle),
+      )..normalize();
+      final a = vertex(rim(i, radius, 0), normal);
+      final b = vertex(rim(i + 1, radius, 0), normal);
+      final c = vertex(rim(i + 1, top, height), normal);
+      final d = vertex(rim(i, top, height), normal);
+      buffer.indices.addAll([a, b, c, a, c, d]);
+    }
+    if (top <= 0) return;
+    final up = vm.Vector3(0, 1, 0);
+    final center = vertex(base + vm.Vector3(0, height, 0), up);
+    for (var i = 0; i < sides; i++) {
+      buffer.indices.addAll([
+        center,
+        vertex(rim(i, top, height), up),
+        vertex(rim(i + 1, top, height), up),
+      ]);
+    }
+  }
+
   void _face(
-    vm.Vector3 center,
-    vm.Vector3 size,
-    int axis,
-    double side,
-    vm.Vector4 paint,
+    vm.Vector3 corner,
+    vm.Vector3 u,
+    vm.Vector3 v,
+    vm.Vector3 normal,
+    Rgba? Function(RoomId room) paintIn,
     double glow,
   ) {
-    final normal = vm.Vector3.zero()..[axis] = side;
-    // u, v and the normal form a right-handed set, so faces wind outward.
-    final uAxis = (axis + (side > 0 ? 1 : 2)) % 3;
-    final vAxis = (axis + (side > 0 ? 2 : 1)) % 3;
-    final columns = glow > 0 ? 1 : math.max(1, (size[uAxis] / _grid).ceil());
-    final rows = glow > 0 ? 1 : math.max(1, (size[vAxis] / _grid).ceil());
-    final first = _positions.length ~/ 3;
-    for (var row = 0; row <= rows; row++) {
-      for (var column = 0; column <= columns; column++) {
-        final at = center.clone()
-          ..[axis] += side * size[axis] / 2
-          ..[uAxis] += (column / columns - 0.5) * size[uAxis]
-          ..[vAxis] += (row / rows - 0.5) * size[vAxis];
-        final light = glow > 0 ? vm.Vector3.all(glow) : _lightAt(at, normal);
-        _positions.addAll([
-          at.x - origin.x,
-          at.y - origin.y,
-          at.z - origin.z,
-        ]);
-        _colors.addAll([
-          paint.x * light.x,
-          paint.y * light.y,
-          paint.z * light.z,
-          1,
-        ]);
-      }
-    }
-    final stride = columns + 1;
+    // Plain light is the same all over a face.
+    int cells(double length) =>
+        _light == lightAt ? math.max(1, (length / _grid).ceil()) : 1;
+    final columns = cells(u.length);
+    final rows = cells(v.length);
+    vm.Vector3 at(double column, double row) =>
+        corner + u * (column / columns) + v * (row / rows);
+
+    // Small faces are too small for the light to differ from end to end.
+    final small = rows == 1 && columns == 1;
+    (double, double) picture(vm.Vector3 at) => switch (normal) {
+      _ when normal.y != 0 => (at.x / tile, at.z / tile),
+      _ when normal.x != 0 => (at.z / tile, at.y / tile),
+      _ => (at.x / tile, at.y / tile),
+    };
+
+    // The vertices of this face so far, per room.
+    final made = <RoomId, Map<int, int>>{};
     for (var row = 0; row < rows; row++) {
       for (var column = 0; column < columns; column++) {
-        final a = first + row * stride + column;
-        _indices.addAll([a, a + 1, a + stride + 1]);
-        _indices.addAll([a, a + stride + 1, a + stride]);
+        final middle = at(column + 0.5, row + 0.5) + normal * 0.06;
+        final room = _room ?? roomAt(middle.x, middle.z);
+        if (room == null) continue;
+        final color = paintIn(room);
+        if (color == null) continue;
+        final paint = color.toLinearRgba();
+        final buffer = _buffers.putIfAbsent(room, _Buffer.new);
+        final vertices = made.putIfAbsent(room, () => {});
+        final even = glow > 0
+            ? vm.Vector3.all(glow)
+            : small
+            ? _light(at(0.5, 0.5), normal, room)
+            : null;
+        int vertex(int column, int row) =>
+            vertices.putIfAbsent(row * (columns + 1) + column, () {
+              final point = at(column.toDouble(), row.toDouble());
+              return buffer.vertex(
+                point - origin,
+                paint,
+                even ?? _light(point, normal, room),
+                picture(point),
+              );
+            });
+
+        final a = vertex(column, row);
+        final b = vertex(column + 1, row);
+        final c = vertex(column + 1, row + 1);
+        final d = vertex(column, row + 1);
+        buffer.indices.addAll([a, b, c, a, c, d]);
       }
     }
+  }
+
+  /// One node per room.
+  Map<RoomId, Node> build(Material Function(RoomId room) material) => {
+    for (final MapEntry(key: room, value: buffer) in _buffers.entries)
+      room: buffer.build(material(room))..position = origin,
+  };
+
+  /// Everything as one node, for shapes that move.
+  Node buildOne(Material material) =>
+      _buffers.values.single.build(material)..position = origin;
+}
+
+class _Buffer {
+  final List<double> positions = [];
+  final List<double> colors = [];
+  final List<double> texCoords = [];
+  final List<int> indices = [];
+
+  int vertex(
+    vm.Vector3 at,
+    vm.Vector4 paint,
+    vm.Vector3 light,
+    (double, double) picture,
+  ) {
+    positions.addAll([at.x, at.y, at.z]);
+    colors.addAll([
+      paint.x * light.x,
+      paint.y * light.y,
+      paint.z * light.z,
+      1,
+    ]);
+    texCoords.addAll([picture.$1, picture.$2]);
+    return positions.length ~/ 3 - 1;
   }
 
   Node build(Material material) => Node(
     mesh: Mesh(
       MeshGeometry.fromArrays(
-        positions: Float32List.fromList(_positions),
-        colors: Float32List.fromList(_colors),
-        indices: _indices,
+        positions: Float32List.fromList(positions),
+        colors: Float32List.fromList(colors),
+        texCoords: Float32List.fromList(texCoords),
+        indices: indices,
+        retainCpuData: false,
       ),
       material,
     ),
-  )..position = origin;
-}
-
-vm.Vector3 _lightAt(vm.Vector3 at, vm.Vector3 normal) {
-  // Just off the surface, so a wall belongs to the room it faces.
-  final point = at + normal * 0.06;
-  final room = rooms
-      .where((room) => room.bounds.contains(point.x, point.z))
-      .firstOrNull;
-  if (room == null) return vm.Vector3.all(0.12);
-
-  final outdoors = room.id == RoomId.yard;
-  final bounds = room.bounds;
-  final color = lampColors[room.id]!.toLinearRgba();
-  final height = outdoors ? 5.2 : wallHeight - 0.35;
-
-  // Several points along the lamp give shadows a soft edge.
-  const samples = 7;
-  var direct = 0.0;
-  for (var i = 0; i < samples; i++) {
-    final along = (i / (samples - 1) - 0.5) * 2;
-    final lamp = vm.Vector3(
-      bounds.centerX + along * 0.9,
-      height,
-      bounds.centerZ + (i.isEven ? 0.35 : -0.35),
-    );
-    final toLamp = lamp - point;
-    final distance = toLamp.length;
-    final facing = normal.dot(toLamp) / distance;
-    if (facing <= 0 || _isShaded(point, lamp)) continue;
-    direct += facing / (1 + 0.16 * distance * distance);
-  }
-  direct *= (outdoors ? 2.0 : 2.7) / samples;
-
-  // Corners get less of the light that bounces around a room.
-  var open = 1.0;
-  void near(double distance) =>
-      open *= 1 - 0.42 * math.exp(-math.max(0, distance) / 0.45);
-  if (normal.x == 0) {
-    near(point.x - bounds.minX);
-    near(bounds.maxX - point.x);
-  }
-  if (normal.z == 0) {
-    near(point.z - bounds.minZ);
-    near(bounds.maxZ - point.z);
-  }
-  if (normal.y == 0) {
-    near(point.y);
-    if (!outdoors) near(wallHeight - point.y);
-  }
-  final bounce = (outdoors ? 0.20 : 0.30) * open;
-  return vm.Vector3(color.x, color.y, color.z) * (direct + bounce);
-}
-
-bool _isShaded(vm.Vector3 from, vm.Vector3 to) {
-  for (final item in furniture) {
-    final top = item.height;
-    // Tables and desks only block light with their top.
-    final open =
-        item.kind == FurnitureKind.table || item.kind == FurnitureKind.desk;
-    final bottom = open ? top - 0.06 : 0.0;
-    // Books and boards inside a shelf are not in its own shadow.
-    final inside =
-        item.bounds.contains(from.x, from.z) &&
-        from.y >= bottom &&
-        from.y <= top;
-    if (!inside && _crosses(from, to, item.bounds, bottom, top)) return true;
-  }
-  return false;
-}
-
-/// Whether the line between two points passes through a box.
-bool _crosses(
-  vm.Vector3 from,
-  vm.Vector3 to,
-  Rect2 bounds,
-  double bottom,
-  double top,
-) {
-  var enter = 0.0;
-  var leave = 1.0;
-  for (final (start, end, low, high) in [
-    (from.x, to.x, bounds.minX, bounds.maxX),
-    (from.y, to.y, bottom, top),
-    (from.z, to.z, bounds.minZ, bounds.maxZ),
-  ]) {
-    final travel = end - start;
-    if (travel.abs() < 1e-9) {
-      if (start < low || start > high) return false;
-      continue;
-    }
-    final a = (low - start) / travel;
-    final b = (high - start) / travel;
-    enter = math.max(enter, math.min(a, b));
-    leave = math.min(leave, math.max(a, b));
-    if (enter > leave) return false;
-  }
-  return true;
+  );
 }

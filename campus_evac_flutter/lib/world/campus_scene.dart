@@ -1,21 +1,28 @@
 import 'dart:math' as math;
 
+import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
-import '../ui/material.dart' show Color, Colors, Size;
-import '../ui/theme.dart';
+import '../game/read_view.dart';
+import '../ui/material.dart' show Size;
 import 'baked_mesh.dart';
-import 'sign_texture.dart';
+import 'building.dart';
+import 'fixtures.dart';
+import 'furnishings.dart';
+import 'signs.dart';
 
 const double _eyeHeight = 1.62;
+
+/// How fast the warden's camera picture refreshes, like a real one.
+const double cameraFrameRate = 12;
 
 /// Draws the campus from the shared layout. It only reads game state and never
 /// decides anything, so it can be swapped for a 2D view.
 class CampusScene {
   CampusScene() {
-    scene.exposure = 1.2;
+    scene.exposure = 1.08;
     // Frame time follows the number of pixels, so the engine may lower the
     // resolution when frames run late. Edge smoothing stays on: without it, or
     // below this scale, edges turn into visible steps.
@@ -27,34 +34,42 @@ class CampusScene {
     scene.fog
       ..enabled = true
       ..mode = FogMode.exponential
-      ..setColor(const Rgba(0.16, 0.17, 0.17))
-      ..density = 0.015;
-    _buildRooms();
-    _buildWalls();
-    _buildDoors();
-    _buildFurniture();
-    _buildAssemblyPoint();
-    _letterSigns();
+      ..setColor(smokeColor)
+      ..density = _clearAir;
+    for (final room in _rooms.values) {
+      scene.add(room.node);
+    }
+    _build();
+    _signs.paint();
   }
 
+  static const _clearAir = 0.006;
+
   final Scene scene = Scene();
-
-  /// Shows the light stored in the meshes.
-  final UnlitMaterial _baked = UnlitMaterial();
-
-  final Map<DoorId, _DoorNodes> _doors = {};
-  final Map<RoomId, UnlitMaterial> _screens = {};
-  final Node _assembly = Node();
-  final UnlitMaterial _assemblySign = UnlitMaterial()
-    ..baseColorFactor = _linear(Sign.green);
+  final SignSheet _signs = SignSheet();
+  final Map<RoomId, _RoomNodes> _rooms = {
+    for (final room in RoomId.values) room: _RoomNodes(),
+  };
+  late final List<DoorFixture> _doors;
+  late final List<HazeFixture> _haze;
+  late final Map<RoomId, SmokeFixture> _smokeLayers;
+  late final Map<String, ScreenFixture> _computers;
+  late final Map<String, CableFixture> _cables;
+  late final ScreenFixture _mail;
+  late final ScreenFixture _reader;
+  late final ScreenFixture _gate;
+  late final Map<String, Node> _marks;
+  final CardFixture _card = CardFixture();
+  final AssemblyFixture _assembly = AssemblyFixture();
+  final PersonFixture _person = PersonFixture();
   double _smoke = 0;
   double _time = 0;
 
   /// Loads and compiles everything the 3D view needs, so the game does not
-  /// open on a loading screen with the clock running.
+  /// open on a loading screen.
   Future<void> prepare() async {
     try {
-      final start = cameraFor(
+      final start = eyeCamera(
         x: spawnX,
         z: spawnZ,
         yaw: 0,
@@ -67,41 +82,122 @@ class CampusScene {
     }
   }
 
-  /// Starts large and high-density screens at a pixel count that ordinary
-  /// laptops can draw, instead of leaving the engine to find it frame by frame.
-  void fitTo(Size pixels) {
+  /// Gets ready for the evacuee's view. Large and high-density screens start
+  /// at a pixel count that ordinary laptops can draw, instead of leaving the
+  /// engine to find it frame by frame.
+  void showWalk(Size pixels) {
     const enough = 1600 * 1000;
     final count = math.max(1.0, pixels.width * pixels.height);
-    scene.renderScale = math.min(1, math.sqrt(enough / count));
+    scene
+      ..renderScale = math.min(1, math.sqrt(enough / count))
+      ..renderQuality.targetFrameRate = 60;
   }
 
-  /// Brings the picture up to date with the game.
+  /// Gets ready for the warden's small camera picture, which is slow on
+  /// purpose. The engine must not take that for a struggling computer.
+  void showCamera() {
+    scene
+      ..renderScale = 1
+      ..renderQuality.targetFrameRate = cameraFrameRate;
+  }
+
+  /// Brings the campus up to date with the game, for somebody looking from
+  /// [room]. Only a security camera sees the evacuee.
   void update(
-    double seconds, {
-    required Set<DoorId> openDoors,
-    required double smoke,
-    required RoomId? puzzleRoom,
-    required bool alarm,
+    double seconds,
+    GameView view, {
+    required RoomId room,
+    required bool throughCamera,
   }) {
     _time += seconds;
-    // The lights beat red when time is nearly up.
-    final beat = alarm ? 0.5 + 0.5 * math.sin(_time * 5) : 0.0;
-    _baked.baseColorFactor = vm.Vector4(1, 1 - beat * 0.6, 1 - beat * 0.65, 1);
-    final ease = 1 - math.exp(-seconds * 3);
-    _smoke += (smoke - _smoke) * ease;
-    scene.fog.density = 0.015 + _smoke * _smoke * 0.42;
-    for (final MapEntry(key: id, value: door) in _doors.entries) {
-      door.update(open: openDoors.contains(id), ease: ease);
+    final open = view.doors;
+    for (final door in _doors) {
+      door.update(seconds, open: open.contains(door.door.id));
     }
-    final pulse = 0.85 + 0.15 * math.sin(_time * 3);
-    for (final MapEntry(key: room, value: screen) in _screens.entries) {
-      final light = room == puzzleRoom ? pulse : 0.04;
-      screen.baseColorFactor = vm.Vector4(light, light, light, 1);
+
+    // Rooms behind a closed door cannot be seen. They form a line, so this
+    // looks along it in both directions.
+    final visible = {room};
+    for (var i = room.index; i < RoomId.yard.index; i++) {
+      if (!_doors[i].isAjar) break;
+      visible.add(RoomId.values[i + 1]);
     }
-    _assembly.visible = openDoors.contains(DoorId.cafeteriaYard);
+    for (var i = room.index - 1; i >= 0; i--) {
+      if (!_doors[i].isAjar) break;
+      visible.add(RoomId.values[i]);
+    }
+    for (final door in _doors) {
+      door.node.visible =
+          visible.contains(door.door.from) || visible.contains(door.door.to);
+    }
+
+    _smoke = throughCamera
+        ? view.smokeAt(room)
+        : _smoke + (view.smokeAt(room) - _smoke) * (1 - math.exp(-seconds * 3));
+    scene.fog.density = _densityOf(_smoke);
+    for (final (i, haze) in _haze.indexed) {
+      final behind = RoomId.values[room.index <= i ? i + 1 : i];
+      final extra = _densityOf(view.smokeAt(behind)) - _densityOf(_smoke);
+      haze.update(
+        _doors[i].isAjar ? 1 - math.exp(-math.max(0, extra) * 7) : 0,
+      );
+    }
+
+    // The lights beat red when time or air is nearly up.
+    final alarm = view.clockRunning && (view.secondsLeft < 60 || view.air < 30);
+    final beat = alarm ? 0.5 + 0.5 * math.sin(_time * 4) : 0.0;
+    final gateOpen = open.contains(DoorId.yardGate);
+    for (final MapEntry(key: id, value: nodes) in _rooms.entries) {
+      nodes.node.visible = visible.contains(id);
+      if (!nodes.node.visible) continue;
+      final smoke = view.smokeAt(id);
+      _smokeLayers[id]?.update(_time, smoke);
+      final lit = 1 - 0.4 * smoke;
+      nodes.tint(
+        id == RoomId.yard && gateOpen
+            ? vm.Vector4(0.72, 1.12, 0.84, 1)
+            : vm.Vector4(
+                lit,
+                lit * (1 - beat * 0.45),
+                lit * (1 - beat * 0.5),
+                1,
+              ),
+      );
+    }
+
+    _card.update(_time, taken: view.cardTaken);
+    _reader.show(
+      open.contains(DoorId.foyerLibrary)
+          ? SignArt.readerOpen
+          : SignArt.readerLocked,
+    );
+    _mail.show(
+      open.contains(DoorId.libraryLab) ? SignArt.secured : SignArt.mail,
+    );
+    for (final (i, MapEntry(:key, :value)) in _computers.entries.indexed) {
+      final cutOff = key == view.isolatedComputer;
+      value.show(cutOff ? SignArt.isolated : SignArt.computers[i]);
+      _cables[key]!.update(connected: !cutOff);
+    }
+    _gate.show(gateOpen ? SignArt.gateOpen : SignArt.gate);
+    for (final MapEntry(:key, :value) in _marks.entries) {
+      value.visible = view.marks.contains(key);
+    }
+    _assembly.update(seconds, _time, open: gateOpen);
+    _person.node.visible = throughCamera;
+    if (throughCamera) {
+      _person.update(
+        seconds,
+        x: view.evacueeX,
+        z: view.evacueeZ,
+        yaw: view.evacueeYaw,
+      );
+    }
   }
 
-  PerspectiveCamera cameraFor({
+  static double _densityOf(double smoke) => _clearAir + smoke * smoke * 0.4;
+
+  PerspectiveCamera eyeCamera({
     required double x,
     required double z,
     required double yaw,
@@ -128,379 +224,161 @@ class CampusScene {
     );
   }
 
-  void _buildRooms() {
-    const floors = {
-      RoomId.foyer: Rgba(0.60, 0.62, 0.58),
-      RoomId.library: Rgba(0.56, 0.45, 0.35),
-      RoomId.lab: Rgba(0.45, 0.53, 0.58),
-      RoomId.cafeteria: Rgba(0.68, 0.62, 0.52),
-      RoomId.yard: Rgba(0.44, 0.64, 0.42),
-    };
-    for (final room in rooms) {
-      final bounds = room.bounds;
-      final x = bounds.centerX;
-      final z = bounds.centerZ;
-      final mesh = BakedMesh()
-        ..box(
-          vm.Vector3(x, -0.1, z),
-          vm.Vector3(bounds.width, 0.2, bounds.depth),
-          floors[room.id]!,
-        );
-      if (room.id != RoomId.yard) {
-        mesh
-          ..box(
-            vm.Vector3(x, wallHeight + 0.1, z),
-            vm.Vector3(bounds.width, 0.2, bounds.depth),
-            const Rgba(0.78, 0.79, 0.76),
-          )
-          ..box(
-            vm.Vector3(x, wallHeight - 0.04, z),
-            vm.Vector3(1.8, 0.08, 0.4),
-            lampColors[room.id]!,
-            glow: 2.4,
-          );
-      }
-      scene.add(mesh.build(_baked));
-    }
+  PerspectiveCamera securityCamera(RoomId room) {
+    final camera = cameraIn(room);
+    return PerspectiveCamera(
+      fovRadiansY: 58 * math.pi / 180,
+      position: vm.Vector3(camera.x, camera.y, camera.z),
+      target: vm.Vector3(camera.lookX, camera.lookY, camera.lookZ),
+      fovFar: 90,
+    );
   }
 
-  void _buildWalls() {
-    const paint = Rgba(0.80, 0.81, 0.76);
-    const band = Rgba(0.33, 0.50, 0.44);
-    final mesh = BakedMesh();
-    for (final wall in walls) {
-      mesh
-        ..box(
-          vm.Vector3(wall.centerX, wallHeight / 2, wall.centerZ),
-          vm.Vector3(wall.width, wallHeight, wall.depth),
-          paint,
-        )
-        ..box(
-          vm.Vector3(wall.centerX, 0.5, wall.centerZ),
-          vm.Vector3(wall.width + 0.02, 1.0, wall.depth + 0.02),
-          band,
-        )
-        // Escape routes are marked low down, where smoke is thinnest.
-        ..box(
-          vm.Vector3(wall.centerX, 0.34, wall.centerZ),
-          vm.Vector3(wall.width + 0.04, 0.07, wall.depth + 0.04),
-          const Rgba(0.72, 0.95, 0.66),
-          glow: 0.9,
-        );
+  void _build() {
+    final floors = MeshBaker();
+    buildFloors(floors);
+    _place(floors, tileTexture(across: 1, down: 1));
+    final ceilings = MeshBaker(tile: 1.2);
+    buildCeilings(ceilings);
+    _place(ceilings, tileTexture(across: 1, down: 2));
+    final solid = MeshBaker();
+    buildWalls(solid);
+    furnish(solid);
+    buildYard(solid);
+    buildTrunk(solid);
+    _place(solid, null);
+    final far = MeshBaker.plain();
+    buildSurroundings(far);
+    buildLampPosts(far);
+    _place(far, null);
+    _rooms[RoomId.yard]!.node.add(buildSky());
+
+    for (final (onWalls, material) in [
+      (false, _signs.boards),
+      (true, _signs.decals),
+    ]) {
+      for (final MapEntry(key: room, value: mesh) in buildSigns(
+        onWalls: onWalls,
+      ).entries) {
+        if (!mesh.isEmpty) _rooms[room]!.node.add(mesh.build(material));
+      }
     }
-    // The piece of wall above each doorway.
-    for (final door in doors) {
-      mesh.box(
-        vm.Vector3(door.x, (doorHeight + wallHeight) / 2, door.z),
-        vm.Vector3(
-          door.bounds.width,
-          wallHeight - doorHeight,
-          door.bounds.depth,
+
+    _doors = [
+      for (final door in doors)
+        DoorFixture(door, _rooms[door.from]!.material(), _signs),
+    ];
+    _haze = [
+      for (final door in doors)
+        if (door.id != DoorId.yardGate) HazeFixture(door),
+    ];
+    scene
+      ..addAll(_doors.map((door) => door.node))
+      ..addAll(_haze.map((haze) => haze.node))
+      ..add(_person.node);
+
+    final clouds = cloudTexture();
+    _smokeLayers = {
+      for (final room in rooms)
+        if (room.id != RoomId.yard) room.id: SmokeFixture(room, clouds),
+    };
+    for (final MapEntry(key: room, value: layer) in _smokeLayers.entries) {
+      _rooms[room]!.node.add(layer.node);
+    }
+
+    final foyer = _rooms[RoomId.foyer]!.node;
+    final library = _rooms[RoomId.library]!.node;
+    final lab = _rooms[RoomId.lab]!.node;
+    final cafeteria = _rooms[RoomId.cafeteria]!.node;
+    final yard = _rooms[RoomId.yard]!.node;
+
+    _reader = ScreenFixture(
+      const [SignArt.readerLocked, SignArt.readerOpen],
+      vm.Vector3(1.5, 1.3, 6.226),
+      facing(Side.south),
+      width: 0.27,
+      material: _signs.boards,
+    );
+    foyer.addAll([_card.node, _reader.node]);
+
+    _mail = ScreenFixture(
+      const [SignArt.mail, SignArt.secured],
+      vm.Vector3(mailMonitors[1], 1.16, mailScreenZ + 0.002),
+      facing(Side.south),
+      width: monitorWidth,
+      material: _signs.boards,
+    );
+    library.add(_mail.node);
+
+    final computers = devicesIn(RoomId.lab).toList();
+    _computers = {
+      for (final (i, computer) in computers.indexed)
+        computer.id: ScreenFixture(
+          [SignArt.computers[i], SignArt.isolated],
+          vm.Vector3(computer.x - 0.032, monitorHeight, computer.z),
+          facing(Side.west),
+          width: monitorWidth,
+          material: _signs.boards,
         ),
-        paint,
-      );
-    }
-    scene.add(mesh.build(_baked));
-  }
-
-  void _buildDoors() {
-    for (final door in doors) {
-      final center = vm.Vector3(door.x, doorHeight / 2, door.z);
-      vm.Vector3 across(double wide, double high, double thick) => door.alongX
-          ? vm.Vector3(wide, high, thick)
-          : vm.Vector3(thick, high, wide);
-      final panel =
-          (BakedMesh(center)
-                ..box(
-                  center,
-                  across(doorWidth - 0.02, doorHeight, 0.12),
-                  const Rgba(0.42, 0.48, 0.47),
-                )
-                ..box(
-                  center - vm.Vector3(0, 0.2, 0),
-                  across(doorWidth * 0.7, 0.1, 0.24),
-                  const Rgba(0.75, 0.77, 0.76),
-                ))
-              .build(_baked);
-      scene.add(panel);
-      final sign = UnlitMaterial();
-      _addBoard(
-        vm.Vector3(door.x, doorHeight + 0.32, door.z),
-        across(0.9, 0.3, wallThickness + 0.12),
-        sign,
-      );
-      _doors[door.id] = _DoorNodes(panel, sign);
-    }
-  }
-
-  void _buildFurniture() {
-    const wood = Rgba(0.60, 0.43, 0.30);
-    const steel = Rgba(0.48, 0.51, 0.52);
-    const top = Rgba(0.80, 0.76, 0.67);
-    final mesh = BakedMesh();
-    for (final item in furniture) {
-      final bounds = item.bounds;
-      final x = bounds.centerX;
-      final z = bounds.centerZ;
-      switch (item.kind) {
-        case FurnitureKind.shelf:
-          _buildShelf(mesh, item, wood);
-        case FurnitureKind.table || FurnitureKind.desk:
-          mesh.box(
-            vm.Vector3(x, item.height - 0.03, z),
-            vm.Vector3(bounds.width, 0.06, bounds.depth),
-            top,
-          );
-          for (final cornerX in [bounds.minX + 0.08, bounds.maxX - 0.08]) {
-            for (final cornerZ in [bounds.minZ + 0.08, bounds.maxZ - 0.08]) {
-              mesh.box(
-                vm.Vector3(cornerX, (item.height - 0.06) / 2, cornerZ),
-                vm.Vector3(0.07, item.height - 0.06, 0.07),
-                steel,
-              );
-            }
-          }
-          if (item.kind == FurnitureKind.desk) {
-            mesh
-              ..box(
-                vm.Vector3(x, item.height + 0.27, z),
-                vm.Vector3(0.72, 0.44, 0.05),
-                const Rgba(0.13, 0.15, 0.17),
-              )
-              ..box(
-                vm.Vector3(x, item.height + 0.025, z),
-                vm.Vector3(0.24, 0.05, 0.2),
-                steel,
-              );
-          }
-        case FurnitureKind.counter:
-          mesh
-            ..box(
-              vm.Vector3(x, item.height / 2, z),
-              vm.Vector3(bounds.width - 0.1, item.height, bounds.depth - 0.1),
-              wood,
-            )
-            ..box(
-              vm.Vector3(x, item.height + 0.03, z),
-              vm.Vector3(bounds.width, 0.06, bounds.depth),
-              top,
-            );
-        case FurnitureKind.planter:
-          mesh.box(
-            vm.Vector3(x, item.height * 0.3, z),
-            vm.Vector3(bounds.width, item.height * 0.6, bounds.depth),
-            steel,
-          );
-          // A clipped hedge, in three uneven blocks.
-          for (final (i, high) in const [0.62, 0.78, 0.55].indexed) {
-            mesh.box(
-              vm.Vector3(
-                x + (i - 1) * bounds.width * 0.3,
-                item.height * 0.6 + high / 2,
-                z,
-              ),
-              vm.Vector3(bounds.width * 0.3, high, bounds.depth * 0.8),
-              const Rgba(0.30, 0.52, 0.30),
-            );
-          }
-        case FurnitureKind.terminal:
-          mesh.box(
-            vm.Vector3(x, item.height / 2, z),
-            vm.Vector3(bounds.width, item.height, bounds.depth),
-            steel,
-          );
-          _buildScreen(item);
-      }
-    }
-    scene.add(mesh.build(_baked));
-  }
-
-  void _buildShelf(BakedMesh mesh, Furniture item, Rgba wood) {
-    const levels = 4;
-    const colors = [
-      Rgba(0.68, 0.24, 0.20),
-      Rgba(0.22, 0.42, 0.56),
-      Rgba(0.25, 0.50, 0.37),
-      Rgba(0.80, 0.64, 0.30),
-      Rgba(0.48, 0.32, 0.48),
-      Rgba(0.84, 0.80, 0.70),
-    ];
-    final bounds = item.bounds;
-    final z = bounds.centerZ;
-    final gap = item.height / levels;
-    final random = math.Random((bounds.minZ * 10).round());
-    for (final x in [bounds.minX + 0.03, bounds.maxX - 0.03]) {
-      mesh.box(
-        vm.Vector3(x, item.height / 2, z),
-        vm.Vector3(0.06, item.height, bounds.depth),
-        wood,
-      );
-    }
-    for (var level = 0; level < levels; level++) {
-      final y = level * gap + 0.03;
-      mesh.box(
-        vm.Vector3(bounds.centerX, y, z),
-        vm.Vector3(bounds.width - 0.12, 0.06, bounds.depth),
-        wood,
-      );
-      for (var x = bounds.minX + 0.14; x < bounds.maxX - 0.14; x += 0.1) {
-        if (random.nextDouble() < 0.16) continue;
-        final high = 0.30 + random.nextDouble() * 0.12;
-        mesh.box(
-          vm.Vector3(x, y + 0.03 + high / 2, z),
-          vm.Vector3(0.09, high, bounds.depth * 0.8),
-          colors[random.nextInt(colors.length)],
-        );
-      }
-    }
-  }
-
-  /// A console screen, which lights up while its puzzle is waiting.
-  void _buildScreen(Furniture item) {
-    final bounds = item.bounds;
-    final x = bounds.centerX;
-    final z = bounds.centerZ;
-    final screen = UnlitMaterial();
-    _addBoard(
-      vm.Vector3(x, item.height + 0.5, z),
-      bounds.width > bounds.depth
-          ? vm.Vector3(1.6, 0.9, 0.08)
-          : vm.Vector3(0.08, 0.9, 1.6),
-      screen,
-    );
-    _screens[roomAt(x, z)!] = screen;
-  }
-
-  void _buildAssemblyPoint() {
-    final glow = UnlitMaterial()
-      ..baseColorFactor = vm.Vector4(0.0, 0.85, 0.42, 1);
-    _assembly
-      ..visible = false
-      ..add(
-        Node(
-          mesh: Mesh(
-            CylinderGeometry(
-              bottomRadius: assemblyRadius,
-              topRadius: assemblyRadius,
-              height: 0.06,
-            ),
-            glow,
-          ),
-        )..position = vm.Vector3(assemblyX, 0.03, assemblyZ),
-      )
-      ..add(
-        Node(
-          mesh: Mesh(CuboidGeometry(vm.Vector3(0.12, 2.9, 0.12)), glow),
-        )..position = vm.Vector3(assemblyX, 1.45, assemblyZ - 1.2),
-      );
-    // Broadside to the cafeteria door, where the evacuee comes out.
-    _faces(
-      vm.Vector3(assemblyX, 3.4, assemblyZ - 1.2),
-      vm.Vector3(0.08, 1.0, 2.0),
-      _assemblySign,
-    ).forEach(_assembly.add);
-    scene.add(_assembly);
-  }
-
-  /// Lettering needs the font, so the boards are plain colours until then.
-  Future<void> _letterSigns() async {
-    Future<Texture2D> board(
-      String heading,
-      double aspect, {
-      String? detail,
-      Color color = Sign.green,
-      Color ink = Colors.white,
-    }) => paintSign(
-      heading,
-      detail: detail,
-      aspect: aspect,
-      board: color,
-      ink: ink,
-    );
-    const screens = {
-      RoomId.library: 'Library inbox',
-      RoomId.lab: 'Computer lab',
-      RoomId.cafeteria: 'Badge control',
     };
-    final exit = await board('Exit', 3);
-    final locked = await board('Locked', 3, color: Sign.red);
-    for (final door in _doors.values) {
-      door.letter(exit: exit, locked: locked);
-    }
-    _assemblySign
-      ..baseColorTexture = await board('Assembly\npoint', 2)
-      ..baseColorFactor = vm.Vector4(1, 1, 1, 1);
-    for (final MapEntry(key: room, value: screen) in _screens.entries) {
-      screen.baseColorTexture = await board(
-        screens[room]!,
-        1.6 / 0.9,
-        detail: 'Press E to look closer',
-        color: Sign.glow,
-        ink: Sign.ink,
-      );
+    _cables = {
+      for (final computer in computers) computer.id: CableFixture(computer),
+    };
+    lab
+      ..addAll(_computers.values.map((screen) => screen.node))
+      ..addAll(_cables.values.map((cable) => cable.node));
+
+    cafeteria.add(
+      ScreenFixture(
+        const [SignArt.badge],
+        vm.Vector3(7.558, 1.38, -14.9),
+        facing(Side.east),
+        width: 0.6,
+        material: _signs.boards,
+      ).node,
+    );
+
+    _gate = ScreenFixture(
+      const [SignArt.gate, SignArt.gateOpen],
+      vm.Vector3(0.708, 1.32, -10.4),
+      facing(Side.east),
+      width: 0.36,
+      material: _signs.boards,
+    );
+    yard.addAll([_gate.node, _assembly.node]);
+
+    final amber = UnlitMaterial()
+      ..baseColorFactor = const Rgba(1, 0.70, 0.20).toLinearRgba();
+    _marks = {
+      for (final device in devices) device.id: buildMarkFrame(device, amber),
+    };
+    for (final device in devices) {
+      _rooms[device.room]!.node.add(_marks[device.id]!);
     }
   }
 
-  static vm.Vector4 _linear(Color color) =>
-      Rgba(color.r, color.g, color.b).toLinearRgba();
-
-  /// A solid board with [lettering] on its two broad sides.
-  void _addBoard(
-    vm.Vector3 center,
-    vm.Vector3 size,
-    UnlitMaterial lettering,
-  ) {
-    final body = BakedMesh()..box(center, size, const Rgba(0.20, 0.24, 0.23));
-    scene.add(body.build(_baked));
-    _faces(center, size, lettering).forEach(scene.add);
-  }
-
-  /// Two thin sheets on the broad sides of a board. A single box would repeat
-  /// the lettering, squashed, along its edges.
-  static List<Node> _faces(
-    vm.Vector3 center,
-    vm.Vector3 size,
-    UnlitMaterial lettering,
-  ) {
-    const sheet = 0.004;
-    final facesX = size.x < size.z;
-    final out = facesX
-        ? vm.Vector3(size.x / 2 + sheet / 2, 0, 0)
-        : vm.Vector3(0, 0, size.z / 2 + sheet / 2);
-    final shape = facesX
-        ? vm.Vector3(sheet, size.y, size.z)
-        : vm.Vector3(size.x, size.y, sheet);
-    return [
-      for (final side in [out, -out])
-        Node(mesh: Mesh(CuboidGeometry(shape), lettering))
-          ..position = center + side,
-    ];
+  /// Adds the baked shapes to their rooms, with [picture] repeated over them.
+  void _place(MeshBaker mesh, Texture2D? picture) {
+    mesh
+        .build((room) => _rooms[room]!.material(picture))
+        .forEach((room, node) => _rooms[room]!.node.add(node));
   }
 }
 
-class _DoorNodes {
-  _DoorNodes(this.panel, this.sign);
-  final Node panel;
-  final UnlitMaterial sign;
-  Texture2D? _exit;
-  Texture2D? _locked;
-  double _lift = 0;
+/// What belongs to one room, and the materials that show its baked light.
+class _RoomNodes {
+  final Node node = Node();
+  final List<UnlitMaterial> _materials = [];
 
-  void letter({required Texture2D exit, required Texture2D locked}) {
-    _exit = exit;
-    _locked = locked;
+  UnlitMaterial material([Texture2D? picture]) {
+    final material = UnlitMaterial(colorTexture: picture);
+    _materials.add(material);
+    return material;
   }
 
-  /// Open doors slide up into the wall.
-  void update({required bool open, required double ease}) {
-    _lift += ((open ? doorHeight - 0.05 : 0) - _lift) * ease;
-    final at = panel.position;
-    panel.position = vm.Vector3(at.x, doorHeight / 2 + _lift, at.z);
-    panel.visible = _lift < doorHeight - 0.15;
-    sign
-      ..baseColorTexture = open ? _exit : _locked
-      ..baseColorFactor = _exit != null
-          ? vm.Vector4(1, 1, 1, 1)
-          : CampusScene._linear(open ? Sign.green : Sign.red);
+  void tint(vm.Vector4 light) {
+    for (final material in _materials) {
+      material.baseColorFactor = light;
+    }
   }
 }
