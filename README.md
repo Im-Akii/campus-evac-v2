@@ -57,19 +57,21 @@ smooth. The Overpass font loads from Google Fonts.
 
 ## Deploy to Serverpod Cloud
 
-First time, from `campus_evac_server`:
+The game is live at https://campus-evac.serverpod.space. To put an update online,
+from `campus_evac_server`:
 
-    serverpod cloud launch
+    serverpod cloud auth login
+    serverpod cloud deploy
 
-Sign in first with `serverpod cloud auth login`. Launch opens the browser to
-create the project. Leave the database off, because the game does not use one.
-It then writes `scloud.yaml`, with a step that builds the web app before every
-upload, and deploys.
+Sign in once per computer. Every deploy rebuilds the web app first, using the
+step in `scloud.yaml`. The project has no database, because the game does not
+use one.
 
-Later updates go out with `serverpod cloud deploy`. To see what would be
-uploaded without deploying, add `--wet-run --show-files`. `web/app` must be in
-that list: it is the game. Git ignores that folder, so `.scloudignore` brings it
-back for deploys.
+To see what would be uploaded without deploying, add `--wet-run --show-files`.
+`web/app` must be in that list, with its `flutter_scene_generated` files: they
+are the 3D shaders, and without them players see "The 3D view did not load". Git
+ignores that folder, so `.scloudignore` brings it back for deploys, and the build
+removes the `.gitignore` files the 3D package puts inside it.
 
 Games live in the server's memory, so run a single instance. A deploy or restart
 ends any game in progress. On the Starter plan the server sleeps after about

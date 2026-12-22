@@ -1,0 +1,7 @@
+# Git skips the built web app, but a deploy must include it.
+!web/app/
+!web/app/**
+
+# Serverpod Cloud manages passwords and configuration itself.
+config/
+test/
