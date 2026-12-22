@@ -1,82 +1,393 @@
-import 'package:campus_evac/screens/puzzle_panel.dart';
-import 'package:campus_evac/screens/warden_desk.dart';
+import 'package:campus_evac/screens/evacuee_hud.dart';
+import 'package:campus_evac/screens/evidence.dart';
+import 'package:campus_evac/screens/lobby_view.dart';
+import 'package:campus_evac/screens/result_view.dart';
+import 'package:campus_evac/screens/terminal.dart';
+import 'package:campus_evac/ui/floor_plan.dart';
 import 'package:campus_evac/ui/material.dart';
+import 'package:campus_evac/ui/panels.dart';
+import 'package:campus_evac/ui/seat_controls.dart';
 import 'package:campus_evac_client/campus_evac_client.dart';
+import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-GameView wardenView(WardenPanel panel) => GameView(
-  code: 'TEST',
-  role: PlayerRole.warden,
-  phase: GamePhase.playing,
-  partnerJoined: true,
-  partnerConnected: true,
-  secondsLeft: 300,
-  air: 90,
-  openDoors: ['foyerLibrary'],
-  evacueeX: 0,
-  evacueeZ: 0,
-  evacueeYaw: 0,
-  correctionId: 1,
-  puzzleRoom: 'library',
-  puzzlesSolved: 0,
-  wrongAnswers: 0,
-  messageId: 0,
-  messageGood: true,
-  warden: panel,
+import 'views.dart';
+
+EmailClue email(int number) => EmailClue(
+  id: 'Message $number',
+  senderName: 'Sender $number',
+  senderAddress: 'desk@campus-$number.test',
+  subject: 'Subject $number',
+  preview: 'Preview $number.',
 );
 
 void main() {
-  testWidgets('the warden sees the staff domains', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: WardenDesk(
-            view: wardenView(
-              WardenPanel(
-                smokeByRoom: {'foyer': 0.5},
-                staffDomains: ['mail.northfield.example'],
-              ),
-            ),
-          ),
+  group('the evacuee\'s screens', () {
+    Future<List<String>> open(
+      WidgetTester tester,
+      Device device,
+      EvacueePanel panel,
+    ) async {
+      final chosen = <String>[];
+      await show(
+        tester,
+        Terminal(
+          device: device,
+          view: gameView(mission: device.room, evacuee: panel),
+          onChoose: chosen.add,
+          onClose: () => chosen.add('closed'),
         ),
-      ),
-    );
-    expect(find.text('mail.northfield.example'), findsOneWidget);
-    expect(find.text('5:00'), findsOneWidget);
-    expect(find.text('Evacuee is in: Library'), findsOneWidget);
+      );
+      return chosen;
+    }
+
+    testWidgets('mail shows the real address and reports one message', (
+      tester,
+    ) async {
+      final chosen = await open(
+        tester,
+        deviceOf(DeviceKind.mailTerminal),
+        EvacueePanel(emails: [for (var i = 1; i <= 3; i++) email(i)]),
+      );
+      expect(find.text('desk@campus-2.test'), findsOneWidget);
+      await tester.tap(find.text('Report').at(1));
+      expect(chosen, ['Message 2']);
+    });
+
+    testWidgets('all messages look the same until one is reported', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        deviceOf(DeviceKind.mailTerminal),
+        EvacueePanel(emails: [for (var i = 1; i <= 3; i++) email(i)]),
+      );
+      expect(find.text('Report'), findsNWidgets(3));
+      expect(find.text('Reported'), findsNothing);
+    });
+
+    testWidgets('a computer shows only its own activity', (tester) async {
+      final chosen = await open(
+        tester,
+        deviceById('PC-02')!,
+        EvacueePanel(
+          computers: [
+            ComputerClue(id: 'PC-01', activity: 'Idle.'),
+            ComputerClue(id: 'PC-02', activity: 'Backup running.'),
+          ],
+        ),
+      );
+      expect(find.text('Backup running.'), findsOneWidget);
+      expect(find.text('Idle.'), findsNothing);
+      await tester.tap(find.text('Isolate PC-02'));
+      expect(chosen, ['PC-02']);
+    });
+
+    testWidgets('the directory shows each route and its time', (tester) async {
+      await open(
+        tester,
+        deviceOf(DeviceKind.directory),
+        EvacueePanel(
+          routes: [RouteTime(from: 'Library', to: 'Gallery', seconds: 45)],
+        ),
+      );
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.text('45 s'), findsOneWidget);
+    });
+
+    testWidgets('a badge can be revoked, and the screen can be closed', (
+      tester,
+    ) async {
+      final chosen = await open(
+        tester,
+        deviceOf(DeviceKind.badgeTerminal),
+        EvacueePanel(
+          badges: [BadgeClue(id: 'B-204', holder: 'R. Menon', job: 'Catering')],
+        ),
+      );
+      await tester.tap(find.text('Revoke'));
+      await tester.tap(find.text('Close (E)'));
+      expect(chosen, ['B-204', 'closed']);
+    });
+
+    testWidgets('evidence that has not arrived yet does not break them', (
+      tester,
+    ) async {
+      for (final kind in [
+        DeviceKind.mailTerminal,
+        DeviceKind.computer,
+        DeviceKind.directory,
+        DeviceKind.badgeTerminal,
+      ]) {
+        await open(tester, deviceOf(kind), EvacueePanel());
+        expect(find.text('Starting up'), findsOneWidget);
+      }
+    });
   });
 
-  testWidgets('the evacuee must pick an option before answering', (
-    tester,
-  ) async {
-    final answers = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PuzzlePanel(
-            panel: EvacueePanel(
-              smokeHere: 0,
-              atTerminal: true,
-              computers: [
-                ComputerClue(
-                  id: 'pc-1',
-                  label: 'PC 1',
-                  address: '10.20.11.4',
-                  screen: 'Locked. Nobody signed in.',
+  group('the desk', () {
+    testWidgets('traffic marks each computer, and high traffic says so', (
+      tester,
+    ) async {
+      final marked = <String>[];
+      await show(
+        tester,
+        Evidence(
+          view: gameView(
+            role: PlayerRole.warden,
+            mission: RoomId.lab,
+            marks: ['PC-01'],
+            warden: WardenPanel(
+              targets: ['PC-01', 'PC-02'],
+              traffic: [
+                TrafficRow(id: 'PC-01', megabytes: 92),
+                TrafficRow(id: 'PC-02', megabytes: 7),
+              ],
+            ),
+          ),
+          onMark: marked.add,
+        ),
+      );
+      expect(find.text('92 MB/s, high'), findsOneWidget);
+      expect(find.text('7 MB/s'), findsOneWidget);
+      expect(find.text('Marked'), findsOneWidget);
+      await tester.tap(find.text('Mark'));
+      expect(marked, ['PC-02']);
+    });
+
+    testWidgets('badges show how far apart they were seen', (tester) async {
+      await show(
+        tester,
+        Evidence(
+          view: gameView(
+            role: PlayerRole.warden,
+            mission: RoomId.cafeteria,
+            warden: WardenPanel(
+              targets: ['B-204'],
+              sightings: [
+                BadgeSighting(
+                  badge: 'B-204',
+                  place: 'Library',
+                  time: '14:05:10',
+                  second: 100,
+                ),
+                BadgeSighting(
+                  badge: 'B-204',
+                  place: 'Gallery',
+                  time: '14:05:30',
+                  second: 120,
                 ),
               ],
             ),
-            onAnswer: answers.add,
-            onClose: () {},
           ),
+          onMark: (_) {},
         ),
+      );
+      expect(find.text('20 s apart'), findsOneWidget);
+      expect(find.text('Mark the campus directory'), findsOneWidget);
+      expect(find.text('Mark the badge terminal'), findsOneWidget);
+    });
+
+    Future<List<String>> decide(
+      WidgetTester tester,
+      MissionStep step, {
+      String? target,
+    }) async {
+      final done = <String>[];
+      await show(
+        tester,
+        Decision(
+          view: gameView(
+            role: PlayerRole.warden,
+            step: step,
+            warden: WardenPanel(targets: ['Message 1', 'Message 2']),
+          ),
+          target: target,
+          onPick: (id) => done.add('pick $id'),
+          onAuthorize: (id) => done.add('approve $id'),
+        ),
+      );
+      return done;
+    }
+
+    testWidgets('nothing can be approved before the evacuee acts', (
+      tester,
+    ) async {
+      await decide(tester, MissionStep.investigate);
+      expect(find.text('Approve quarantine'), findsNothing);
+    });
+
+    testWidgets('it takes a target to approve', (tester) async {
+      var done = await decide(tester, MissionStep.authorize);
+      expect(
+        find.text('Which message did your partner report?'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Approve quarantine'));
+      await tester.tap(find.text('Message 2'));
+      expect(done, ['pick Message 2']);
+
+      done = await decide(tester, MissionStep.authorize, target: 'Message 2');
+      await tester.tap(find.text('Approve quarantine'));
+      expect(done, ['approve Message 2']);
+    });
+
+    testWidgets('devices on the plan can be marked', (tester) async {
+      final marked = <String>[];
+      await show(
+        tester,
+        FloorPlan(
+          person: (x: 10, z: 0, yaw: 0),
+          smoke: const {RoomId.library: 0.6},
+          openDoors: const {DoorId.foyerLibrary},
+          focus: RoomId.lab,
+          wayOut: wayOutFrom(RoomId.lab),
+          devices: devicesIn(RoomId.lab).toList(),
+          marks: const {'PC-01'},
+          onMark: marked.add,
+        ),
+      );
+      for (final device in devicesIn(RoomId.lab)) {
+        await tester.tap(find.text(device.id));
+      }
+      expect(marked, ['PC-01', 'PC-02', 'PC-03', 'PC-04']);
+    });
+  });
+
+  testWidgets('the evacuee sees time, air, progress and what to do', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      EvacueeHud(
+        view: gameView().copyWith(hint: 'Read out each address.'),
+        controls: const SizedBox(),
+        tried: const {},
+        prompt: (label: 'Open the mail terminal', ready: true),
+        onUse: () {},
+        movePad: null,
       ),
     );
-    await tester.tap(find.text('Isolate this computer'));
-    expect(answers, isEmpty);
-    await tester.tap(find.text('PC 1'));
-    await tester.pump();
-    await tester.tap(find.text('Isolate this computer'));
-    expect(answers, ['pc-1']);
+    expect(find.text('5:00'), findsOneWidget);
+    expect(find.text('90%'), findsOneWidget);
+    expect(find.text('0 / 3  secured', findRichText: true), findsOneWidget);
+    expect(find.text('Do the next thing.'), findsOneWidget);
+    expect(find.text('Read out each address.'), findsOneWidget);
+    expect(find.text('Open the mail terminal'), findsOneWidget);
+  });
+
+  testWidgets('a notice shows for a while and then leaves', (tester) async {
+    Future<void> with_(Notice? notice) =>
+        show(tester, NoticeHolder(notice: notice));
+    final notice = Notice(id: 1, good: true, title: 'Done', text: 'A tip.');
+    await with_(null);
+    await with_(notice);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('A tip.'), findsOneWidget);
+    // The same news again does not start over.
+    await with_(notice);
+    await tester.pump(const Duration(seconds: 8));
+    expect(find.text('A tip.'), findsNothing);
+    await tester.pumpAndSettle();
+  });
+
+  group('the lobby', () {
+    Future<List<String>> lobby(WidgetTester tester, GameView view) async {
+      final done = <String>[];
+      await show(
+        tester,
+        LobbyView(
+          view: view,
+          solo: false,
+          onStart: () => done.add('start'),
+          onSwap: () => done.add('swap'),
+          onDifficulty: done.add,
+          onLeave: () => done.add('leave'),
+        ),
+      );
+      return done;
+    }
+
+    testWidgets('waits for the second player', (tester) async {
+      final done = await lobby(
+        tester,
+        gameView(phase: GamePhase.lobby).copyWith(
+          partnerJoined: false,
+          partnerConnected: false,
+        ),
+      );
+      expect(find.text('TEST'), findsOneWidget);
+      expect(find.text('Waiting for a player'), findsOneWidget);
+      await tester.tap(find.text('Start the escape'));
+      expect(done, isEmpty);
+    });
+
+    testWidgets('picks a level and starts', (tester) async {
+      final done = await lobby(tester, gameView(phase: GamePhase.lobby));
+      await tester.tap(find.text('Specialist'));
+      await tester.tap(find.text('Start the escape'));
+      expect(done, ['specialist', 'start']);
+    });
+  });
+
+  testWidgets('one person in two seats sees whose turn it is', (tester) async {
+    for (final (role, label) in [
+      (PlayerRole.evacuee, 'Security desk (Tab)'),
+      (PlayerRole.warden, 'Evacuee (Tab)'),
+    ]) {
+      var switched = 0;
+      await show(
+        tester,
+        SeatControls(
+          view: gameView(role: role, step: MissionStep.authorize),
+          onHint: () {},
+          onSwitch: () => switched++,
+        ),
+      );
+      await tester.tap(find.text(label));
+      expect(switched, 1);
+    }
+  });
+
+  testWidgets('the results show the score and every incident', (tester) async {
+    await show(
+      tester,
+      ResultView(
+        view: gameView(phase: GamePhase.escaped).copyWith(
+          result: GameResult(
+            escaped: true,
+            headline: 'You both made it',
+            detail: 'The campus is secure.',
+            secondsUsed: 278,
+            roomsSecured: 3,
+            wrongChoices: 1,
+            air: 84,
+            score: 875,
+            grade: 'A',
+            scoreParts: [
+              ScorePart(label: 'Escape', points: 200, outOf: 200),
+              ScorePart(label: 'Accuracy', points: 260, outOf: 300),
+            ],
+            incidents: [
+              IncidentResult(
+                room: 'library',
+                threat: 'Phishing message',
+                skill: 'Checking who really sent it',
+                contained: true,
+                wrongChoices: 1,
+              ),
+            ],
+          ),
+        ),
+        onAgain: () {},
+        onLeave: () {},
+      ),
+    );
+    expect(find.text('You both made it'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('4:38'), findsOneWidget);
+    expect(find.text('875 / 1000', findRichText: true), findsOneWidget);
+    expect(find.text('260 / 300'), findsOneWidget);
+    expect(find.text('1 wrong choice'), findsOneWidget);
   });
 }
