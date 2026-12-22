@@ -1,54 +1,41 @@
+import 'dart:math' as math;
+
 import 'layout.dart';
 
-/// How smoke fills one room.
-class SmokeProfile {
-  const SmokeProfile({
-    required this.startSeconds,
-    required this.riseSeconds,
-    required this.peak,
-  });
-
-  /// Seconds into the game before smoke arrives.
-  final double startSeconds;
-
-  /// Seconds from the first smoke to the peak.
-  final double riseSeconds;
-
-  /// Thickest smoke in this room, from 0 to 1.
-  final double peak;
-}
-
-/// Smoke follows the evacuee's route, so waiting is never safe.
-/// The yard is outdoors and always clear.
-const Map<RoomId, SmokeProfile> smokeProfiles = {
-  RoomId.foyer: SmokeProfile(startSeconds: 15, riseSeconds: 70, peak: 0.95),
-  RoomId.library: SmokeProfile(startSeconds: 90, riseSeconds: 90, peak: 0.9),
-  RoomId.lab: SmokeProfile(startSeconds: 200, riseSeconds: 90, peak: 0.9),
-  RoomId.cafeteria: SmokeProfile(startSeconds: 310, riseSeconds: 80, peak: 0.9),
-  RoomId.yard: SmokeProfile(
-    startSeconds: double.infinity,
-    riseSeconds: 1,
-    peak: 0,
-  ),
+/// When smoke reaches each room by itself, on the smoke's own clock. It starts
+/// when the tutorial door opens, runs at the speed the difficulty sets, and
+/// jumps ahead after a wrong choice. The yard is outdoors and always clear.
+const Map<RoomId, double> smokeArrival = {
+  RoomId.foyer: 6,
+  RoomId.library: 110,
+  RoomId.lab: 210,
+  RoomId.cafeteria: 300,
 };
+
+/// Smoke follows the team into a room this long after they secure it.
+const double _followSeconds = 12;
+
+/// Seconds from the first smoke in a room to the thickest.
+const double _riseSeconds = 80;
+const double _peak = 0.92;
 
 /// Below this the air is still safe to breathe.
 const double breathableSmoke = 0.25;
 const double fullAir = 100;
 const double _airDrainPerSecond = 3.2;
-const double _airRecoveryPerSecond = 1.5;
+const double _airRecoveryPerSecond = 2;
 
-/// Smoke in a room from 0 to 1. [smokeSeconds] is the time played plus every
-/// penalty for a wrong answer.
-double smokeIn(RoomId room, double smokeSeconds) {
-  final profile = smokeProfiles[room]!;
-  if (profile.peak <= 0 || !profile.startSeconds.isFinite) return 0;
-  final t = ((smokeSeconds - profile.startSeconds) / profile.riseSeconds).clamp(
-    0.0,
-    1.0,
-  );
+/// Smoke in a room from 0 to 1, at [clock] on the smoke's clock. [securedAt]
+/// is when the team secured that room, on the same clock, or null.
+double smokeIn(RoomId room, double clock, {double? securedAt}) {
+  final arrival = smokeArrival[room];
+  if (arrival == null) return 0;
+  final start = securedAt == null
+      ? arrival
+      : math.min(arrival, securedAt + _followSeconds);
+  final t = ((clock - start) / _riseSeconds).clamp(0.0, 1.0);
   // Ease both ends so the fog never jumps.
-  return profile.peak * t * t * (3 - 2 * t);
+  return _peak * t * t * (3 - 2 * t);
 }
 
 /// The evacuee's air after [seconds] in smoke of the given thickness.

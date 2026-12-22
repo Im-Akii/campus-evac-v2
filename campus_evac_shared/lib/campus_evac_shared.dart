@@ -6,6 +6,7 @@
 library;
 
 export 'src/devices.dart';
+export 'src/difficulty.dart';
 export 'src/layout.dart';
 export 'src/movement.dart';
 export 'src/smoke.dart';
