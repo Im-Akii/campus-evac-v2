@@ -22,7 +22,15 @@ const paused = (view) => view.phase === 'paused';
 await test(options, async (arrive) => {
   const first = await arrive('01-menu');
   const second = await arrive('02-menu-second');
-  await joinRoom(second, await createRoom(first));
+  const code = await createRoom(first);
+  await joinRoom(second, code);
+
+  // The friend leaves the lobby and uses the same code again.
+  await second.click('Leave');
+  await reach(first, 'evacuee', (v) => !v.partnerConnected, 'the friend to leave');
+  await joinRoom(second, code);
+  await reach(first, 'evacuee', (v) => v.partnerConnected, 'the friend to be back');
+  check('a friend can leave the lobby and join again', true);
   await sleep(4000);
   await first.click('Start the escape');
   await reach(second, 'warden', playing, 'the game');
