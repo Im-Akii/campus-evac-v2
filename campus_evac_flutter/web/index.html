@@ -52,6 +52,10 @@
     <span>Loading the campus</span>
   </div>
   <script>
+    // The server sleeps while nobody plays. This page comes from a copy, so it
+    // wakes the server while the game loads.
+    fetch('wake', { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+
     const loading = document.getElementById('loading');
     const late = setTimeout(() => {
       loading.lastElementChild.textContent =

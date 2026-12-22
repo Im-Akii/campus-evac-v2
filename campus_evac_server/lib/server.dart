@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'src/cache_busting.dart';
 import 'src/generated/serverpod.dart';
+import 'src/web/cache_start.dart';
 import 'src/web/compress_wasm.dart';
 import 'src/web/routes/app_config_route.dart';
 
@@ -31,6 +32,10 @@ void run(List<String> args) async {
   if (appDir.existsSync()) {
     // Serve the flutter web app under /.
     pod.webServer.addMiddleware(CompressWasm().call, '/');
+    pod.webServer.addMiddleware(
+      const CacheStart({'/', '/assets/assets/config.json'}).call,
+      '/',
+    );
     pod.webServer.addRoute(
       // The app is built with --wasm, because it draws more frames than the
       // JavaScript version, which browsers without support for it get. These
