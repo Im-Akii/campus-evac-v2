@@ -7,12 +7,24 @@ import 'package:flutter/foundation.dart';
 /// One player's live link to the server. It keeps the latest [view] and
 /// reconnects by itself when the network drops.
 class GameConnection extends ChangeNotifier {
-  GameConnection(this._client, this.ticket) {
+  GameConnection(this._newClient, this.ticket) {
     _open();
+    _watch = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (online && ++_silence >= _silenceLimit) _dropped();
+    });
   }
 
-  final Client _client;
+  final Client Function() _newClient;
   final SeatTicket ticket;
+
+  /// The server speaks five times a second. After this many seconds without a
+  /// word the link is dead, even if the browser has not noticed.
+  static const _silenceLimit = 5;
+
+  /// The player answers every few messages, so the server knows they are still
+  /// there. A timer would not do for that: browsers slow the timers down in a
+  /// tab that nobody is looking at.
+  static const _answerEvery = 5;
 
   static const _retryEvery = Duration(milliseconds: 700);
 
@@ -27,23 +39,32 @@ class GameConnection extends ChangeNotifier {
   /// Set once the game cannot be rejoined.
   String? ended;
 
+  Client? _client;
   StreamController<PlayerInput>? _outgoing;
   StreamSubscription<GameView>? _incoming;
+  late final Timer _watch;
+  int _silence = 0;
+  int _unanswered = 0;
   Timer? _retry;
   DateTime? _downSince;
   bool _disposed = false;
   int _lastAction = 0;
 
+  /// Every try gets a client of its own, so it never waits for a dead link.
   void _open() {
-    final outgoing = StreamController<PlayerInput>();
-    _outgoing = outgoing;
-    _incoming = _client.game
+    final client = _client = _newClient();
+    final outgoing = _outgoing = StreamController<PlayerInput>();
+    _incoming = client.game
         .play(ticket.token, outgoing.stream)
         .listen(
           (next) {
             view = next;
             online = true;
+            _silence = 0;
             _downSince = null;
+            if (++_unanswered >= _answerEvery) {
+              send(PlayerInput(type: InputType.here));
+            }
             notifyListeners();
           },
           onError: (Object error) {
@@ -83,12 +104,16 @@ class GameConnection extends ChangeNotifier {
   void _close() {
     unawaited(_incoming?.cancel());
     unawaited(_outgoing?.close());
+    _client?.close();
     _incoming = null;
     _outgoing = null;
+    _client = null;
   }
 
   void send(PlayerInput input) {
-    if (online) _outgoing?.add(input);
+    if (!online) return;
+    _unanswered = 0;
+    _outgoing?.add(input);
   }
 
   /// Does something in the game, on [target] if it needs one.
@@ -103,6 +128,7 @@ class GameConnection extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _watch.cancel();
     _retry?.cancel();
     _close();
     super.dispose();

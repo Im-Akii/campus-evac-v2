@@ -30,7 +30,7 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   late final List<GameConnection> _seats = [
-    for (final ticket in widget.tickets) GameConnection(client, ticket),
+    for (final ticket in widget.tickets) GameConnection(newClient, ticket),
   ];
   int _active = 0;
 
