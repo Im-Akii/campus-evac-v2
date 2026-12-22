@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:flutter/foundation.dart';
@@ -31,6 +32,7 @@ class GameConnection extends ChangeNotifier {
   Timer? _retry;
   DateTime? _downSince;
   bool _disposed = false;
+  int _lastAction = 0;
 
   void _open() {
     final outgoing = StreamController<PlayerInput>();
@@ -89,10 +91,14 @@ class GameConnection extends ChangeNotifier {
     if (online) _outgoing?.add(input);
   }
 
-  void act(InputType type) => send(PlayerInput(type: type));
-
-  void answer(String optionId) =>
-      send(PlayerInput(type: InputType.answer, optionId: optionId));
+  /// Does something in the game, on [target] if it needs one.
+  ///
+  /// Actions are numbered, so the server can tell a new one from a repeat.
+  /// After reloading the page the numbers go on from where they were.
+  void act(InputType type, [String? target]) {
+    _lastAction = math.max(_lastAction, view?.lastAction ?? 0) + 1;
+    send(PlayerInput(type: type, target: target, action: _lastAction));
+  }
 
   @override
   void dispose() {

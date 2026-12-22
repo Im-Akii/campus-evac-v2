@@ -6,26 +6,11 @@ import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'views.dart';
+
 class FakeConnection extends Fake implements GameConnection {
   @override
-  GameView? view = GameView(
-    code: 'TEST',
-    role: PlayerRole.evacuee,
-    phase: GamePhase.playing,
-    partnerJoined: true,
-    partnerConnected: true,
-    secondsLeft: 300,
-    air: 100,
-    openDoors: ['foyerLibrary'],
-    evacueeX: spawnX,
-    evacueeZ: spawnZ,
-    evacueeYaw: 0,
-    correctionId: 1,
-    puzzlesSolved: 0,
-    wrongAnswers: 0,
-    messageId: 0,
-    messageGood: true,
-  );
+  GameView? view = gameView(mission: RoomId.library);
 
   @override
   bool online = true;
@@ -106,6 +91,13 @@ void main() {
     walkFor(1);
     expect(walker.z, spawnZ);
     expect(connection.sent, isEmpty);
+  });
+
+  test('reports where it is right away before an action', () {
+    walker.x = 1;
+    walker.report();
+    walker.report();
+    expect(connection.sent.single.x, 1);
   });
 
   test('reports about ten positions a second, and none when idle', () {

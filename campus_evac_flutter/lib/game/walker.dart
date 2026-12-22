@@ -4,6 +4,7 @@ import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import 'game_connection.dart';
+import 'read_view.dart';
 
 /// Moves the evacuee on this screen and reports it to the server. It knows
 /// nothing about how the campus is drawn, so a 2D view could use it as is.
@@ -65,15 +66,12 @@ class Walker {
       final scale = walkSpeed * dt / math.max(1, length);
       final sin = math.sin(yaw);
       final cos = math.cos(yaw);
-      final open = {
-        for (final name in view.openDoors) DoorId.values.byName(name),
-      };
       final next = slideMove(
         x,
         z,
         (sin * forward + cos * strafe) * scale,
         (-cos * forward + sin * strafe) * scale,
-        open,
+        view.doors,
       );
       final dx = next.x - x;
       final dz = next.z - z;
@@ -83,15 +81,17 @@ class Walker {
     }
 
     _sinceSent += dt;
-    if (_sinceSent >= _sendEvery &&
-        (x != _sentX || z != _sentZ || yaw != _sentYaw)) {
-      _sinceSent = 0;
-      _sentX = x;
-      _sentZ = z;
-      _sentYaw = yaw;
-      _connection.send(
-        PlayerInput(type: InputType.move, x: x, z: z, yaw: yaw),
-      );
-    }
+    if (_sinceSent >= _sendEvery) report();
+  }
+
+  /// Tells the server where the evacuee is, if that changed. Using a device
+  /// calls this first, because the server checks the distance.
+  void report() {
+    if (x == _sentX && z == _sentZ && yaw == _sentYaw) return;
+    _sinceSent = 0;
+    _sentX = x;
+    _sentZ = z;
+    _sentYaw = yaw;
+    _connection.send(PlayerInput(type: InputType.move, x: x, z: z, yaw: yaw));
   }
 }
