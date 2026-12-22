@@ -129,18 +129,22 @@ process.exit(failed ? 1 : 0);
 
 async function play() {
   // Two people meet in a room, or one person takes both seats.
-  const first = await chrome.open(options.url, { wasm: !options.js });
-  pages.push(first);
-  await first.shot(options.shots, '01-menu');
+  const arrive = async (shot) => {
+    const page = await chrome.open(options.url, { wasm: !options.js });
+    pages.push(page);
+    await page.until(() => page.place('Create a room'), 'the menu', 30000);
+    await sleep(400);
+    await page.shot(options.shots, shot);
+    return page;
+  };
+  const first = await arrive('01-menu');
   let second = first;
   if (options.solo) {
     await first.click('On your own? Play both seats');
   } else {
     await first.click('Create a room');
     const { code } = await first.until(() => first.view('evacuee'), 'a room');
-    second = await chrome.open(options.url, { wasm: !options.js });
-    pages.push(second);
-    await second.shot(options.shots, '02-menu-second');
+    second = await arrive('02-menu-second');
     const field = await second.until(() => second.box('input'), 'the code field');
     await second.clickAt(field.x, field.y);
     await sleep(300);
@@ -338,7 +342,7 @@ async function play() {
   const { sightings } = (await desk()).warden;
   await sit('evacuee');
   const badge = copiedBadge(sightings, routes);
-  await evacuee.walk([[11.4, -15], [9.3, -14.9]]);
+  await evacuee.walk([[11.4, -15], [9.1, -14.9]]);
   await evacuee.face(7.6, -14.9);
   await first.press('KeyE');
   view = await reach(first, 'evacuee', (v) => v.evacuee.badges, 'the badges');
