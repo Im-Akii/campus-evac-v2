@@ -184,7 +184,7 @@ class _WardenDeskState extends State<WardenDesk> {
                                 // the camera gets the rest.
                                 ConstrainedBox(
                                   constraints: BoxConstraints(
-                                    maxHeight: side.maxHeight * 0.76,
+                                    maxHeight: side.maxHeight * 0.8,
                                   ),
                                   child: incident,
                                 ),

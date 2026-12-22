@@ -61,7 +61,9 @@ class Incident extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 3),
-        Text(view.objective, style: strong(17)),
+        // When there is something to decide, that is what to do.
+        if (view.step != MissionStep.authorize)
+          Text(view.objective, style: strong(17)),
         const SizedBox(height: 11),
         Evidence(view: view, onMark: done ? null : onMark),
         if (hint != null && !done) ...[
@@ -212,7 +214,7 @@ class _Cards extends StatelessWidget {
       for (final card in cards)
         Container(
           decoration: _rule,
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
               const Icon(Icons.badge_outlined, color: Sign.pale, size: 20),
@@ -242,7 +244,7 @@ class _Domains extends StatelessWidget {
           for (var first = 0; first < domains.length; first += columns)
             Container(
               decoration: _rule,
-              padding: const EdgeInsets.symmetric(vertical: 7),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
                   for (var i = first; i < first + columns; i++)
@@ -368,7 +370,7 @@ class _Sightings extends StatelessWidget {
             for (final MapEntry(key: badge, value: seen) in byBadge.entries)
               Container(
                 decoration: _rule,
-                padding: const EdgeInsets.symmetric(vertical: 7),
+                padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   children: [
                     SizedBox(width: 72, child: Text(badge, style: strong(18))),
@@ -504,22 +506,15 @@ class Decision extends StatelessWidget {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (targets.length > 1)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final id in targets)
-                        _TargetButton(
-                          id,
-                          picked: id == target,
-                          onPressed: () => onPick(id),
-                        ),
-                    ],
-                  ),
+                  for (final id in targets)
+                    _TargetButton(
+                      id,
+                      picked: id == target,
+                      onPressed: () => onPick(id),
+                    ),
                 FilledButton.icon(
                   onPressed: chosen == null ? null : () => onAuthorize(chosen),
                   style: FilledButton.styleFrom(
@@ -558,7 +553,7 @@ class _TargetButton extends StatelessWidget {
         backgroundColor: picked ? Sign.pale : null,
         foregroundColor: picked ? Sign.night : Sign.text,
         side: BorderSide(color: picked ? Sign.pale : Sign.green, width: 1.5),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        padding: const EdgeInsets.fromLTRB(9, 13, 11, 13),
         minimumSize: Size.zero,
         textStyle: strong(16),
       ),

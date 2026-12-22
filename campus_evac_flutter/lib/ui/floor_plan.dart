@@ -89,6 +89,7 @@ class FloorPlan extends StatelessWidget {
                         id: device.id,
                         child: _DeviceButton(
                           device.id,
+                          small: scale < 16,
                           marked: marks.contains(device.id),
                           onPressed: onMark == null
                               ? null
@@ -202,9 +203,17 @@ class _DeviceLayout extends MultiChildLayoutDelegate {
 }
 
 class _DeviceButton extends StatelessWidget {
-  const _DeviceButton(this.id, {required this.marked, required this.onPressed});
+  const _DeviceButton(
+    this.id, {
+    required this.small,
+    required this.marked,
+    required this.onPressed,
+  });
 
   final String id;
+
+  /// On a small plan, the computers are too close together for full size.
+  final bool small;
   final bool marked;
   final VoidCallback? onPressed;
 
@@ -222,20 +231,25 @@ class _DeviceButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(5),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(5, 4, 7, 3),
+          padding: small
+              ? const EdgeInsets.fromLTRB(4, 4, 5, 2)
+              : const EdgeInsets.fromLTRB(5, 4, 7, 3),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 marked ? Icons.place : Icons.place_outlined,
-                size: 15,
+                size: small ? 13 : 15,
                 color: marked ? Sign.night : Sign.bright,
               ),
-              const SizedBox(width: 3),
+              SizedBox(width: small ? 1 : 3),
               Text(
                 id,
                 semanticsLabel: marked ? 'Remove the marker: $id' : 'Mark $id',
-                style: strong(13, marked ? Sign.night : Sign.text),
+                style: strong(
+                  small ? 11.5 : 13,
+                  marked ? Sign.night : Sign.text,
+                ),
               ),
             ],
           ),
