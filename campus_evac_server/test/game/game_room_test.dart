@@ -727,6 +727,19 @@ void main() {
       );
     });
 
+    test('frees the seat of a player who left, but not during a game', () {
+      final team = Team.started();
+      team.room.disconnect(Team.evacuee);
+      expect(() => team.room.addSeat('new'), throwsA(isA<GameException>()));
+      team.wait(rejoinSeconds + 0.1);
+      expect(team.room.phase, GamePhase.failed);
+
+      expect(team.room.addSeat('new'), Team.evacuee);
+      expect(team.room.viewFor('new').role, PlayerRole.evacuee);
+      expect(() => team.inside, throwsA(isA<GameException>()));
+      expect(() => team.room.addSeat('third'), throwsA(isA<GameException>()));
+    });
+
     test('gives out opposite roles and can swap them', () {
       final room = GameRoom('TEST', Random(1))
         ..addSeat('a', preferred: PlayerRole.warden)

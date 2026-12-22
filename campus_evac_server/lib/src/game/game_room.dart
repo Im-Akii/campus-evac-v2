@@ -28,6 +28,9 @@ class _Seat {
   PlayerRole role;
   bool connected = false;
 
+  /// Was here before, and is not now.
+  bool hasLeft = false;
+
   /// The number of the last action taken. Anything not above it is a repeat.
   int lastAction = 0;
   double actionBudget = _actionBurst;
@@ -134,24 +137,39 @@ class GameRoom {
   String get answerForTesting => _mission.answer;
   Mission get missionForTesting => _mission;
 
+  bool get _isRunning =>
+      phase == GamePhase.playing || phase == GamePhase.paused;
+
   /// The first player takes [preferred]; the second gets the other role.
-  void addSeat(String token, {PlayerRole preferred = PlayerRole.evacuee}) {
-    if (isFull) {
+  ///
+  /// Between games, the seat of a player who left is free again. Returns the
+  /// token that lost its seat that way, if any.
+  String? addSeat(String token, {PlayerRole preferred = PlayerRole.evacuee}) {
+    final left = isFull && !_isRunning
+        ? _seats.where((seat) => seat.hasLeft).firstOrNull
+        : null;
+    if (isFull && left == null) {
       throw GameException(message: 'That room already has 2 players.');
     }
+    _seats.remove(left);
     final role = _seats.isEmpty ? preferred : _other(_seats.single.role);
     _seats.add(_Seat(token, role));
+    return left?.token;
   }
 
   void connect(String token) {
-    _seat(token).connected = true;
+    _seat(token)
+      ..connected = true
+      ..hasLeft = false;
     if (phase == GamePhase.paused && _everyoneHere) phase = GamePhase.playing;
   }
 
   bool get _everyoneHere => isFull && _seats.every((seat) => seat.connected);
 
   void disconnect(String token) {
-    _seat(token).connected = false;
+    _seat(token)
+      ..connected = false
+      ..hasLeft = true;
     if (phase == GamePhase.playing) {
       phase = GamePhase.paused;
       _pausedFor = 0;
@@ -518,7 +536,7 @@ class GameRoom {
   GameView viewFor(String token) {
     final seat = _seat(token);
     final partner = _seats.where((other) => other != seat).firstOrNull;
-    final running = phase == GamePhase.playing || phase == GamePhase.paused;
+    final running = _isRunning;
     final hints = _mission.hints(seat.role, _step);
     final limit = difficulty.hintLimit;
 

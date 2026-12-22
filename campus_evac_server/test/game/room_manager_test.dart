@@ -74,6 +74,23 @@ void main() {
     });
   });
 
+  test('a friend who left the lobby can join again with the code', () async {
+    final host = rooms.create(PlayerRole.warden);
+    final friend = rooms.join(host.code);
+    rooms.connect(host.token).stream.listen((_) {});
+    final connection = rooms.connect(friend.token)..stream.listen((_) {});
+    expect(() => rooms.join(host.code), throwsA(isA<GameException>()));
+
+    rooms.disconnect(friend.token, connection);
+    final views = <GameView>[];
+    final again = rooms.join(host.code);
+    rooms.connect(again.token).stream.listen(views.add);
+    await pumpEventQueue();
+    expect(views.last.role, PlayerRole.evacuee);
+    expect(views.last.partnerConnected, isTrue);
+    expect(() => rooms.connect(friend.token), throwsA(isA<GameException>()));
+  });
+
   test('a ticket for an unknown game is refused', () {
     expect(() => rooms.connect('nobody'), throwsA(isA<GameException>()));
     expect(() => rooms.join('0000'), throwsA(isA<GameException>()));

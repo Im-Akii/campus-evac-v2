@@ -62,8 +62,9 @@ class RoomManager {
       for (var i = 0; i < 16; i++)
         _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
-    live.room.addSeat(token, preferred: preferred);
-    _byToken[token] = live;
+    _byToken
+      ..remove(live.room.addSeat(token, preferred: preferred))
+      ..[token] = live;
     live.emptySince = DateTime.now();
     return SeatTicket(code: live.room.code, token: token);
   }
