@@ -151,7 +151,7 @@ class AccessMission extends Mission {
       'Choose that card in the record, then authorize it.',
     ],
     (PlayerRole.warden, _) => const [
-      'Press Mark next to a device. Your partner sees a marker on it.',
+      'Press a Mark button. Your partner sees a marker in that spot.',
     ],
   };
 
