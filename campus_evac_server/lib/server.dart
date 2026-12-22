@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'src/cache_busting.dart';
 import 'src/generated/serverpod.dart';
+import 'src/web/compress_wasm.dart';
 import 'src/web/routes/app_config_route.dart';
 
 /// The starting point of the Serverpod server.
@@ -29,6 +30,7 @@ void run(List<String> args) async {
   final appDir = Directory(Uri(path: 'web/app').toFilePath());
   if (appDir.existsSync()) {
     // Serve the flutter web app under /.
+    pod.webServer.addMiddleware(CompressWasm().call, '/');
     pod.webServer.addRoute(
       // The app is built with --wasm, because it draws more frames than the
       // JavaScript version, which browsers without support for it get. These
