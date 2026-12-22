@@ -1,0 +1,9 @@
+class: GameResult
+fields:
+  escaped: bool
+  headline: String
+  secondsUsed: int
+  puzzlesSolved: int
+  wrongAnswers: int
+  score: int
+  grade: String

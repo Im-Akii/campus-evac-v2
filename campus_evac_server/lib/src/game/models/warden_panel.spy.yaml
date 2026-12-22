@@ -1,0 +1,7 @@
+### Only ever sent to the warden.
+class: WardenPanel
+fields:
+  smokeByRoom: Map<String, double>
+  staffDomains: List<String>?
+  traffic: List<TrafficRow>?
+  entries: List<EntryRow>?

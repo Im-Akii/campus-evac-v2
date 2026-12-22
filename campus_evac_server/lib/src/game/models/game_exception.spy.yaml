@@ -1,0 +1,4 @@
+### A problem the player should be told about, such as a wrong room code.
+exception: GameException
+fields:
+  message: String

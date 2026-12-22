@@ -1,0 +1,9 @@
+enum: GamePhase
+serialized: byName
+values:
+  - lobby
+  - playing
+  ### A player dropped out and has a few seconds to come back.
+  - paused
+  - escaped
+  - failed

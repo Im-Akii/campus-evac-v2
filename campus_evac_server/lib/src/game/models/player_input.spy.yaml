@@ -1,0 +1,8 @@
+### Anything a player does. The server checks all of it.
+class: PlayerInput
+fields:
+  type: InputType
+  x: double?
+  z: double?
+  yaw: double?
+  optionId: String?

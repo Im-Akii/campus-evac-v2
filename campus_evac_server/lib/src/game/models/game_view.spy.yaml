@@ -1,0 +1,28 @@
+### What one player is allowed to know right now. Built separately for each
+### role: exactly one of [evacuee] and [warden] is set while a game runs.
+class: GameView
+fields:
+  code: String
+  role: PlayerRole
+  phase: GamePhase
+  partnerJoined: bool
+  partnerConnected: bool
+  secondsLeft: double
+  rejoinSecondsLeft: double?
+  air: double
+  openDoors: List<String>
+  evacueeX: double
+  evacueeZ: double
+  evacueeYaw: double
+  ### Goes up when the server moves the evacuee, so the app knows to jump there.
+  correctionId: int
+  ### The room whose puzzle is next, or null when only the escape is left.
+  puzzleRoom: String?
+  puzzlesSolved: int
+  wrongAnswers: int
+  messageId: int
+  message: String?
+  messageGood: bool
+  result: GameResult?
+  evacuee: EvacueePanel?
+  warden: WardenPanel?

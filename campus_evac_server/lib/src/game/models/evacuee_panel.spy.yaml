@@ -1,0 +1,9 @@
+### Only ever sent to the evacuee.
+class: EvacueePanel
+fields:
+  smokeHere: double
+  atTerminal: bool
+  emails: List<EmailClue>?
+  computers: List<ComputerClue>?
+  badges: List<BadgeClue>?
+  walkTimes: List<WalkTime>?

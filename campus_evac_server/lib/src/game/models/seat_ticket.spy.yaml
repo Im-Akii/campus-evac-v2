@@ -1,0 +1,5 @@
+### Proof that a player holds a seat. The token is secret to that player.
+class: SeatTicket
+fields:
+  code: String
+  token: String

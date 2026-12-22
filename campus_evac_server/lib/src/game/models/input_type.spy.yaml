@@ -1,0 +1,8 @@
+enum: InputType
+serialized: byName
+values:
+  - move
+  - answer
+  - start
+  - swapRoles
+  - playAgain
