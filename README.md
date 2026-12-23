@@ -32,8 +32,39 @@ If a player drops out, the game stops for up to 10 seconds. The app rejoins by
 itself, also after reloading the page. If nobody comes back in that time, the
 game ends.
 
-**Controls:** WASD to walk, drag or arrow keys to look, E to use what is in
-front of you, H for a hint, M for sound, Tab to change seats when playing alone.
+## How the players talk
+
+The game does not listen: there is no microphone, and speaking to the browser
+does nothing. The players talk to each other, in one of two ways.
+
+- **Out loud**, in the same room or on any phone or video call. This is the
+  quickest.
+- **With messages in the game**, for a team without a call. T or the Talk button
+  opens them. What is on a player's own screen is ready to send with one press,
+  such as `Message 2 is from it@campus.test`, and anything else can be typed.
+  They work from the lobby on, so a team can try them before the clock runs.
+
+To get a partner in, press *Copy link* (*Send link* on a phone) in the lobby. The
+link opens the game with a button to join that room. Reading out the four letters
+of the room code works too.
+
+## Controls
+
+| | Keyboard and mouse | Phone or tablet |
+| --- | --- | --- |
+| Walk | W A S D | Left thumb, anywhere in the lower left |
+| Look | Click, then move the mouse. Dragging and the left and right arrow keys work too | Swipe anywhere else |
+| Use what is in front of you | E, or click while the mouse is held | The Use button, or tap the prompt |
+| Pick on a screen | 1 to 5 | Tap |
+| Approve, as the warden | 1 to 5, then Enter | Tap |
+| Messages | T, then Enter to send | Talk |
+| Hint, sound | H, M | The buttons at the top |
+| Change seats when playing alone | Tab | The button at the bottom right |
+| Get the mouse back, close things | Escape | |
+
+On a phone the security desk has tabs for the incident, the plan and the camera.
+The lobby has a full screen button where the browser allows it, and the screen
+stays lit during a game.
 
 | Level | Clock | Smoke | Decoys | Hints |
 | --- | --- | --- | --- | --- |
@@ -81,7 +112,8 @@ Then, from `campus_evac_server`:
 
     dart bin/main.dart
 
-Open http://localhost:8082. Use two tabs for two players, or choose
+Open http://localhost:8082. To try it on one computer, use two windows for two
+players, or choose
 "On your own? Play both seats" and switch with Tab. M turns the sound off.
 
 `--wasm` builds the app twice. Chrome and Edge run the WebAssembly version, and
@@ -115,6 +147,8 @@ each player was sent. It needs Node 22 or newer, Chrome and a running server:
     node e2e/playthrough.mjs --solo --mistakes   one player, some wrong choices
     node e2e/playthrough.mjs --lose              out of air
     node e2e/rejoin.mjs                          dropping out and coming back
+    node e2e/controls.mjs                        links, messages, keys and mouse
+    node e2e/controls.mjs --phone                the same with thumbs
 
 The other options are listed at the top of each file.
 

@@ -72,7 +72,7 @@ const watcher = `(() => {
 
 const codes = {
   Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39,
-  ...Object.fromEntries([...'ADEHMSW'].map((c) => [`Key${c}`, c.charCodeAt(0)])),
+  ...Object.fromEntries([...'ADEHMSTW'].map((c) => [`Key${c}`, c.charCodeAt(0)])),
   ...Object.fromEntries([...'12345'].map((c) => [`Digit${c}`, c.charCodeAt(0)])),
 };
 
@@ -225,8 +225,17 @@ class Page {
 
   /// The app describes its screen for screen readers. That is also how the
   /// buttons are found here, instead of by fixed positions.
+  ///
+  /// On a phone it only listens to a press right in the middle, which is how a
+  /// screen reader does it.
   describe() {
-    return this.js(`document.querySelector('flt-semantics-placeholder').click()`);
+    return this.js(`(() => {
+      const button = document.querySelector('flt-semantics-placeholder');
+      const { x, y, width, height } = button.getBoundingClientRect();
+      button.dispatchEvent(new MouseEvent('click', {
+        bubbles: true, clientX: x + width / 2, clientY: y + height / 2,
+      }));
+    })()`);
   }
 
   /// Loads the page again, like a player who presses F5.

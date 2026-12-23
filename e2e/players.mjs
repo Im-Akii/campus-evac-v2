@@ -11,14 +11,15 @@ export function check(what, passed, detail = '') {
 }
 
 /// Runs [play] in a new Chrome, reports what went wrong inside its pages, and
-/// ends the program. [play] is given a way to open the game, up to the menu.
+/// ends the program. [play] is given a way to open the game, up to the menu,
+/// where [query] is what a link adds to the address.
 export async function test({ url, shots, js, scale = 1, size, phone }, play) {
   const [width, height] = (size ?? (phone ? '390x844' : '1366x700')).split('x').map(Number);
   const chrome = await launch({ width, height, scale: Number(scale), phone });
   const pages = [];
   try {
-    await play(async (shot) => {
-      const page = await chrome.open(url, { wasm: !js });
+    await play(async (shot, query = '') => {
+      const page = await chrome.open(url + query, { wasm: !js });
       pages.push(page);
       await page.until(() => page.place('Create a room'), 'the menu', 30000);
       // It can take a moment more to draw what it just described.
