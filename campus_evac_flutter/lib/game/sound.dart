@@ -17,6 +17,9 @@ enum Cue {
   /// The warden put a marker up.
   mark,
 
+  /// The partner wrote something.
+  message,
+
   /// The evacuee acted, so the warden is next.
   yourTurn,
   secured,
@@ -52,6 +55,11 @@ class SoundEffects {
     final before = _last;
     _last = now;
     if (before == null) return;
+    final heard = before.messages.lastOrNull?.id ?? 0;
+    if (roles().length == 1 &&
+        now.messages.any((message) => !message.mine && message.id > heard)) {
+      play(Cue.message);
+    }
     if (now.phase != before.phase) {
       if (now.phase == GamePhase.escaped) play(Cue.escaped);
       if (now.phase == GamePhase.failed) play(Cue.failed);

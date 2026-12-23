@@ -1,3 +1,5 @@
+import 'package:campus_evac/game/game_connection.dart';
+import 'package:campus_evac/game/talk.dart';
 import 'package:campus_evac/screens/evacuee_hud.dart';
 import 'package:campus_evac/screens/evidence.dart';
 import 'package:campus_evac/screens/lobby_view.dart';
@@ -7,10 +9,13 @@ import 'package:campus_evac/ui/floor_plan.dart';
 import 'package:campus_evac/ui/material.dart';
 import 'package:campus_evac/ui/panels.dart';
 import 'package:campus_evac/ui/seat_controls.dart';
+import 'package:campus_evac/ui/talk_panel.dart';
+import 'package:campus_evac/ui/touch.dart';
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_server.dart';
 import 'views.dart';
 
 EmailClue email(int number) => EmailClue(
@@ -390,8 +395,42 @@ void main() {
       expect(find.text('Security desk (Tab)'), findsOneWidget);
       await show(tester, hud(mission: RoomId.foyer), touch: true);
       expect(find.text('Pad to walk'), findsOneWidget);
+      expect(find.text('Use'), findsOneWidget);
       expect(find.text('Security desk'), findsOneWidget);
       expect(find.textContaining('('), findsNothing);
+    });
+
+    testWidgets('keeps the thumb controls in place when the text changes', (
+      tester,
+    ) async {
+      for (final size in const [Size(390, 844), Size(844, 390)]) {
+        final places = <(Rect, Rect)>{};
+        for (final (objective, ready) in [
+          ('Scan it.', true),
+          ('Read the number on your card to the warden. ' * 2, false),
+        ]) {
+          await show(
+            tester,
+            EvacueeHud(
+              view: gameView().copyWith(objective: objective),
+              tried: const {},
+              onHint: () {},
+              onSwitch: () {},
+              prompt: (label: 'Scan the access card', ready: ready),
+              promptHeight: ValueNotifier(0.4),
+              onUse: () {},
+              movePad: MovePad(onChanged: (_) {}),
+            ),
+            size: size,
+            touch: true,
+          );
+          places.add((
+            tester.getRect(find.byType(MovePad)),
+            tester.getRect(find.byType(SwitchSeat)),
+          ));
+        }
+        expect(places, hasLength(1));
+      }
     });
 
     testWidgets('has nothing on top of each other on a phone', (tester) async {
@@ -408,6 +447,7 @@ void main() {
             find.text('0 / 3  secured', findRichText: true),
             find.byType(HintAndSound),
             find.byType(SwitchSeat),
+            find.widgetWithText(FilledButton, 'Use'),
             find.byType(MovePad),
             find.byType(Mission),
           ])
@@ -419,6 +459,161 @@ void main() {
             expect(box.overlaps(other), isFalse, reason: '$box and $other');
           }
         }
+      }
+    });
+  });
+
+  group('walking with a thumb', () {
+    test('a resting thumb stands still, and the edge is full speed', () {
+      expect(walkFor(thumbAt(const Offset(5, 3))), Offset.zero);
+      expect(walkFor(thumbAt(const Offset(0, -300))), const Offset(0, -1));
+      final half = walkFor(thumbAt(const Offset(padRadius / 2, 0)));
+      expect(half.dx, inExclusiveRange(0.3, 0.7));
+    });
+
+    testWidgets('works wherever the thumb lands, and stops when it lifts', (
+      tester,
+    ) async {
+      final walked = <Offset>[];
+      await show(
+        tester,
+        WalkZone(onChanged: walked.add),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      final thumb = await tester.startGesture(const Offset(120, 600));
+      expect(walked.last, Offset.zero);
+      await thumb.moveBy(const Offset(0, -200));
+      expect(walked.last, const Offset(0, -1));
+      // The pad came along, so a short way back is enough to turn around.
+      await thumb.moveBy(const Offset(0, 2 * padRadius));
+      expect(walked.last.dy, greaterThan(0.9));
+      await thumb.up();
+      expect(walked.last, Offset.zero);
+      // The right half is for looking around.
+      final before = walked.length;
+      await tester.tapAt(const Offset(300, 600));
+      expect(walked, hasLength(before));
+    });
+  });
+
+  group('the messages', () {
+    late FakeServer server;
+    late GameConnection seat;
+    late Talk talk;
+
+    Future<void> open(
+      WidgetTester tester, {
+      Size size = const Size(1366, 768),
+      bool touch = false,
+      double keyboard = 0,
+    }) async {
+      server = FakeServer();
+      seat = GameConnection(
+        () => server,
+        SeatTicket(code: 'TEST', token: 'token'),
+      );
+      talk = Talk(seat);
+      await show(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(
+            size: size,
+            viewInsets: EdgeInsets.only(bottom: keyboard),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Align(alignment: Alignment.topLeft, child: TalkButton(talk)),
+              Positioned.fill(child: IgnorePointer(child: PartnerSays(talk))),
+              Positioned.fill(child: TalkLayer(talk)),
+            ],
+          ),
+        ),
+        size: size,
+        touch: touch,
+      );
+    }
+
+    Future<void> receive(
+      WidgetTester tester,
+      List<ChatMessage> messages,
+    ) async {
+      server.views.add(gameView(messages: messages));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> leave(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      talk.dispose();
+      seat.dispose();
+    }
+
+    testWidgets('announce what is new until it was read', (tester) async {
+      await open(tester);
+      await receive(tester, [ChatMessage(id: 1, mine: false, text: 'Old')]);
+      expect(find.text('Talk (T)'), findsOneWidget);
+      await receive(tester, [
+        ChatMessage(id: 1, mine: false, text: 'Old'),
+        ChatMessage(id: 2, mine: true, text: 'Mine'),
+        ChatMessage(id: 3, mine: false, text: 'New'),
+      ]);
+      expect(find.text('Talk (T), 1 new'), findsOneWidget);
+      expect(
+        find.text('Your warden: New', findRichText: true),
+        findsOneWidget,
+      );
+      talk.toggle();
+      await tester.pump();
+      expect(find.text('Old'), findsOneWidget);
+      talk.close();
+      await tester.pump();
+      expect(find.text('Talk (T)'), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('go out with one press, or typed with Enter', (tester) async {
+      await open(tester);
+      await receive(tester, []);
+      talk.toggle();
+      await tester.pump();
+      expect(isTyping, isTrue);
+      await tester.tap(find.text('Yes'));
+      expect(talk.isOpen, isTrue);
+      await tester.enterText(find.byType(TextField), '  On my way ');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      expect(talk.isOpen, isFalse);
+      expect(isTyping, isFalse);
+      expect(
+        [for (final input in server.heard) (input.type, input.target)],
+        [(InputType.say, 'Yes'), (InputType.say, 'On my way')],
+      );
+      await leave(tester);
+    });
+
+    testWidgets('fit on a phone, also above its keyboard', (tester) async {
+      for (final (size, keyboard) in const [
+        (Size(390, 844), 0.0),
+        (Size(390, 844), 336.0),
+        (Size(844, 390), 0.0),
+        (Size(844, 390), 200.0),
+      ]) {
+        await open(tester, size: size, touch: true, keyboard: keyboard);
+        await receive(tester, [
+          for (var i = 0; i < 10; i++)
+            ChatMessage(id: i + 1, mine: i.isEven, text: 'A message ' * 12),
+        ]);
+        talk.toggle();
+        await tester.pump();
+        // Its keyboard only comes up when the player wants to type.
+        expect(isTyping, isFalse);
+        final panel = tester.getRect(find.byType(TalkPanel));
+        final free = Offset.zero & Size(size.width, size.height - keyboard);
+        expect(free.intersect(panel), panel);
+        await tester.tap(find.byTooltip('Send'));
+        await leave(tester);
       }
     });
   });
@@ -464,6 +659,7 @@ void main() {
         ),
       );
       expect(find.text('TEST'), findsOneWidget);
+      expect(find.textContaining('The game does not listen'), findsOneWidget);
       expect(find.text('Waiting for a player'), findsOneWidget);
       await tester.tap(find.text('Start the escape'));
       expect(done, isEmpty);
@@ -496,7 +692,8 @@ void main() {
   });
 
   testWidgets('the results show the score and every incident', (tester) async {
-    await show(
+    var again = 0;
+    Future<void> results(Size size) => show(
       tester,
       ResultView(
         view: gameView(phase: GamePhase.escaped).copyWith(
@@ -525,10 +722,16 @@ void main() {
             ],
           ),
         ),
-        onAgain: () {},
+        onAgain: () => again++,
         onLeave: () {},
       ),
+      size: size,
     );
+    // The way on is in sight without scrolling.
+    await results(const Size(360, 640));
+    await tester.tap(find.text('Play again'));
+    expect(again, 1);
+    await results(const Size(1366, 768));
     expect(find.text('You both made it'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
     expect(find.text('4:38'), findsOneWidget);

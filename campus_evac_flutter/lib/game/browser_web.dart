@@ -1,0 +1,129 @@
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+
+import 'package:web/web.dart' as web;
+
+/// The mouse while the game holds it: the arrow is hidden, and moving it looks
+/// around. The browser gives it back when the player presses Escape.
+class HeldMouse {
+  HeldMouse({
+    required void Function(double dx, double dy) onMove,
+    required void Function() onPress,
+    required void Function() onChange,
+  }) {
+    _listen('mousemove', (event) {
+      if (!isHeld) return;
+      final move = event as web.MouseEvent;
+      // Browsers now and then report one absurd jump.
+      double tame(num by) => by.toDouble().clamp(-250, 250);
+      onMove(tame(move.movementX), tame(move.movementY));
+    });
+    _listen('mousedown', (event) {
+      if (!isHeld) return;
+      // The page would take the keyboard away from the game.
+      event.preventDefault();
+      if ((event as web.MouseEvent).button == 0) onPress();
+    });
+    _listen('pointerlockchange', (_) => onChange());
+    _listen('pointerlockerror', (_) => onChange());
+  }
+
+  final List<void Function()> _stop = [];
+
+  void _listen(String type, void Function(web.Event event) handle) {
+    final listener = handle.toJS;
+    web.document.addEventListener(type, listener);
+    _stop.add(() => web.document.removeEventListener(type, listener));
+  }
+
+  bool get isHeld => web.document.pointerLockElement != null;
+
+  /// The browser may say no, for example right after Escape. Then the mouse
+  /// stays free and the next click asks again.
+  void take() {
+    final body = web.document.body;
+    if (isHeld || body == null || !_has(body, 'requestPointerLock')) return;
+    // Older browsers answer with an event only, not with a promise.
+    _ignore(body.callMethod<JSAny?>('requestPointerLock'.toJS));
+  }
+
+  void release() {
+    if (isHeld) web.document.exitPointerLock();
+  }
+
+  void dispose() {
+    release();
+    for (final stop in _stop) {
+      stop();
+    }
+  }
+}
+
+bool _has(JSObject object, String name) => object.has(name);
+
+void _ignore(JSAny? answer) {
+  if (answer.isA<JSPromise>()) (answer as JSPromise).toDart.ignore();
+}
+
+/// An iPhone cannot, for one.
+bool get canFillScreen => web.document.fullscreenEnabled;
+
+void toggleFullScreen() => _ignore(
+  web.document.fullscreenElement == null
+      ? web.document.documentElement?.requestFullscreen()
+      : web.document.exitFullscreen(),
+);
+
+bool _keepOn = false;
+bool _watching = false;
+web.WakeLockSentinel? _light;
+
+/// A phone that goes dark drops out of the game, and the warden can go a while
+/// without touching theirs.
+void keepScreenOn(bool on) {
+  if (_keepOn == on) return;
+  _keepOn = on;
+  if (!_watching) {
+    _watching = true;
+    // The browser lets go whenever the page is out of sight.
+    web.document.addEventListener(
+      'visibilitychange',
+      ((web.Event _) => _relight()).toJS,
+    );
+  }
+  _relight();
+}
+
+void _relight() => unawaited(_updateLight());
+
+Future<void> _updateLight() async {
+  if (!_has(web.window.navigator, 'wakeLock')) return;
+  try {
+    if (!_keepOn) {
+      final light = _light;
+      _light = null;
+      await light?.release().toDart;
+    } else if (web.document.visibilityState == 'visible' &&
+        (_light?.released ?? true)) {
+      _light = await web.window.navigator.wakeLock.request('screen').toDart;
+      if (!_keepOn) await _updateLight();
+    }
+  } catch (_) {
+    // Not allowed, such as with a nearly empty battery.
+  }
+}
+
+/// Opens the phone's own way to share. False if there is none.
+Future<bool> shareLink(String link) async {
+  final navigator = web.window.navigator;
+  if (!_has(navigator, 'share')) return false;
+  try {
+    await navigator
+        .share(web.ShareData(title: 'Campus Evac', url: link))
+        .toDart;
+  } catch (_) {
+    // The player closed it again.
+  }
+  return true;
+}

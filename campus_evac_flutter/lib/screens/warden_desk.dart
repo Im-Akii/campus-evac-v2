@@ -8,10 +8,12 @@ import 'package:flutter_scene/scene.dart' show SceneView;
 import '../game/game_connection.dart';
 import '../game/read_view.dart';
 import '../game/sound.dart';
+import '../game/talk.dart';
 import '../ui/floor_plan.dart';
 import '../ui/material.dart';
 import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
+import '../ui/touch.dart';
 import '../world/campus_scene.dart';
 import 'evacuee_hud.dart' show airColor;
 import 'evidence.dart';
@@ -24,6 +26,7 @@ class WardenDesk extends StatefulWidget {
     required this.connection,
     required this.campus,
     required this.active,
+    required this.talk,
     required this.onHint,
     required this.onSwitch,
   });
@@ -33,6 +36,9 @@ class WardenDesk extends StatefulWidget {
 
   /// False while the same person is looking at the other seat.
   final bool active;
+
+  /// Null for somebody playing alone.
+  final Talk? talk;
   final VoidCallback onHint;
 
   /// Null when somebody else holds the other seat.
@@ -46,6 +52,9 @@ class _WardenDeskState extends State<WardenDesk> {
   /// The target picked to authorize, for the step it was picked in.
   String? _target;
   (String, MissionStep)? _pickedFor;
+
+  /// What a phone shows, as it has space for one thing at a time.
+  _Part _part = _Part.incident;
 
   GameView get _view => widget.connection.view!;
 
@@ -80,20 +89,25 @@ class _WardenDeskState extends State<WardenDesk> {
     if (now == _pickedFor) return;
     _pickedFor = now;
     _target = null;
+    // Something new to do, and it is always done there.
+    _part = _Part.incident;
   }
 
   bool _onKey(KeyEvent event) {
-    if (!widget.active || event is! KeyDownEvent) return false;
+    if (!widget.active || event is! KeyDownEvent || isTyping) return false;
     if (_view.step != MissionStep.authorize) return false;
-    final number = const [
-      PhysicalKeyboardKey.digit1,
-      PhysicalKeyboardKey.digit2,
-      PhysicalKeyboardKey.digit3,
-      PhysicalKeyboardKey.digit4,
-      PhysicalKeyboardKey.digit5,
-    ].indexOf(event.physicalKey);
     final targets = _view.warden?.targets ?? const [];
-    if (number < 0 || number >= targets.length) return false;
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      // On a button that has the focus, Enter presses that button.
+      if (FocusManager.instance.primaryFocus is! FocusScopeNode) return false;
+      final target = targets.length == 1 ? targets.single : _target;
+      if (target == null) return false;
+      _authorize(target);
+      return true;
+    }
+    final number = placeOf(event);
+    if (number == null || number >= targets.length) return false;
     _pick(targets[number]);
     return true;
   }
@@ -155,11 +169,78 @@ class _WardenDeskState extends State<WardenDesk> {
               view: view,
               narrow: narrow,
               controls: [
-                HintAndSound(view: view, onHint: widget.onHint, small: narrow),
+                HintAndSound(
+                  view: view,
+                  onHint: widget.onHint,
+                  talk: widget.talk,
+                  small: narrow,
+                ),
                 if (widget.onSwitch case final onSwitch?)
                   SwitchSeat(view: view, onPressed: onSwitch),
               ],
             );
+            if (box.maxWidth < 600) {
+              return Column(
+                children: [
+                  bar,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      child: _Parts(_part, {
+                        _Part.incident: incident,
+                        _Part.plan: plan,
+                        _Part.camera: camera,
+                      }),
+                    ),
+                  ),
+                  _PartBar(
+                    _part,
+                    parts: _Part.values,
+                    onPick: (part) => setState(() => _part = part),
+                  ),
+                ],
+              );
+            }
+            // A phone on its side: the incident stays, the rest takes turns.
+            if (narrow && box.maxWidth > box.maxHeight) {
+              final beside = _part == _Part.camera ? _part : _Part.plan;
+              return Column(
+                children: [
+                  bar,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          Expanded(flex: 55, child: incident),
+                          Expanded(
+                            flex: 45,
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: _Parts(beside, {
+                                    _Part.plan: plan,
+                                    _Part.camera: camera,
+                                  }),
+                                ),
+                                _PartBar(
+                                  beside,
+                                  parts: const [_Part.plan, _Part.camera],
+                                  onPick: (part) =>
+                                      setState(() => _part = part),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
             if (narrow) {
               return Column(
                 children: [
@@ -221,6 +302,84 @@ class _WardenDeskState extends State<WardenDesk> {
       ),
     );
   }
+}
+
+enum _Part {
+  incident(Icons.assignment_outlined, 'Incident'),
+  plan(Icons.map_outlined, 'Plan'),
+  camera(Icons.videocam_outlined, 'Camera');
+
+  const _Part(this.icon, this.label);
+  final IconData icon;
+  final String label;
+}
+
+/// Shows one part of the desk and keeps the others ready, so the camera does
+/// not start again each time.
+class _Parts extends StatelessWidget {
+  const _Parts(this.shown, this.parts);
+
+  final _Part shown;
+  final Map<_Part, Widget> parts;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      for (final MapEntry(key: part, value: child) in parts.entries)
+        Offstage(
+          offstage: part != shown,
+          child: TickerMode(
+            enabled: part == shown,
+            // The incident is only as high as it needs to be.
+            child: part == _Part.incident
+                ? Align(alignment: Alignment.topCenter, child: child)
+                : child,
+          ),
+        ),
+    ],
+  );
+}
+
+/// Tabs along the bottom, where a thumb can reach them.
+class _PartBar extends StatelessWidget {
+  const _PartBar(this.shown, {required this.parts, required this.onPick});
+
+  final _Part shown;
+  final List<_Part> parts;
+  final ValueChanged<_Part> onPick;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(8),
+    child: Row(
+      spacing: 8,
+      children: [
+        for (final part in parts)
+          Expanded(
+            child: Semantics(
+              selected: part == shown,
+              child: OutlinedButton.icon(
+                onPressed: () => onPick(part),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: part == shown ? Sign.raised : null,
+                  foregroundColor: part == shown ? Sign.bright : Sign.text,
+                  side: BorderSide(
+                    color: part == shown ? Sign.bright : Sign.line,
+                    width: 1.5,
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  minimumSize: const Size(48, 48),
+                  textStyle: strong(15),
+                ),
+                icon: Icon(part.icon, size: 19),
+                label: Text(part.label),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Panel extends StatelessWidget {

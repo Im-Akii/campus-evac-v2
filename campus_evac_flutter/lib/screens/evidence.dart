@@ -3,7 +3,9 @@ import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import '../game/read_view.dart';
 import '../ui/material.dart';
+import '../ui/panels.dart';
 import '../ui/theme.dart';
+import '../ui/touch.dart';
 
 String incidentTitle(RoomId room) => switch (room) {
   RoomId.foyer => 'Locked front door',
@@ -509,9 +511,10 @@ class Decision extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (targets.length > 1)
-                  for (final id in targets)
+                  for (final (i, id) in targets.indexed)
                     _TargetButton(
                       id,
+                      number: i + 1,
                       picked: id == target,
                       onPressed: () => onPick(id),
                     ),
@@ -522,7 +525,16 @@ class Decision extends StatelessWidget {
                     foregroundColor: Sign.night,
                   ),
                   icon: const Icon(Icons.verified_user, size: 20),
-                  label: Text(words.button),
+                  label: usesTouch.value
+                      ? Text(words.button)
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 9,
+                          children: [
+                            Text(words.button),
+                            const Icon(Icons.keyboard_return, size: 19),
+                          ],
+                        ),
                 ),
               ],
             ),
@@ -536,11 +548,15 @@ class Decision extends StatelessWidget {
 class _TargetButton extends StatelessWidget {
   const _TargetButton(
     this.id, {
+    required this.number,
     required this.picked,
     required this.onPressed,
   });
 
   final String id;
+
+  /// The key that picks it.
+  final int number;
   final bool picked;
   final VoidCallback onPressed;
 
@@ -557,10 +573,14 @@ class _TargetButton extends StatelessWidget {
         minimumSize: Size.zero,
         textStyle: strong(16),
       ),
-      icon: Icon(
-        picked ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-        size: 18,
-      ),
+      icon: usesTouch.value || picked
+          ? Icon(
+              picked
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              size: 18,
+            )
+          : ExcludeSemantics(child: KeyCap('$number')),
       label: Text(id),
     ),
   );

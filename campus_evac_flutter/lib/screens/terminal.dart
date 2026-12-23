@@ -1,6 +1,7 @@
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
+import '../game/talk.dart';
 import '../ui/material.dart';
 import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
@@ -16,6 +17,7 @@ class Terminal extends StatelessWidget {
     required this.onChoose,
     required this.onClose,
     required this.onSwitch,
+    this.talk,
   });
 
   final Device device;
@@ -25,6 +27,9 @@ class Terminal extends StatelessWidget {
 
   /// Null when somebody else holds the other seat.
   final VoidCallback? onSwitch;
+
+  /// Null for somebody playing alone.
+  final Talk? talk;
 
   /// What can be chosen here, in the order of the number keys.
   static List<String> targetsAt(Device device, EvacueePanel? panel) =>
@@ -103,8 +108,9 @@ class Terminal extends StatelessWidget {
                         child: body,
                       ),
                     ),
-                    if (device.kind != DeviceKind.directory)
+                    if (device.kind != DeviceKind.directory || talk != null)
                       _Status(
+                        talk: talk,
                         chosen: panel?.chosen,
                         kind: device.kind,
                         next: onSwitch == null
@@ -151,10 +157,16 @@ class _Header extends StatelessWidget {
 
 /// What happens next, at the bottom of a screen.
 class _Status extends StatelessWidget {
-  const _Status({required this.chosen, required this.kind, this.next});
+  const _Status({
+    required this.chosen,
+    required this.kind,
+    this.talk,
+    this.next,
+  });
 
   final String? chosen;
   final DeviceKind kind;
+  final Talk? talk;
 
   /// Where somebody playing alone goes after choosing.
   final Widget? next;
@@ -162,7 +174,11 @@ class _Status extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final waiting = chosen != null;
-    final next = waiting ? this.next : null;
+    final next = talk != null
+        ? TalkButton(talk!)
+        : waiting
+        ? this.next
+        : null;
     final below = _isNarrow(context);
     return Container(
       color: waiting ? const Color(0xFFFBE8C6) : const Color(0xFFDDF1E4),
@@ -191,6 +207,9 @@ class _Status extends StatelessWidget {
                           DeviceKind.computer =>
                             'Your warden sees how busy each computer is. Say '
                                 'what this one is doing.',
+                          DeviceKind.directory =>
+                            'Your warden saw where each badge was used. '
+                                'Say how long each route takes.',
                           _ =>
                             'Your warden saw where each badge was used. '
                                 'Compare with the directory.',

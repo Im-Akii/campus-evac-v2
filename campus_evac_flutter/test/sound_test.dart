@@ -36,6 +36,21 @@ void main() {
     expect(opened(RoomId.yard), Cue.gate);
   });
 
+  test('a message is heard once, and only by the other player', () {
+    ChatMessage message(int id, {required bool mine}) =>
+        ChatMessage(id: id, mine: mine, text: 'Hi');
+    final quiet = view.copyWith(phase: GamePhase.lobby);
+    final spoken = quiet.copyWith(messages: [message(1, mine: false)]);
+    expect(heard([quiet, spoken, spoken]), [Cue.message]);
+    expect(
+      heard([
+        quiet,
+        quiet.copyWith(messages: [message(1, mine: true)]),
+      ]),
+      isEmpty,
+    );
+  });
+
   test('only the warden is told that it is their turn', () {
     final turn = [view, view.copyWith(step: MissionStep.authorize)];
     expect(heard(turn), [Cue.yourTurn]);

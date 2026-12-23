@@ -1,14 +1,19 @@
 import 'dart:async';
 
 import 'package:campus_evac_client/campus_evac_client.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../client.dart';
+import '../game/browser.dart';
 import '../game/game_connection.dart';
+import '../game/invite.dart';
 import '../game/seat_store.dart';
 import '../game/sound.dart';
+import '../game/talk.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
+import '../ui/talk_panel.dart';
 import '../ui/theme.dart';
 import '../ui/touch.dart';
 import '../world/campus_scene.dart';
@@ -33,6 +38,13 @@ class _GameScreenState extends State<GameScreen> {
     for (final ticket in widget.tickets) GameConnection(newClient, ticket),
   ];
   int _active = 0;
+
+  /// The messages to the partner, unless one person plays both seats.
+  late final Talk? _talk = _solo ? null : Talk(_seats.single);
+
+  /// Keeps what the partner just said going when the game starts, instead of
+  /// showing it all over again.
+  final _news = GlobalKey();
 
   CampusScene? _loadedCampus;
   CampusScene get _campus =>
@@ -61,6 +73,8 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    keepScreenOn(false);
+    _talk?.dispose();
     for (final seat in _seats) {
       seat.dispose();
     }
@@ -71,6 +85,7 @@ class _GameScreenState extends State<GameScreen> {
   void _onChange() {
     final view = _seats.first.view;
     if (view != null) _sounds.follow(view);
+    keepScreenOn(_running);
     // A new game starts in the evacuee's seat, where the tutorial begins.
     if (_solo && view?.phase == GamePhase.lobby) {
       _active = _seats.indexWhere(
@@ -81,9 +96,23 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   bool _onKey(KeyEvent event) {
-    if (!_running) return false;
+    final talk = _talk;
+    if (talk != null &&
+        talk.isOpen &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      // Only after the seat had its turn, so that one press does not close the
+      // screen the evacuee is reading as well.
+      scheduleMicrotask(talk.close);
+      return true;
+    }
+    if (isTyping || !(_running || _inLobby)) return false;
     void Function()? action;
-    if (event.physicalKey == PhysicalKeyboardKey.keyM) {
+    if (talk != null && event.physicalKey == PhysicalKeyboardKey.keyT) {
+      action = talk.toggle;
+    } else if (!_running) {
+      return false;
+    } else if (event.physicalKey == PhysicalKeyboardKey.keyM) {
       action = () => soundOn.value = !soundOn.value;
     } else if (event.physicalKey == PhysicalKeyboardKey.keyH) {
       action = _askHint;
@@ -100,6 +129,8 @@ class _GameScreenState extends State<GameScreen> {
     return phase == GamePhase.playing || phase == GamePhase.paused;
   }
 
+  bool get _inLobby => _seats[_active].view?.phase == GamePhase.lobby;
+
   void _askHint() => _seats[_active].act(InputType.askHint);
 
   void _switchSeat() => setState(() => _active = (_active + 1) % _seats.length);
@@ -111,6 +142,9 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    // A phone's keyboard goes over the game, not under it. The messages make
+    // space for it themselves.
+    resizeToAvoidBottomInset: false,
     body: ListenableBuilder(
       listenable: Listenable.merge([..._seats, usesTouch]),
       builder: (context, _) {
@@ -124,13 +158,17 @@ class _GameScreenState extends State<GameScreen> {
           return const _Message('Connecting to the campus');
         }
         return switch (view.phase) {
-          GamePhase.lobby => LobbyView(
-            view: view,
-            solo: _solo,
-            onStart: () => seat.act(InputType.start),
-            onSwap: () => seat.act(InputType.swapRoles),
-            onDifficulty: (name) => seat.act(InputType.setDifficulty, name),
-            onLeave: _leave,
+          GamePhase.lobby => _withTalk(
+            LobbyView(
+              view: view,
+              solo: _solo,
+              talk: _talk,
+              onInvite: kIsWeb ? () => _invite(view.code) : null,
+              onStart: () => seat.act(InputType.start),
+              onSwap: () => seat.act(InputType.swapRoles),
+              onDifficulty: (name) => seat.act(InputType.setDifficulty, name),
+              onLeave: _leave,
+            ),
           ),
           GamePhase.playing || GamePhase.paused => _buildGame(seat),
           GamePhase.escaped || GamePhase.failed => ResultView(
@@ -141,6 +179,35 @@ class _GameScreenState extends State<GameScreen> {
         };
       },
     ),
+  );
+
+  /// Hands the link to a phone's own share menu, or copies it. True if it was
+  /// copied.
+  Future<bool> _invite(String code) async {
+    final link = inviteLink(Uri.base, code);
+    if (usesTouch.value && await shareLink(link)) return false;
+    await Clipboard.setData(ClipboardData(text: link));
+    return true;
+  }
+
+  /// The lobby with the messages on top.
+  Widget _withTalk(Widget lobby) => Stack(
+    fit: StackFit.expand,
+    children: [
+      lobby,
+      if (_talk case final talk?) ...[
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: PartnerSays(talk, key: _news),
+            ),
+          ),
+        ),
+        TalkLayer(talk),
+      ],
+    ],
   );
 
   Widget _buildGame(GameConnection active) {
@@ -166,10 +233,18 @@ class _GameScreenState extends State<GameScreen> {
                 16,
                 0,
               ),
-              child: NoticeHolder(notice: view.notice),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  NoticeHolder(notice: view.notice),
+                  if (_talk case final talk?) PartnerSays(talk, key: _news),
+                ],
+              ),
             ),
           ),
         ),
+        if (_talk case final talk?) TalkLayer(talk),
         if (!active.online)
           const _Banner('Connection lost. Trying to rejoin.')
         else if (view.phase == GamePhase.paused)
@@ -198,6 +273,7 @@ class _GameScreenState extends State<GameScreen> {
             connection: seat,
             campus: _campus,
             active: active,
+            talk: _talk,
             onHint: _askHint,
             onSwitch: onSwitch,
           )
@@ -205,6 +281,7 @@ class _GameScreenState extends State<GameScreen> {
             connection: seat,
             campus: _campus,
             active: active,
+            talk: _talk,
             onHint: _askHint,
             onSwitch: onSwitch,
           );

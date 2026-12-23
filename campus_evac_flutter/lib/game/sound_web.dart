@@ -24,6 +24,9 @@ void play(Cue cue) {
       _tone(1310, 1310, after: 0.1, length: 0.12, volume: 0.07, shape: 'sine');
     case Cue.mark:
       _tone(880, 1175, length: 0.16, volume: 0.07, shape: 'sine');
+    case Cue.message:
+      _tone(740, 988, length: 0.09, volume: 0.07, shape: 'sine');
+      _tone(988, 988, after: 0.1, length: 0.16, volume: 0.07, shape: 'sine');
     case Cue.yourTurn:
       _tone(660, 660, length: 0.1, volume: 0.07, shape: 'sine');
       _tone(660, 660, after: 0.16, length: 0.14, volume: 0.07, shape: 'sine');

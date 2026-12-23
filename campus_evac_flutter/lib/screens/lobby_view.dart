@@ -2,8 +2,12 @@ import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter/services.dart';
 
+import '../game/browser.dart';
 import '../game/read_view.dart';
+import '../game/talk.dart';
 import '../ui/material.dart';
+import '../ui/panels.dart';
+import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
 import '../ui/touch.dart';
 
@@ -17,6 +21,8 @@ class LobbyView extends StatelessWidget {
     required this.onSwap,
     required this.onDifficulty,
     required this.onLeave,
+    this.talk,
+    this.onInvite,
   });
 
   final GameView view;
@@ -25,6 +31,13 @@ class LobbyView extends StatelessWidget {
   final VoidCallback onSwap;
   final ValueChanged<String> onDifficulty;
   final VoidCallback onLeave;
+
+  /// Null for somebody playing alone.
+  final Talk? talk;
+
+  /// Shares a link to this room, and says whether it was copied. Null where
+  /// there is no address to share.
+  final Future<bool> Function()? onInvite;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +52,7 @@ class LobbyView extends StatelessWidget {
               children: [for (final child in children) Expanded(child: child)],
             ),
           );
-    return Center(
+    final meeting = Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
@@ -50,16 +63,17 @@ class LobbyView extends StatelessWidget {
               if (solo)
                 Text('You hold both seats', style: strong(34))
               else
-                _RoomCode(view.code),
-              const SizedBox(height: 4),
+                _RoomCode(view.code, onInvite: onInvite),
+              const SizedBox(height: 12),
               Text(
                 solo
                     ? '${usesTouch.value ? 'A button takes you' : 'Press Tab to move'} '
                           'between them. The clock runs in both.'
                     : ready
-                    ? 'Your partner is here. Get on a call so you can talk.'
-                    : 'Give this code to your partner. Waiting for them to '
-                          'join.',
+                    ? 'Your partner is here. Check that you can talk, then '
+                          'start.'
+                    : 'Send your partner the link, or tell them the code. '
+                          'Waiting for them to join.',
                 style: plain(18, ready ? Sign.text : Sign.amber),
               ),
               const SizedBox(height: 22),
@@ -83,6 +97,10 @@ class LobbyView extends StatelessWidget {
                   label: const Text('Swap roles'),
                 ),
               ],
+              if (!solo) ...[
+                const SizedBox(height: 10),
+                const _HowToTalk(),
+              ],
               const SizedBox(height: 20),
               Text('Level', style: strong(18)),
               const SizedBox(height: 10),
@@ -94,30 +112,140 @@ class LobbyView extends StatelessWidget {
                     onPressed: () => onDifficulty(level.name),
                   ),
               ]),
-              const SizedBox(height: 26),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  FilledButton.icon(
-                    onPressed: ready ? onStart : null,
-                    icon: const Icon(Icons.directions_run),
-                    label: const Text('Start the escape'),
-                  ),
-                  TextButton(onPressed: onLeave, child: const Text('Leave')),
-                ],
-              ),
             ],
           ),
         ),
       ),
     );
+    return WayOnBelow(
+      page: meeting,
+      wayOn: _WayOn(
+        onStart: ready ? onStart : null,
+        onLeave: onLeave,
+        talk: ready ? talk : null,
+        narrow: narrow,
+      ),
+    );
   }
 }
 
-class _RoomCode extends StatelessWidget {
-  const _RoomCode(this.code);
+/// The buttons at the bottom of the lobby, always in one line.
+class _WayOn extends StatelessWidget {
+  const _WayOn({
+    required this.onStart,
+    required this.onLeave,
+    required this.talk,
+    required this.narrow,
+  });
+
+  /// Null while the partner is not there yet.
+  final VoidCallback? onStart;
+  final VoidCallback onLeave;
+  final Talk? talk;
+  final bool narrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = FilledButton.icon(
+      onPressed: onStart,
+      icon: const Icon(Icons.directions_run),
+      label: const FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('Start the escape'),
+      ),
+    );
+    return Row(
+      spacing: narrow ? 6 : 12,
+      children: [
+        narrow ? Expanded(child: start) : start,
+        if (talk case final talk?) TalkButton(talk, small: narrow),
+        if (usesTouch.value && canFillScreen)
+          IconButton(
+            onPressed: toggleFullScreen,
+            tooltip: 'Full screen',
+            color: Sign.bright,
+            icon: const Icon(Icons.fullscreen, size: 28),
+          ),
+        narrow
+            ? IconButton(
+                onPressed: onLeave,
+                tooltip: 'Leave',
+                color: Sign.bright,
+                icon: const Icon(Icons.logout),
+              )
+            : TextButton(onPressed: onLeave, child: const Text('Leave')),
+      ],
+    );
+  }
+}
+
+/// Says that the talking is up to the players. The microphone is never on, so
+/// speaking to the screen does nothing.
+class _HowToTalk extends StatelessWidget {
+  const _HowToTalk();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Sign.panel,
+        border: Border.all(color: Sign.line),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text('How you talk to each other', style: strong(18)),
+          for (final (icon, text) in const [
+            (
+              Icons.call_outlined,
+              'Best: sit together, or call each other on the phone or any '
+                  'app, and talk out loud. The game does not listen.',
+            ),
+            (
+              Icons.chat_outlined,
+              'No call? Use the Talk button. What is on your screen is ready to '
+                  'send with one press.',
+            ),
+          ])
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                Icon(icon, color: Sign.bright, size: 21),
+                Expanded(child: Text(text, style: plain(16))),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoomCode extends StatefulWidget {
+  const _RoomCode(this.code, {required this.onInvite});
   final String code;
+  final Future<bool> Function()? onInvite;
+
+  @override
+  State<_RoomCode> createState() => _RoomCodeState();
+}
+
+class _RoomCodeState extends State<_RoomCode> {
+  /// What was copied last, so that its button can say so.
+  String? _copied;
+
+  Future<void> _invite() async {
+    final copied = await widget.onInvite!();
+    if (mounted && copied) setState(() => _copied = 'link');
+  }
+
+  void _copyCode() {
+    Clipboard.setData(ClipboardData(text: widget.code));
+    setState(() => _copied = 'code');
+  }
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -126,16 +254,37 @@ class _RoomCode extends StatelessWidget {
     children: [
       Text('Room code', style: strong(20, Sign.muted)),
       SelectableText(
-        code,
+        widget.code,
         style: strong(64, Sign.bright).copyWith(
           letterSpacing: 9,
           height: 1.15,
         ),
       ),
-      OutlinedButton.icon(
-        onPressed: () => Clipboard.setData(ClipboardData(text: code)),
-        icon: const Icon(Icons.copy, size: 19),
-        label: const Text('Copy'),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          if (widget.onInvite != null)
+            FilledButton.icon(
+              onPressed: _invite,
+              icon: Icon(_copied == 'link' ? Icons.check : Icons.link),
+              label: Text(
+                _copied == 'link'
+                    ? 'Link copied'
+                    : usesTouch.value
+                    ? 'Send link'
+                    : 'Copy link',
+              ),
+            ),
+          OutlinedButton.icon(
+            onPressed: _copyCode,
+            icon: Icon(
+              _copied == 'code' ? Icons.check : Icons.copy,
+              size: 19,
+            ),
+            label: Text(_copied == 'code' ? 'Code copied' : 'Copy code'),
+          ),
+        ],
       ),
     ],
   );
@@ -154,8 +303,8 @@ class _RoleCard extends StatelessWidget {
       PlayerRole.evacuee => (
         Icons.directions_run,
         'Evacuee',
-        'You are inside. Walk to each room, read its screens out loud, and '
-            'act on the right target.',
+        'You are inside. Walk to each room, tell your warden what its screens '
+            'say, and act on the right target.',
       ),
       PlayerRole.warden => (
         Icons.monitor,
@@ -194,11 +343,26 @@ class _RoleCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(job, style: plain(16.5)),
+          const SizedBox(height: 8),
+          Text(_controls(role), style: plain(15, Sign.muted)),
         ],
       ),
     );
   }
 }
+
+String _controls(PlayerRole role) => switch ((role, usesTouch.value)) {
+  (PlayerRole.evacuee, true) =>
+    'Left thumb walks, right thumb looks around. Use appears next to things.',
+  (PlayerRole.evacuee, false) =>
+    'W A S D to walk. Click, then move the mouse to look. E or click to use '
+        'things. Escape frees the mouse.',
+  (PlayerRole.warden, true) =>
+    'Tap to mark and approve. The tabs switch between incident, plan and '
+        'camera.',
+  (PlayerRole.warden, false) =>
+    'Click to mark things. 1 to 5 picks a target, Enter approves it.',
+};
 
 class _LevelCard extends StatelessWidget {
   const _LevelCard(

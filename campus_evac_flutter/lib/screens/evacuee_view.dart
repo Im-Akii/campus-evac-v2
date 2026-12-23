@@ -2,14 +2,17 @@ import 'dart:math' as math;
 
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_scene/scene.dart' show PerspectiveCamera, SceneView;
 import 'package:vector_math/vector_math.dart' as vm;
 
+import '../game/browser.dart';
 import '../game/game_connection.dart';
 import '../game/guide.dart';
 import '../game/read_view.dart';
 import '../game/sound.dart';
+import '../game/talk.dart';
 import '../game/walker.dart';
 import '../ui/guide_layer.dart';
 import '../ui/material.dart';
@@ -27,6 +30,7 @@ class EvacueeView extends StatefulWidget {
     required this.connection,
     required this.campus,
     required this.active,
+    required this.talk,
     required this.onHint,
     required this.onSwitch,
   });
@@ -36,6 +40,9 @@ class EvacueeView extends StatefulWidget {
 
   /// False while the same person is looking at the other seat.
   final bool active;
+
+  /// Null for somebody playing alone.
+  final Talk? talk;
   final VoidCallback onHint;
 
   /// Null when somebody else holds the other seat.
@@ -63,6 +70,19 @@ class _EvacueeViewState extends State<EvacueeView> {
   late final AppLifecycleListener _lifecycle;
 
   Offset _pad = Offset.zero;
+
+  /// Holds the mouse after a click on the view, so that moving it looks around.
+  late final HeldMouse _mouse;
+
+  /// Whether to take the mouse again after a screen or the messages needed it.
+  bool _wantsMouse = false;
+
+  /// Where a press on the view began, to tell a click from a drag.
+  Offset? _pressedAt;
+
+  /// A held mouse moves further than a drag does.
+  static const _mouseSpeed = 0.55;
+
   int _steps = 0;
 
   /// The controls this player has tried, for the tutorial.
@@ -81,22 +101,71 @@ class _EvacueeViewState extends State<EvacueeView> {
     _lifecycle = AppLifecycleListener(
       onInactive: () => _stuckKeys.addAll(keyboard.physicalKeysPressed),
     );
+    _mouse = HeldMouse(
+      onMove: (dx, dy) {
+        if (!_canWalk) return;
+        _walker.look(dx * _mouseSpeed, dy * _mouseSpeed);
+        _try(Control.look);
+      },
+      onPress: () {
+        if (_canWalk) _use();
+      },
+      onChange: _onMouseChange,
+    );
+    widget.talk?.addListener(_shareMouse);
   }
 
   @override
   void didUpdateWidget(EvacueeView old) {
     super.didUpdateWidget(old);
     // The incident is over, so there is nothing left to do on its screens.
-    final open = _open;
-    if (open == null) return;
     final over = _view.step == MissionStep.secured;
-    if (over || open.room != _view.missionRoom) _open = null;
+    if (over || _open?.room != _view.missionRoom) _open = null;
+    _shareMouse();
+  }
+
+  /// Nobody walks or looks around while they read a screen or write.
+  bool get _canWalk =>
+      widget.active &&
+      _open == null &&
+      _view.isPlaying &&
+      !(widget.talk?.isOpen ?? false);
+
+  /// Gives the mouse back while there is something to click on, and takes it
+  /// again afterwards.
+  void _shareMouse() {
+    if (!_canWalk) {
+      _mouse.release();
+    } else if (_wantsMouse) {
+      _mouse.take();
+    }
+  }
+
+  void _onMouseChange() {
+    if (_mouse.isHeld) {
+      // It can arrive late, when a screen is open already.
+      if (!_canWalk) _mouse.release();
+    } else if (_canWalk) {
+      // The player pressed Escape, or the browser said no.
+      _wantsMouse = false;
+    }
+  }
+
+  void _onPressEnd(PointerUpEvent event) {
+    final from = _pressedAt;
+    _pressedAt = null;
+    if (from == null || event.kind != PointerDeviceKind.mouse) return;
+    if ((event.position - from).distance > 5 || !_canWalk) return;
+    _wantsMouse = true;
+    _mouse.take();
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _lifecycle.dispose();
+    widget.talk?.removeListener(_shareMouse);
+    _mouse.dispose();
     _guide.dispose();
     _promptHeight.dispose();
     super.dispose();
@@ -104,31 +173,29 @@ class _EvacueeViewState extends State<EvacueeView> {
 
   bool _onKey(KeyEvent event) {
     _stuckKeys.remove(event.physicalKey);
-    if (!widget.active || event is! KeyDownEvent) return false;
+    if (!widget.active || event is! KeyDownEvent || isTyping) return false;
     if (event.physicalKey == PhysicalKeyboardKey.keyE) {
       _use();
       return true;
     }
     final open = _open;
     if (open == null) return false;
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        !(widget.talk?.isOpen ?? false)) {
       _close();
       return true;
     }
-    final number = const [
-      PhysicalKeyboardKey.digit1,
-      PhysicalKeyboardKey.digit2,
-      PhysicalKeyboardKey.digit3,
-      PhysicalKeyboardKey.digit4,
-      PhysicalKeyboardKey.digit5,
-    ].indexOf(event.physicalKey);
+    final number = placeOf(event);
     final targets = Terminal.targetsAt(open, _view.evacuee);
-    if (number < 0 || number >= targets.length) return false;
+    if (number == null || number >= targets.length) return false;
     _choose(targets[number]);
     return true;
   }
 
-  void _close() => setState(() => _open = null);
+  void _close() {
+    setState(() => _open = null);
+    _shareMouse();
+  }
 
   void _choose(String target) {
     playCue(Cue.press);
@@ -167,6 +234,7 @@ class _EvacueeViewState extends State<EvacueeView> {
     playCue(Cue.press);
     _walker.report();
     setState(() => _open = device);
+    _shareMouse();
   }
 
   void _tick(Duration elapsed, double seconds) {
@@ -236,24 +304,28 @@ class _EvacueeViewState extends State<EvacueeView> {
         (keys.contains(plus) || keys.contains(altPlus) ? 1.0 : 0.0) -
         (keys.contains(minus) || keys.contains(altMinus) ? 1.0 : 0.0);
 
-    // Nobody walks while they read a screen.
+    // On a phone the pad still works beside the messages.
     final usable = widget.active && _open == null;
+    final typing = isTyping;
+    double keyed(double amount) => usable && !typing ? amount : 0;
+    final pad = usable ? _pad : Offset.zero;
     _walker
-      ..forward = usable
-          ? axis(
-                  PhysicalKeyboardKey.keyW,
-                  PhysicalKeyboardKey.keyS,
-                  PhysicalKeyboardKey.arrowUp,
-                  PhysicalKeyboardKey.arrowDown,
-                ) -
-                _pad.dy
-          : 0
-      ..strafe = usable
-          ? axis(PhysicalKeyboardKey.keyD, PhysicalKeyboardKey.keyA) + _pad.dx
-          : 0
-      ..turn = usable
-          ? axis(PhysicalKeyboardKey.arrowRight, PhysicalKeyboardKey.arrowLeft)
-          : 0;
+      ..forward =
+          keyed(
+            axis(
+              PhysicalKeyboardKey.keyW,
+              PhysicalKeyboardKey.keyS,
+              PhysicalKeyboardKey.arrowUp,
+              PhysicalKeyboardKey.arrowDown,
+            ),
+          ) -
+          pad.dy
+      ..strafe =
+          keyed(axis(PhysicalKeyboardKey.keyD, PhysicalKeyboardKey.keyA)) +
+          pad.dx
+      ..turn = keyed(
+        axis(PhysicalKeyboardKey.arrowRight, PhysicalKeyboardKey.arrowLeft),
+      );
   }
 
   void _try(Control control) {
@@ -309,6 +381,8 @@ class _EvacueeViewState extends State<EvacueeView> {
         children: [
           Listener(
             behavior: HitTestBehavior.opaque,
+            onPointerDown: (event) => _pressedAt = event.position,
+            onPointerUp: _onPressEnd,
             onPointerMove: (event) {
               // A small screen has less space to drag over.
               final drag = event.delta * (usesTouch.value ? 1.5 : 1);
@@ -345,9 +419,12 @@ class _EvacueeViewState extends State<EvacueeView> {
               ),
             ),
           ),
+          if (usesTouch.value && open == null)
+            WalkZone(onChanged: (value) => _pad = value),
           EvacueeHud(
             view: view,
             tried: _tried,
+            talk: widget.talk,
             onHint: widget.onHint,
             onSwitch: widget.onSwitch,
             prompt: near == null || open != null ? null : promptFor(view, near),
@@ -364,6 +441,7 @@ class _EvacueeViewState extends State<EvacueeView> {
                 view: view,
                 onChoose: _choose,
                 onClose: _close,
+                talk: widget.talk,
                 onSwitch: widget.onSwitch,
               ),
             ),

@@ -51,7 +51,8 @@ abstract class PlayerInput
   /// one is ignored. Not used for movement.
   int? action;
 
-  /// What the action is about: a target, a device or a difficulty.
+  /// What the action is about: a target, a device, a difficulty or
+  /// the words of a message.
   String? target;
 
   double? x;

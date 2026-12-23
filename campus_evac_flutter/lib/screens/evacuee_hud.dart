@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../game/read_view.dart';
+import '../game/talk.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
 import '../ui/seat_controls.dart';
@@ -27,6 +29,7 @@ class EvacueeHud extends StatelessWidget {
     required this.promptHeight,
     required this.onUse,
     required this.movePad,
+    this.talk,
   });
 
   final GameView view;
@@ -42,6 +45,12 @@ class EvacueeHud extends StatelessWidget {
   final VoidCallback onUse;
   final Widget? movePad;
 
+  /// Null for somebody playing alone.
+  final Talk? talk;
+
+  /// The Use button above the way to the other seat.
+  static const _thumbSpace = 134.0;
+
   /// Whether everything fits in one line along the top.
   static bool _isWide(Size size) => size.width >= 1150;
 
@@ -53,7 +62,7 @@ class EvacueeHud extends StatelessWidget {
   /// bottom. Whatever moves over the view stays clear of it.
   static ({double top, double bottom}) edges(Size size) => (
     top: _isWide(size) ? 80 : 124,
-    bottom: _isUpright(size) ? 236 : 84,
+    bottom: _isUpright(size) ? 246 : 84,
   );
 
   @override
@@ -64,10 +73,26 @@ class EvacueeHud extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final wide = _isWide(size);
     final small = size.width < 760 || usesTouch.value;
-    final hintAndSound = HintAndSound(view: view, onHint: onHint, small: small);
+    final hintAndSound = HintAndSound(
+      view: view,
+      onHint: onHint,
+      talk: talk,
+      small: small,
+    );
     final switchSeat = onSwitch == null
         ? null
         : SwitchSeat(view: view, onPressed: onSwitch!);
+    // Under the right thumb, so that nobody has to reach for the prompt.
+    final rightThumb = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 10,
+      children: [
+        if (usesTouch.value && prompt != null && prompt.ready)
+          _UseButton(onPressed: onUse),
+        ?switchSeat,
+      ],
+    );
     final tutorial = view.missionRoom == RoomId.foyer ? _Controls(tried) : null;
     final mission = Align(
       alignment: Alignment.bottomLeft,
@@ -153,11 +178,17 @@ class EvacueeHud extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 10,
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [?movePad, const Spacer(), ?switchSeat],
-                          ),
                           mission,
+                          // At the very bottom and always as high, so that
+                          // nothing moves away from under a thumb when the
+                          // text above it changes.
+                          SizedBox(
+                            height: usesTouch.value ? _thumbSpace : null,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [?movePad, const Spacer(), rightThumb],
+                            ),
+                          ),
                         ],
                       )
                     : Row(
@@ -167,7 +198,7 @@ class EvacueeHud extends StatelessWidget {
                           ?movePad,
                           Expanded(child: mission),
                           if (small)
-                            ?switchSeat
+                            rightThumb
                           else if (wide) ...[
                             hintAndSound,
                             ?switchSeat,
@@ -381,12 +412,16 @@ class _Controls extends StatelessWidget {
         children: usesTouch.value
             ? [
                 entry(Control.walk, finger(Icons.gamepad), 'Pad to walk'),
-                entry(Control.look, finger(Icons.swipe), 'Drag to look'),
+                entry(Control.look, finger(Icons.swipe), 'Swipe to look'),
                 entry(Control.use, finger(Icons.touch_app), 'Tap to use'),
               ]
             : [
                 entry(Control.walk, keys(['W', 'A', 'S', 'D']), 'to walk'),
-                entry(Control.look, keys(['←', '→']), 'or drag to look'),
+                entry(
+                  Control.look,
+                  finger(Icons.mouse),
+                  'click, then look around',
+                ),
                 entry(Control.use, keys(['E']), 'to use things'),
               ],
       ),
@@ -450,18 +485,15 @@ class MovePad extends StatefulWidget {
 }
 
 class _MovePadState extends State<MovePad> {
-  static const _radius = 62.0;
+  static const _radius = padRadius;
   Offset _thumb = Offset.zero;
 
-  void _move(Offset local) {
-    final offset = local - const Offset(_radius, _radius);
-    final reach = math.min(offset.distance, _radius) / _radius;
-    _set(offset.distance == 0 ? Offset.zero : offset / offset.distance * reach);
-  }
+  void _move(Offset local) =>
+      _set(thumbAt(local - const Offset(_radius, _radius)));
 
   void _set(Offset value) {
     setState(() => _thumb = value);
-    widget.onChanged(value);
+    widget.onChanged(walkFor(value));
   }
 
   @override
@@ -480,17 +512,143 @@ class _MovePadState extends State<MovePad> {
       onPanUpdate: (details) => _move(details.localPosition),
       onPanEnd: (_) => _set(Offset.zero),
       onPanCancel: () => _set(Offset.zero),
-      child: Container(
-        width: _radius * 2,
-        height: _radius * 2,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Sign.night.withValues(alpha: 0.6),
-          border: Border.all(color: Sign.green),
+      child: _Pad(_thumb),
+    ),
+  );
+}
+
+/// The lower left of the view, where the left thumb rests. Wherever it lands,
+/// a pad comes up under it, so there is no need to look down for one.
+class WalkZone extends StatefulWidget {
+  const WalkZone({super.key, required this.onChanged});
+  final ValueChanged<Offset> onChanged;
+
+  @override
+  State<WalkZone> createState() => _WalkZoneState();
+}
+
+class _WalkZoneState extends State<WalkZone> {
+  Offset? _center;
+  Offset _thumb = Offset.zero;
+
+  void _move(Offset center, Offset at) {
+    final off = at - center;
+    // The pad comes along when the thumb slides past its edge, so turning back
+    // works at once.
+    if (off.distance > padRadius) {
+      center = at - off / off.distance * padRadius;
+    }
+    setState(() {
+      _center = center;
+      _thumb = thumbAt(at - center);
+    });
+    widget.onChanged(walkFor(_thumb));
+  }
+
+  void _stop() {
+    setState(() {
+      _center = null;
+      _thumb = Offset.zero;
+    });
+    widget.onChanged(Offset.zero);
+  }
+
+  @override
+  void dispose() {
+    widget.onChanged(Offset.zero);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.bottomLeft,
+    child: FractionallySizedBox(
+      widthFactor: 0.42,
+      heightFactor: 0.5,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onPanDown: (details) =>
+            _move(details.localPosition, details.localPosition),
+        onPanUpdate: (details) =>
+            _move(_center ?? details.localPosition, details.localPosition),
+        onPanEnd: (_) => _stop(),
+        onPanCancel: _stop,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (_center case final center?)
+              Positioned(
+                left: center.dx - padRadius,
+                top: center.dy - padRadius,
+                child: _Pad(_thumb),
+              ),
+          ],
         ),
-        alignment: Alignment(_thumb.dx * 0.7, _thumb.dy * 0.7),
-        child: const CircleAvatar(radius: 24, backgroundColor: Sign.bright),
       ),
+    ),
+  );
+}
+
+/// Half the width of a walking pad.
+const double padRadius = 62;
+
+/// Where the thumb is on a pad: from -1 to 1, and never outside the circle.
+Offset thumbAt(Offset fromCenter) {
+  final distance = fromCenter.distance;
+  return fromCenter / math.max(distance, padRadius);
+}
+
+/// How to walk for that. A thumb that only rests on the pad stands still, and
+/// full speed comes a little before the edge.
+Offset walkFor(Offset thumb) {
+  const still = 0.14;
+  const full = 0.9;
+  final reach = thumb.distance;
+  if (reach <= still) return Offset.zero;
+  return thumb / reach * math.min(1, (reach - still) / (full - still));
+}
+
+class _Pad extends StatelessWidget {
+  const _Pad(this.thumb);
+  final Offset thumb;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: padRadius * 2,
+    height: padRadius * 2,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Sign.night.withValues(alpha: 0.6),
+      border: Border.all(color: Sign.green),
+    ),
+    alignment: Alignment(thumb.dx * 0.7, thumb.dy * 0.7),
+    child: const CircleAvatar(radius: 24, backgroundColor: Sign.bright),
+  );
+}
+
+/// Uses what is in front of the evacuee.
+class _UseButton extends StatelessWidget {
+  const _UseButton({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: () {
+      HapticFeedback.selectionClick().ignore();
+      onPressed();
+    },
+    style: FilledButton.styleFrom(
+      backgroundColor: Sign.bright,
+      foregroundColor: Sign.night,
+      shape: const CircleBorder(),
+      padding: EdgeInsets.zero,
+      fixedSize: const Size.square(76),
+      textStyle: strong(16),
+    ),
+    child: const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [Icon(Icons.touch_app, size: 28), Text('Use')],
     ),
   );
 }

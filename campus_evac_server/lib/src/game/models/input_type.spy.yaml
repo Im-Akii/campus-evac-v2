@@ -15,5 +15,7 @@ values:
   - swapRoles
   - setDifficulty
   - playAgain
+  ### Writes something to the other player.
+  - say
   ### The app is still there. It says so when it has nothing else to say.
   - here

@@ -27,6 +27,43 @@ class Plate extends StatelessWidget {
   );
 }
 
+/// A [page] that can scroll, with the buttons that lead on below it. They are
+/// always in sight, however small the screen is.
+class WayOnBelow extends StatelessWidget {
+  const WayOnBelow({super.key, required this.page, required this.wayOn});
+
+  final Widget page;
+  final Widget wayOn;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Expanded(child: SafeArea(bottom: false, child: page)),
+      Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: Sign.panel,
+          border: Border(top: BorderSide(color: Sign.line)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1,
+            child: Container(
+              width: 968,
+              padding: EdgeInsets.symmetric(
+                horizontal: MediaQuery.sizeOf(context).width < 760 ? 12 : 24,
+                vertical: 12,
+              ),
+              child: wayOn,
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 /// A key on the keyboard.
 class KeyCap extends StatelessWidget {
   const KeyCap(this.label, {super.key, this.color = Sign.bright});
@@ -121,17 +158,32 @@ class NoticeCard extends StatelessWidget {
 }
 
 /// Shows each new notice for a few seconds.
-class NoticeHolder extends StatefulWidget {
+class NoticeHolder extends StatelessWidget {
   const NoticeHolder({super.key, required this.notice});
 
   final Notice? notice;
 
   @override
-  State<NoticeHolder> createState() => _NoticeHolderState();
+  Widget build(BuildContext context) => Passing(
+    id: notice?.id,
+    child: notice == null ? null : NoticeCard(notice!),
+  );
 }
 
-class _NoticeHolderState extends State<NoticeHolder>
-    with SingleTickerProviderStateMixin {
+/// Shows its [child] for a few seconds each time there is a new [id], and lets
+/// every press through to what is below.
+class Passing extends StatefulWidget {
+  const Passing({super.key, required this.id, required this.child});
+
+  /// Null when there is nothing to show.
+  final int? id;
+  final Widget? child;
+
+  @override
+  State<Passing> createState() => _PassingState();
+}
+
+class _PassingState extends State<Passing> with SingleTickerProviderStateMixin {
   /// Long enough to read the tip at the end of a room.
   static const _time = Duration(seconds: 9);
 
@@ -140,14 +192,14 @@ class _NoticeHolderState extends State<NoticeHolder>
   @override
   void initState() {
     super.initState();
-    if (widget.notice != null) _life.forward();
+    if (widget.id != null) _life.forward();
   }
 
   @override
-  void didUpdateWidget(NoticeHolder old) {
+  void didUpdateWidget(Passing old) {
     super.didUpdateWidget(old);
-    if (widget.notice?.id == old.notice?.id) return;
-    widget.notice == null ? _life.reset() : _life.forward(from: 0);
+    if (widget.id == old.id) return;
+    widget.id == null ? _life.reset() : _life.forward(from: 0);
   }
 
   @override
@@ -160,16 +212,16 @@ class _NoticeHolderState extends State<NoticeHolder>
   Widget build(BuildContext context) => IgnorePointer(
     child: AnimatedBuilder(
       animation: _life,
+      child: widget.child,
       builder: (context, child) {
-        final notice = widget.notice;
-        if (notice == null || !_life.isAnimating) {
+        if (child == null || !_life.isAnimating) {
           return const SizedBox.shrink();
         }
         // In quickly, out slowly.
         final shown = _life.value < 0.03
             ? _life.value / 0.03
             : ((1 - _life.value) / 0.06).clamp(0.0, 1.0);
-        return Opacity(opacity: shown, child: NoticeCard(notice));
+        return Opacity(opacity: shown, child: child);
       },
     ),
   );

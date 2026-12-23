@@ -32,6 +32,9 @@ enum InputType implements _isc.SerializableModel {
   setDifficulty,
   playAgain,
 
+  /// Writes something to the other player.
+  say,
+
   /// The app is still there. It says so when it has nothing else to say.
   here;
 
@@ -57,6 +60,8 @@ enum InputType implements _isc.SerializableModel {
         return InputType.setDifficulty;
       case 'playAgain':
         return InputType.playAgain;
+      case 'say':
+        return InputType.say;
       case 'here':
         return InputType.here;
       default:

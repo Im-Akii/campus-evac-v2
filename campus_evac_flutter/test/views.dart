@@ -20,6 +20,7 @@ GameView gameView({
   bool cardTaken = true,
   EvacueePanel? evacuee,
   WardenPanel? warden,
+  List<ChatMessage> messages = const [],
 }) => GameView(
   code: 'TEST',
   role: role,
@@ -44,6 +45,7 @@ GameView gameView({
   wrongChoices: 0,
   marks: marks,
   cardTaken: cardTaken,
+  messages: messages,
   evacuee: evacuee,
   warden: warden,
 );

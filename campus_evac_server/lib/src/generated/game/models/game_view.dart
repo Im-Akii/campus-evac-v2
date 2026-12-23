@@ -12,6 +12,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:campus_evac_server/src/generated/protocol.dart' as _idbngs9t;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../../game/models/chat_message.dart' as _iueeey10;
 import '../../game/models/evacuee_panel.dart' as _iejjigvo;
 import '../../game/models/game_phase.dart' as _imfzrg85;
 import '../../game/models/game_result.dart' as _idq4jgwe;
@@ -54,6 +55,7 @@ abstract class GameView
     required this.cardTaken,
     this.isolatedComputer,
     this.notice,
+    required this.messages,
     this.result,
     this.evacuee,
     this.warden,
@@ -88,6 +90,7 @@ abstract class GameView
     required bool cardTaken,
     String? isolatedComputer,
     _i2i602nm.Notice? notice,
+    required List<_iueeey10.ChatMessage> messages,
     _idq4jgwe.GameResult? result,
     _iejjigvo.EvacueePanel? evacuee,
     _is0tvnyu.WardenPanel? warden,
@@ -146,6 +149,9 @@ abstract class GameView
           : _idbngs9t.Protocol().deserialize<_i2i602nm.Notice>(
               jsonSerialization['notice'],
             ),
+      messages: _idbngs9t.Protocol().deserialize<List<_iueeey10.ChatMessage>>(
+        jsonSerialization['messages'],
+      ),
       result: jsonSerialization['result'] == null
           ? null
           : _idbngs9t.Protocol().deserialize<_idq4jgwe.GameResult>(
@@ -230,6 +236,9 @@ abstract class GameView
 
   _i2i602nm.Notice? notice;
 
+  /// The last things the players wrote to each other, oldest first.
+  List<_iueeey10.ChatMessage> messages;
+
   _idq4jgwe.GameResult? result;
 
   _iejjigvo.EvacueePanel? evacuee;
@@ -268,6 +277,7 @@ abstract class GameView
     bool? cardTaken,
     String? isolatedComputer,
     _i2i602nm.Notice? notice = const _UndefinedGameView$notice(),
+    List<_iueeey10.ChatMessage>? messages,
     _idq4jgwe.GameResult? result = const _UndefinedGameView$result(),
     _iejjigvo.EvacueePanel? evacuee = const _UndefinedGameView$evacuee(),
     _is0tvnyu.WardenPanel? warden = const _UndefinedGameView$warden(),
@@ -304,6 +314,7 @@ abstract class GameView
       'cardTaken': cardTaken,
       if (isolatedComputer != null) 'isolatedComputer': isolatedComputer,
       if (notice != null) 'notice': notice?.toJson(),
+      'messages': messages.toJson(valueToJson: (v) => v.toJson()),
       if (result != null) 'result': result?.toJson(),
       if (evacuee != null) 'evacuee': evacuee?.toJson(),
       if (warden != null) 'warden': warden?.toJson(),
@@ -342,6 +353,7 @@ abstract class GameView
       'cardTaken': cardTaken,
       if (isolatedComputer != null) 'isolatedComputer': isolatedComputer,
       if (notice != null) 'notice': notice?.toJsonForProtocol(),
+      'messages': messages.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (result != null) 'result': result?.toJsonForProtocol(),
       if (evacuee != null) 'evacuee': evacuee?.toJsonForProtocol(),
       if (warden != null) 'warden': warden?.toJsonForProtocol(),
@@ -406,6 +418,7 @@ class _GameViewImpl extends GameView {
     required bool cardTaken,
     String? isolatedComputer,
     _i2i602nm.Notice? notice,
+    required List<_iueeey10.ChatMessage> messages,
     _idq4jgwe.GameResult? result,
     _iejjigvo.EvacueePanel? evacuee,
     _is0tvnyu.WardenPanel? warden,
@@ -438,6 +451,7 @@ class _GameViewImpl extends GameView {
          cardTaken: cardTaken,
          isolatedComputer: isolatedComputer,
          notice: notice,
+         messages: messages,
          result: result,
          evacuee: evacuee,
          warden: warden,
@@ -476,6 +490,7 @@ class _GameViewImpl extends GameView {
     bool? cardTaken,
     Object? isolatedComputer = _Undefined,
     _i2i602nm.Notice? notice = const _UndefinedGameView$notice(),
+    List<_iueeey10.ChatMessage>? messages,
     _idq4jgwe.GameResult? result = const _UndefinedGameView$result(),
     _iejjigvo.EvacueePanel? evacuee = const _UndefinedGameView$evacuee(),
     _is0tvnyu.WardenPanel? warden = const _UndefinedGameView$warden(),
@@ -525,6 +540,7 @@ class _GameViewImpl extends GameView {
       notice: notice is _is.UndefinedSentinel
           ? this.notice?.copyWith()
           : notice,
+      messages: messages ?? this.messages.map((e0) => e0.copyWith()).toList(),
       result: result is _is.UndefinedSentinel
           ? this.result?.copyWith()
           : result,

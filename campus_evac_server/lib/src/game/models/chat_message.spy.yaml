@@ -1,0 +1,8 @@
+### Something a player said to the other one in the game, for teams that are not
+### on a call. The server passes it on as it was typed and adds nothing.
+class: ChatMessage
+fields:
+  id: int
+  ### Whether the player who gets this view wrote it.
+  mine: bool
+  text: String

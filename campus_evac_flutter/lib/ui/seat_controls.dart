@@ -1,21 +1,26 @@
 import 'package:campus_evac_client/campus_evac_client.dart';
 
 import '../game/sound.dart';
+import '../game/talk.dart';
 import 'material.dart';
 import 'theme.dart';
 import 'touch.dart';
 
-/// The buttons for a hint and for the sound.
+/// The buttons to talk, for a hint and for the sound.
 class HintAndSound extends StatelessWidget {
   const HintAndSound({
     super.key,
     required this.view,
     required this.onHint,
+    this.talk,
     this.small = false,
   });
 
   final GameView view;
   final VoidCallback onHint;
+
+  /// Null for somebody playing alone, who has nobody to write to.
+  final Talk? talk;
 
   /// Shows only the icons, where there is little space.
   final bool small;
@@ -28,6 +33,7 @@ class HintAndSound extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
+        if (talk case final talk?) TalkButton(talk, small: small),
         _SeatButton(
           icon: Icons.lightbulb_outline,
           label: left == null ? hint : '$hint, $left left',
@@ -46,6 +52,32 @@ class HintAndSound extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Opens the messages. It lights up when the partner wrote something new.
+class TalkButton extends StatelessWidget {
+  const TalkButton(this.talk, {super.key, this.small = false});
+
+  final Talk talk;
+
+  /// Shows only the icon, where there is little space.
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: talk,
+    builder: (context, _) {
+      final unread = talk.unread;
+      final label = withKey('Talk', 'T');
+      return _SeatButton(
+        icon: unread > 0 ? Icons.mark_chat_unread : Icons.chat_outlined,
+        label: unread > 0 ? '$label, $unread new' : label,
+        short: small ? (unread > 0 ? '$unread' : '') : null,
+        now: unread > 0,
+        onPressed: talk.toggle,
+      );
+    },
+  );
 }
 
 /// The way to the other seat, for somebody playing alone. It lights up when

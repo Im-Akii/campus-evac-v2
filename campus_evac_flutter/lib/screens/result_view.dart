@@ -3,6 +3,7 @@ import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import '../game/read_view.dart';
 import '../ui/material.dart';
+import '../ui/panels.dart';
 import '../ui/theme.dart';
 
 /// The report at the end of a game, the same for both players.
@@ -23,8 +24,8 @@ class ResultView extends StatelessWidget {
     final result = view.result!;
     return ColoredBox(
       color: Sign.night,
-      child: SafeArea(
-        child: Center(
+      child: WayOnBelow(
+        page: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
@@ -48,26 +49,21 @@ class ResultView extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: onAgain,
-                        icon: const Icon(Icons.replay),
-                        label: const Text('Play again'),
-                      ),
-                      TextButton(
-                        onPressed: onLeave,
-                        child: const Text('Leave'),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
           ),
+        ),
+        wayOn: Row(
+          spacing: 12,
+          children: [
+            FilledButton.icon(
+              onPressed: onAgain,
+              icon: const Icon(Icons.replay),
+              label: const Text('Play again'),
+            ),
+            TextButton(onPressed: onLeave, child: const Text('Leave')),
+          ],
         ),
       ),
     );

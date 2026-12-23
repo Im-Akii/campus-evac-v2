@@ -41,6 +41,8 @@ fields:
   ### The computer that was cut off the network, once the lab is secured.
   isolatedComputer: String?
   notice: Notice?
+  ### The last things the players wrote to each other, oldest first.
+  messages: List<ChatMessage>
   result: GameResult?
   evacuee: EvacueePanel?
   warden: WardenPanel?

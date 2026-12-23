@@ -4,6 +4,7 @@ import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import '../client.dart';
+import '../game/invite.dart';
 import '../game/seat_store.dart';
 import '../ui/floor_plan.dart';
 import '../ui/material.dart';
@@ -18,7 +19,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _code = TextEditingController();
+  /// The room this page was opened for, with a link from a partner.
+  final String? _invited = invitedTo(Uri.base);
+  late final _code = TextEditingController(text: _invited);
   bool _busy = false;
 
   /// Set when an answer takes so long that the player should know why.
@@ -88,8 +91,11 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _problem = 'A room code has 4 letters.');
       return;
     }
-    _enter(() async => [await client.game.joinRoom(_code.text)]);
+    _joinRoom(_code.text);
   }
+
+  void _joinRoom(String code) =>
+      _enter(() async => [await client.game.joinRoom(code)]);
 
   void _solo() => _enter(() async {
     final first = await client.game.createRoom(PlayerRole.evacuee);
@@ -119,8 +125,27 @@ class _HomeScreenState extends State<HomeScreen> {
           'of every clue, so keep talking.',
           style: plain(20),
         ),
-        const SizedBox(height: 30),
-        FilledButton.icon(
+        const SizedBox(height: 12),
+        Text(
+          'Each player uses their own phone or computer. Talk out loud, on a '
+          'call or in the same room, or send messages in the game.',
+          style: plain(16.5, Sign.muted),
+        ),
+        const SizedBox(height: 26),
+        if (_invited case final room?) ...[
+          Text('Your partner is waiting in room $room.', style: strong(18)),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _joinRoom(room),
+            icon: const Icon(Icons.login),
+            label: Text('Join room $room'),
+          ),
+          const SizedBox(height: 22),
+          Text('Or start your own', style: plain(16.5, Sign.muted)),
+          const SizedBox(height: 10),
+        ],
+        // Only the most likely next step is filled in.
+        (_invited == null ? FilledButton.icon : OutlinedButton.icon)(
           onPressed: _busy ? null : _create,
           icon: const Icon(Icons.group_add),
           label: const Text('Create a room'),

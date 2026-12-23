@@ -22,6 +22,10 @@ const double _actionsPerSecond = 4;
 /// Position reports handled per tick. The app sends two.
 const int _movesPerTick = 40;
 
+/// Messages a player can look back on. All of them go out with every view, so
+/// there are only a few.
+const int keptMessages = 10;
+
 class _Seat {
   _Seat(this.token, this.role);
   final String token;
@@ -92,6 +96,10 @@ class GameRoom {
   late int _hintLevel;
   late int _hintsAsked;
 
+  /// What the players wrote to each other, with the token of who wrote it.
+  final List<({int id, String from, String text})> _messages = [];
+  int _messageId = 0;
+
   Notice? _notice;
   int _noticeId = 0;
   GameResult? _result;
@@ -151,7 +159,11 @@ class GameRoom {
     if (isFull && left == null) {
       throw GameException(message: 'That room already has 2 players.');
     }
-    _seats.remove(left);
+    if (left != null) {
+      _seats.remove(left);
+      // Whoever comes next did not take part in that conversation.
+      _messages.clear();
+    }
     final role = _seats.isEmpty ? preferred : _other(_seats.single.role);
     _seats.add(_Seat(token, role));
     return left?.token;
@@ -266,7 +278,19 @@ class GameRoom {
       InputType.swapRoles => _swapRoles(),
       InputType.setDifficulty => _setDifficulty(input.target),
       InputType.playAgain => _playAgain(),
+      InputType.say => _tell(token, input.target),
     };
+  }
+
+  /// Passes on what a player wrote. This works at any time, so that a team can
+  /// also talk in the lobby.
+  bool _tell(String from, String? words) {
+    if (words == null || !isFull) return false;
+    final text = tidyMessage(words);
+    if (text.isEmpty) return false;
+    _messages.add((id: ++_messageId, from: from, text: text));
+    if (_messages.length > keptMessages) _messages.removeAt(0);
+    return true;
   }
 
   bool _start() {
@@ -595,6 +619,14 @@ class GameRoom {
       cardTaken: _cardTaken,
       isolatedComputer: _isolated,
       notice: _notice,
+      messages: [
+        for (final message in _messages)
+          ChatMessage(
+            id: message.id,
+            mine: message.from == token,
+            text: message.text,
+          ),
+      ],
       result: _result,
       evacuee: evacuee,
       warden: warden,

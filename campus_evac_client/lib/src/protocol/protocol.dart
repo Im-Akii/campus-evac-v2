@@ -15,6 +15,7 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'game/models/access_card.dart' as _iirho818;
 import 'game/models/badge_clue.dart' as _im4thxnc;
 import 'game/models/badge_sighting.dart' as _iikff0c4;
+import 'game/models/chat_message.dart' as _ic0a6nkv;
 import 'game/models/computer_clue.dart' as _ionmvqkc;
 import 'game/models/email_clue.dart' as _i5m5m0b3;
 import 'game/models/evacuee_panel.dart' as _ieqdog8n;
@@ -36,6 +37,7 @@ import 'game/models/warden_panel.dart' as _ii36jw3w;
 export 'game/models/access_card.dart';
 export 'game/models/badge_clue.dart';
 export 'game/models/badge_sighting.dart';
+export 'game/models/chat_message.dart';
 export 'game/models/computer_clue.dart';
 export 'game/models/email_clue.dart';
 export 'game/models/evacuee_panel.dart';
@@ -72,6 +74,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iirho818.AccessCard>,
           _isc.getType<_im4thxnc.BadgeClue>,
           _isc.getType<_iikff0c4.BadgeSighting>,
+          _isc.getType<_ic0a6nkv.ChatMessage>,
           _isc.getType<_ionmvqkc.ComputerClue>,
           _isc.getType<_i5m5m0b3.EmailClue>,
           _isc.getType<_ieqdog8n.EvacueePanel>,
@@ -93,6 +96,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iirho818.AccessCard?>,
           _isc.getType<_im4thxnc.BadgeClue?>,
           _isc.getType<_iikff0c4.BadgeSighting?>,
+          _isc.getType<_ic0a6nkv.ChatMessage?>,
           _isc.getType<_ionmvqkc.ComputerClue?>,
           _isc.getType<_i5m5m0b3.EmailClue?>,
           _isc.getType<_ieqdog8n.EvacueePanel?>,
@@ -123,6 +127,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_i8vri3cs.IncidentResult>>,
           _isc.getType<Map<String, double>>,
           _isc.getType<List<String>>,
+          _isc.getType<List<_ic0a6nkv.ChatMessage>>,
           _isc.getType<List<_iirho818.AccessCard>>,
           _isc.getType<List<_iirho818.AccessCard>?>,
           _isc.getType<List<String>?>,
@@ -136,6 +141,7 @@ class Protocol extends _isc.SerializationManager
           'AccessCard',
           'BadgeClue',
           'BadgeSighting',
+          'ChatMessage',
           'ComputerClue',
           'EmailClue',
           'EvacueePanel',
@@ -189,6 +195,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _iikff0c4.BadgeSighting) {
       return _iikff0c4.BadgeSighting.fromJson(data) as T;
+    }
+    if (t == _ic0a6nkv.ChatMessage) {
+      return _ic0a6nkv.ChatMessage.fromJson(data) as T;
     }
     if (t == _ionmvqkc.ComputerClue) {
       return _ionmvqkc.ComputerClue.fromJson(data) as T;
@@ -253,6 +262,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_iikff0c4.BadgeSighting?>()) {
       return (data != null ? _iikff0c4.BadgeSighting.fromJson(data) : null)
           as T;
+    }
+    if (t == _isc.getType<_ic0a6nkv.ChatMessage?>()) {
+      return (data != null ? _ic0a6nkv.ChatMessage.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_ionmvqkc.ComputerClue?>()) {
       return (data != null ? _ionmvqkc.ComputerClue.fromJson(data) : null) as T;
@@ -387,6 +399,12 @@ class Protocol extends _isc.SerializationManager
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
+    if (t == List<_ic0a6nkv.ChatMessage>) {
+      return (data as List)
+              .map((e) => deserialize<_ic0a6nkv.ChatMessage>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iirho818.AccessCard>) {
       return (data as List)
               .map((e) => deserialize<_iirho818.AccessCard>(e))
@@ -443,6 +461,7 @@ class Protocol extends _isc.SerializationManager
       _iirho818.AccessCard => 'AccessCard',
       _im4thxnc.BadgeClue => 'BadgeClue',
       _iikff0c4.BadgeSighting => 'BadgeSighting',
+      _ic0a6nkv.ChatMessage => 'ChatMessage',
       _ionmvqkc.ComputerClue => 'ComputerClue',
       _i5m5m0b3.EmailClue => 'EmailClue',
       _ieqdog8n.EvacueePanel => 'EvacueePanel',
@@ -481,6 +500,8 @@ class Protocol extends _isc.SerializationManager
         return 'BadgeClue';
       case _iikff0c4.BadgeSighting():
         return 'BadgeSighting';
+      case _ic0a6nkv.ChatMessage():
+        return 'ChatMessage';
       case _ionmvqkc.ComputerClue():
         return 'ComputerClue';
       case _i5m5m0b3.EmailClue():
@@ -535,6 +556,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'BadgeSighting') {
       return deserialize<_iikff0c4.BadgeSighting>(data['data']);
+    }
+    if (dataClassName == 'ChatMessage') {
+      return deserialize<_ic0a6nkv.ChatMessage>(data['data']);
     }
     if (dataClassName == 'ComputerClue') {
       return deserialize<_ionmvqkc.ComputerClue>(data['data']);

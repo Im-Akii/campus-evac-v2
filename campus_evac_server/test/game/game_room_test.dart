@@ -304,6 +304,8 @@ void main() {
       // Inside a notice, and the rooms smoke is listed for.
       'id', 'good', 'title', 'text',
       'foyer', 'library', 'lab', 'cafeteria', 'yard',
+      // What the players wrote themselves. The server adds nothing to it.
+      'messages', 'mine',
     };
     const forEvacuee = {
       'evacuee',
@@ -770,6 +772,57 @@ void main() {
       expect(team.act(Team.evacuee, InputType.swapRoles), isFalse);
       expect(team.act(Team.evacuee, InputType.playAgain), isFalse);
       expect(team.inside.difficulty, 'specialist');
+    });
+  });
+
+  group('messages between the players', () {
+    test('reach the other seat, in the lobby and in a game', () {
+      final team = Team();
+      expect(
+        team.act(Team.warden, InputType.say, '  Can you\nhear me? '),
+        true,
+      );
+      team.act(Team.evacuee, InputType.start);
+      expect(team.act(Team.evacuee, InputType.say, 'Loud and clear'), isTrue);
+      expect(
+        [for (final m in team.inside.messages) (m.mine, m.text)],
+        [(false, 'Can you hear me?'), (true, 'Loud and clear')],
+      );
+      expect(
+        [for (final m in team.desk.messages) (m.mine, m.text)],
+        [(true, 'Can you hear me?'), (false, 'Loud and clear')],
+      );
+    });
+
+    test('are short, never empty, and only the last few are kept', () {
+      final team = Team.started();
+      expect(team.act(Team.evacuee, InputType.say), isFalse);
+      expect(team.act(Team.evacuee, InputType.say, ' \n '), isFalse);
+      expect(team.act(Team.evacuee, InputType.say, 'a' * 9000), isTrue);
+      expect(team.desk.messages.single.text, hasLength(maxMessageLength));
+      for (var i = 0; i < keptMessages; i++) {
+        team.wait(1);
+        expect(team.act(Team.evacuee, InputType.say, 'Message $i'), isTrue);
+      }
+      expect(team.desk.messages, hasLength(keptMessages));
+      expect(team.desk.messages.first.text, 'Message 0');
+    });
+
+    test('cannot flood the other player', () {
+      final team = Team.started();
+      final sent = [
+        for (var i = 0; i < 30; i++)
+          team.act(Team.evacuee, InputType.say, 'Hi'),
+      ];
+      expect(sent.where((went) => went).length, lessThan(10));
+    });
+
+    test('are not shown to whoever takes over a seat', () {
+      final team = Team();
+      team.act(Team.warden, InputType.say, 'My number is 555');
+      team.room.disconnect(Team.evacuee);
+      team.room.addSeat('new');
+      expect(team.room.viewFor('new').messages, isEmpty);
     });
   });
 }
