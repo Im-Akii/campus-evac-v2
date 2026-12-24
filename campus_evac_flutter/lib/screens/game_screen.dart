@@ -51,6 +51,7 @@ class _GameScreenState extends State<GameScreen> {
   final _news = GlobalKey();
 
   CampusScene? _loadedCampus;
+
   CampusScene get _campus =>
       _loadedCampus ??= CampusScene()..prepare().ignore();
 
@@ -82,7 +83,7 @@ class _GameScreenState extends State<GameScreen> {
     for (final seat in _seats) {
       seat.dispose();
     }
-    _loadedCampus?.scene.dispose();
+    _loadedCampus?.dispose();
     super.dispose();
   }
 
@@ -170,7 +171,7 @@ class _GameScreenState extends State<GameScreen> {
               onInvite: kIsWeb ? () => _invite(view.code) : null,
               onStart: () => seat.act(InputType.start),
               onSwap: () => seat.act(InputType.swapRoles),
-              onDifficulty: (name) => seat.act(InputType.setDifficulty, name),
+              onLevel: (name) => seat.act(InputType.setLevel, name),
               onLeave: _leave,
             ),
           ),

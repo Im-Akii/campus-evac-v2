@@ -74,13 +74,13 @@ class _Headline extends StatelessWidget {
   const _Headline(this.result, {required this.level});
 
   final GameResult result;
-  final Difficulty level;
+  final Level level;
 
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 640;
     final played = Text(
-      '${level.label} level',
+      'Level ${level.number}: ${level.label}',
       style: strong(18, Colors.white),
     );
     return Container(
@@ -144,7 +144,11 @@ class _Report extends StatelessWidget {
         ),
         _Fact('Score', '${result.score}', after: ' / 1000'),
         _Fact('Time', clock(result.secondsUsed.toDouble())),
-        _Fact('Rooms secured', '${result.roomsSecured}', after: ' / 3'),
+        _Fact(
+          'Rooms secured',
+          '${result.roomsSecured}',
+          after: ' / ${result.incidents.length}',
+        ),
         _Fact('Wrong choices', '${result.wrongChoices}'),
         _Fact('Air left', '${result.air}%'),
       ],

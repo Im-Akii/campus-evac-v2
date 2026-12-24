@@ -10,7 +10,7 @@ import 'views.dart';
 
 class FakeConnection extends Fake implements GameConnection {
   @override
-  GameView? view = gameView(mission: RoomId.library);
+  GameView? view = gameView(mission: RoomId.foyer);
 
   @override
   bool online = true;
@@ -62,14 +62,40 @@ void main() {
     expect(walker.walked, lessThan(walkSpeed * 0.5 + 0.1));
   });
 
+  test('running is faster, and only while walking', () {
+    walker.running = true;
+    walkFor(0.5);
+    expect(walker.z, spawnZ);
+    walker.forward = 1;
+    walkFor(1);
+    expect(walker.z, closeTo(spawnZ - runSpeed, 0.15));
+  });
+
   test('a locked door stops the walk', () {
     walker
-      ..x = 5
-      ..z = 0
+      ..x = 4
+      ..z = 2
       ..yaw = math.pi / 2
       ..forward = 1;
     walkFor(3);
-    expect(roomAt(walker.x, walker.z), RoomId.library);
+    expect(roomAt(walker.x, walker.z), RoomId.foyer);
+  });
+
+  test('climbs the stairs and says which floor it is on', () {
+    connection.view = gameView(mission: RoomId.foyer).copyWith(
+      openDoors: [for (final id in DoorId.values) id.name],
+    );
+    walker
+      ..x = 28.5
+      ..z = 1
+      ..forward = 1;
+    walkFor(2.9);
+    expect(walker.floor, 0);
+    walker.yaw = -math.pi / 2;
+    walkFor(0.9);
+    expect(walker.floor, 1);
+    walker.report();
+    expect(connection.sent.last.floor, 1);
   });
 
   test('jumps back when the server corrects it', () {

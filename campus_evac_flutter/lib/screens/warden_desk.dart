@@ -62,7 +62,7 @@ class _WardenDeskState extends State<WardenDesk> {
   /// What the evacuee can be pointed to right now.
   List<Device> get _devices => [
     if (_view.step != MissionStep.secured && _view.step != MissionStep.evacuate)
-      for (final device in devicesIn(_view.missionRoom))
+      for (final device in devicesFor(_view.missionRoom))
         if (device.kind != DeviceKind.accessCard || !_view.cardTaken) device,
   ];
 
@@ -123,6 +123,11 @@ class _WardenDeskState extends State<WardenDesk> {
     widget.connection.act(InputType.mark, device);
   }
 
+  void _switchPower(PowerZone zone) {
+    playCue(Cue.press);
+    widget.connection.act(InputType.power, zone.name);
+  }
+
   void _authorize(String target) {
     playCue(Cue.scan);
     widget.connection.act(InputType.authorize, target);
@@ -132,19 +137,51 @@ class _WardenDeskState extends State<WardenDesk> {
   Widget build(BuildContext context) {
     if (widget.active) widget.campus.showCamera();
     final view = _view;
-    final plan = _Panel(
-      child: Center(
-        child: FloorPlan(
-          person: (x: view.evacueeX, z: view.evacueeZ, yaw: view.evacueeYaw),
-          smoke: {for (final room in RoomId.values) room: view.smokeAt(room)},
-          openDoors: view.doors,
-          focus: view.step == MissionStep.evacuate ? null : view.missionRoom,
-          wayOut: wayOutFrom(view.evacueeRoom),
-          devices: _devices,
-          marks: view.marks.toSet(),
-          onMark: _mark,
-        ),
+    final seen = view.evacueeRoom;
+    final map = Center(
+      child: FloorPlan(
+        level: view.level,
+        person: seen == null
+            ? null
+            : (
+                x: view.evacueeX!,
+                z: view.evacueeZ!,
+                floor: view.evacueeFloor!,
+                yaw: view.evacueeYaw!,
+              ),
+        dark: {
+          for (final room in RoomId.values)
+            if (!view.hasPower(room)) room,
+        },
+        smoke: {for (final room in RoomId.values) room: view.smokeAt(room)},
+        openDoors: view.doors,
+        focus: view.headingRoom,
+        // Finding the way is up to the warden once there are two floors.
+        wayOut: seen == null || view.level.hasBlackout
+            ? const []
+            : wayOutFrom(seen, view.level),
+        devices: _devices,
+        marks: view.marks.toSet(),
+        onMark: _mark,
       ),
+    );
+    final plan = _Panel(
+      child: view.level.hasBlackout
+          ? LayoutBuilder(
+              builder: (context, box) {
+                final power = _Power(view, onSwitch: _switchPower);
+                return box.hasBoundedHeight
+                    ? Column(
+                        spacing: 10,
+                        children: [
+                          Expanded(child: map),
+                          power,
+                        ],
+                      )
+                    : Column(spacing: 10, children: [map, power]);
+              },
+            )
+          : map,
     );
     final camera = _Camera(
       connection: widget.connection,
@@ -416,7 +453,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final free = view.doors.contains(DoorId.yardGate);
+    final free = view.doors.contains(DoorId.front);
     final late = view.clockRunning && view.secondsLeft < 60;
     final color = free ? Sign.bright : Sign.amber;
     final state = Container(
@@ -434,7 +471,7 @@ class _TopBar extends StatelessWidget {
             color: color,
             size: 20,
           ),
-          Text(free ? 'Gate open' : 'Lockdown', style: strong(17, color)),
+          Text(free ? 'Doors open' : 'Lockdown', style: strong(17, color)),
         ],
       ),
     );
@@ -548,6 +585,84 @@ class _Divider extends StatelessWidget {
   );
 }
 
+/// One switch for each part of the school. Only one can be on.
+class _Power extends StatelessWidget {
+  const _Power(this.view, {required this.onSwitch});
+
+  final GameView view;
+  final ValueChanged<PowerZone> onSwitch;
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = view.powerIn != null;
+    Widget button(PowerZone zone) {
+      final on = zone == view.zone;
+      final color = !on
+          ? Sign.muted
+          : waiting
+          ? Sign.amber
+          : Sign.bright;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          child: OutlinedButton.icon(
+            onPressed: () => onSwitch(zone),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: on ? Sign.raised : null,
+              foregroundColor: on ? color : Sign.text,
+              side: BorderSide(color: on ? color : Sign.line, width: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+              minimumSize: const Size(0, 44),
+              textStyle: strong(14.5),
+            ),
+            icon: Icon(on ? Icons.bolt : Icons.power_settings_new, size: 17),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                on && waiting ? 'Starting' : zone.label,
+                semanticsLabel: on
+                    ? '${zone.label} has power'
+                    : 'Power ${zone.label}',
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 7,
+      children: [
+        Text(
+          view.zone == null
+              ? 'The power is out. Light one part of the school:'
+              : 'Power for one part of the school',
+          style: view.zone == null
+              ? strong(15.5, Sign.amber)
+              : plain(14.5, Sign.muted),
+        ),
+        // The first floor above the ground floor, as on the plan.
+        Row(
+          spacing: 7,
+          children: [
+            button(PowerZone.firstWest),
+            button(PowerZone.firstEast),
+          ],
+        ),
+        Row(
+          spacing: 7,
+          children: [
+            button(PowerZone.groundWest),
+            button(PowerZone.groundEast),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// What the security camera sees in the evacuee's room: the same 3D campus, in
 /// the same state, drawn slowly and in grey.
 class _Camera extends StatelessWidget {
@@ -565,7 +680,9 @@ class _Camera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final room = connection.view!.evacueeRoom;
+    final seen = connection.view!.evacueeRoom;
+    // In the dark the picture stops, but it stays ready under the message.
+    final room = seen ?? RoomId.foyer;
     Widget label(List<Widget> children) => Container(
       margin: const EdgeInsets.all(9),
       padding: const EdgeInsets.fromLTRB(9, 6, 11, 4),
@@ -590,53 +707,63 @@ class _Camera extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            RepaintBoundary(
-              child: ColorFiltered(
-                colorFilter: _grey,
-                child: LayoutBuilder(
-                  builder: (context, box) => SceneView(
-                    campus.scene,
-                    pixelRatio: MediaQuery.devicePixelRatioOf(context),
-                    maxFrameRate: cameraFrameRate,
-                    onTick: (_, seconds) {
-                      final view = connection.view!;
-                      campus.update(
-                        seconds,
-                        view,
-                        room: view.evacueeRoom,
-                        throughCamera: true,
-                      );
-                    },
-                    cameraBuilder: (_) => campus.securityCamera(
-                      connection.view!.evacueeRoom,
-                      aspect: box.maxWidth / math.max(1, box.maxHeight),
-                    ),
-                    loadingBuilder: (context, progress) =>
-                        const _NoPicture('Camera starting'),
-                    errorBuilder: (context, error, retry) => const _NoPicture(
-                      'Camera offline. The plan still shows where they are.',
+            TickerMode(
+              enabled: seen != null,
+              child: RepaintBoundary(
+                child: ColorFiltered(
+                  colorFilter: _grey,
+                  child: LayoutBuilder(
+                    builder: (context, box) => SceneView(
+                      campus.scene,
+                      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                      maxFrameRate: cameraFrameRate,
+                      onTick: (_, seconds) {
+                        final view = connection.view!;
+                        campus.update(
+                          seconds,
+                          view,
+                          room: view.evacueeRoom ?? room,
+                          throughCamera: true,
+                        );
+                      },
+                      cameraBuilder: (_) => campus.securityCamera(
+                        connection.view!.evacueeRoom ?? room,
+                        aspect: box.maxWidth / math.max(1, box.maxHeight),
+                      ),
+                      loadingBuilder: (context, progress) =>
+                          const _NoPicture('Camera starting'),
+                      errorBuilder: (context, error, retry) => const _NoPicture(
+                        'Camera offline. The plan still shows where they are.',
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            Align(
-              alignment: Alignment.topLeft,
-              child: label([
-                const Icon(Icons.videocam, color: Sign.pale, size: 19),
-                Text(
-                  'Camera ${cameraIn(room).number}, ${room.label}',
-                  style: strong(16),
-                ),
-              ]),
-            ),
-            Align(
-              alignment: Alignment.topRight,
-              child: label([
-                const Icon(Icons.circle, color: Sign.bright, size: 11),
-                Text('Live', style: strong(15)),
-              ]),
-            ),
+            if (seen == null)
+              const _NoPicture(
+                'No picture: your partner is in the dark.\n'
+                'Ask where they are, then give that part power.',
+              )
+            else ...[
+              Align(
+                alignment: Alignment.topLeft,
+                child: label([
+                  const Icon(Icons.videocam, color: Sign.pale, size: 19),
+                  Text(
+                    'Camera ${cameraIn(room).number}, ${room.label}',
+                    style: strong(16),
+                  ),
+                ]),
+              ),
+              Align(
+                alignment: Alignment.topRight,
+                child: label([
+                  const Icon(Icons.circle, color: Sign.bright, size: 11),
+                  Text('Live', style: strong(15)),
+                ]),
+              ),
+            ],
           ],
         ),
       ),
@@ -651,6 +778,15 @@ class _NoPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Sign.night,
-    child: Center(child: Text(text, style: strong(16, Sign.muted))),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: strong(16, Sign.muted),
+        ),
+      ),
+    ),
   );
 }
