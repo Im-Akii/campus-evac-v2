@@ -76,6 +76,7 @@ class _EvacueeViewState extends State<EvacueeView> {
 
   /// Whether to take the mouse again after a screen or the messages needed it.
   bool _wantsMouse = false;
+  bool _couldWalk = false;
 
   /// Where a press on the view began, to tell a click from a drag.
   Offset? _pressedAt;
@@ -110,7 +111,11 @@ class _EvacueeViewState extends State<EvacueeView> {
       onPress: () {
         if (_canWalk) _use();
       },
-      onChange: _onMouseChange,
+      // It can arrive late, when a screen is open already.
+      onTaken: () {
+        if (!_canWalk) _mouse.release();
+      },
+      onLost: () => _wantsMouse = false,
     );
     widget.talk?.addListener(_shareMouse);
   }
@@ -132,22 +137,15 @@ class _EvacueeViewState extends State<EvacueeView> {
       !(widget.talk?.isOpen ?? false);
 
   /// Gives the mouse back while there is something to click on, and takes it
-  /// again afterwards.
+  /// again afterwards. Only a change counts: this runs with every view.
   void _shareMouse() {
-    if (!_canWalk) {
+    final canWalk = _canWalk;
+    if (canWalk == _couldWalk) return;
+    _couldWalk = canWalk;
+    if (!canWalk) {
       _mouse.release();
     } else if (_wantsMouse) {
       _mouse.take();
-    }
-  }
-
-  void _onMouseChange() {
-    if (_mouse.isHeld) {
-      // It can arrive late, when a screen is open already.
-      if (!_canWalk) _mouse.release();
-    } else if (_canWalk) {
-      // The player pressed Escape, or the browser said no.
-      _wantsMouse = false;
     }
   }
 

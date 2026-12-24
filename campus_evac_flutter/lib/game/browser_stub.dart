@@ -3,7 +3,8 @@ class HeldMouse {
   HeldMouse({
     required void Function(double dx, double dy) onMove,
     required void Function() onPress,
-    required void Function() onChange,
+    required void Function() onTaken,
+    required void Function() onLost,
   });
 
   bool get isHeld => false;

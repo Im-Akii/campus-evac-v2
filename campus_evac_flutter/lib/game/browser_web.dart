@@ -10,7 +10,8 @@ class HeldMouse {
   HeldMouse({
     required void Function(double dx, double dy) onMove,
     required void Function() onPress,
-    required void Function() onChange,
+    required this.onTaken,
+    required this.onLost,
   }) {
     _listen('mousemove', (event) {
       if (!isHeld) return;
@@ -25,11 +26,44 @@ class HeldMouse {
       event.preventDefault();
       if ((event as web.MouseEvent).button == 0) onPress();
     });
-    _listen('pointerlockchange', (_) => onChange());
-    _listen('pointerlockerror', (_) => onChange());
+    _listen('pointerlockchange', (_) => _onChange());
+    _listen('pointerlockerror', (_) {
+      _asked = false;
+      if (!isHeld) onLost();
+    });
   }
 
+  final void Function() onTaken;
+
+  /// The player pressed Escape, or the browser said no. Not called when the
+  /// game itself let go.
+  final void Function() onLost;
+
   final List<void Function()> _stop = [];
+
+  // The browser takes and lets go a moment after it was told to. Asking again
+  // in between would undo what the player just did.
+  bool _asked = false;
+  bool _lettingGo = false;
+
+  /// Whether to take it again once the browser has let go.
+  bool _again = false;
+
+  void _onChange() {
+    if (isHeld) {
+      _asked = false;
+      return onTaken();
+    }
+    final ours = _lettingGo;
+    final again = _again;
+    _lettingGo = false;
+    _again = false;
+    if (!ours) {
+      onLost();
+    } else if (again) {
+      take();
+    }
+  }
 
   void _listen(String type, void Function(web.Event event) handle) {
     final listener = handle.toJS;
@@ -42,14 +76,23 @@ class HeldMouse {
   /// The browser may say no, for example right after Escape. Then the mouse
   /// stays free and the next click asks again.
   void take() {
+    if (_lettingGo) {
+      _again = true;
+      return;
+    }
     final body = web.document.body;
-    if (isHeld || body == null || !_has(body, 'requestPointerLock')) return;
+    if (isHeld || _asked || body == null) return;
+    if (!_has(body, 'requestPointerLock')) return;
+    _asked = true;
     // Older browsers answer with an event only, not with a promise.
     _ignore(body.callMethod<JSAny?>('requestPointerLock'.toJS));
   }
 
   void release() {
-    if (isHeld) web.document.exitPointerLock();
+    _again = false;
+    if (!isHeld || _lettingGo) return;
+    _lettingGo = true;
+    web.document.exitPointerLock();
   }
 
   void dispose() {
