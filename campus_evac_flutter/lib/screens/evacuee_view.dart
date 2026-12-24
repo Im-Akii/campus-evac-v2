@@ -17,6 +17,7 @@ import '../game/walker.dart';
 import '../ui/guide_layer.dart';
 import '../ui/material.dart';
 import '../ui/theme.dart';
+import '../ui/torch.dart';
 import '../ui/touch.dart';
 import '../world/campus_scene.dart';
 import '../world/fixtures.dart' show faceOf;
@@ -56,6 +57,7 @@ class _EvacueeViewState extends State<EvacueeView> {
   late final Walker _walker = Walker(widget.connection);
   final ValueNotifier<GuideFrame?> _guide = ValueNotifier(null);
   final ValueNotifier<double> _promptHeight = ValueNotifier(0.7);
+  final ValueNotifier<double> _darkness = ValueNotifier(0);
 
   /// What the evacuee can use from where they stand.
   Device? _near;
@@ -124,8 +126,12 @@ class _EvacueeViewState extends State<EvacueeView> {
   void didUpdateWidget(EvacueeView old) {
     super.didUpdateWidget(old);
     // The incident is over, so there is nothing left to do on its screens.
-    final over = _view.step == MissionStep.secured;
-    if (over || _open?.room != _view.missionRoom) _open = null;
+    final open = _open;
+    final over =
+        _view.step == MissionStep.secured ||
+        // A screen goes black with the lights.
+        open != null && !_view.hasPower(open.room);
+    if (over || _open?.incident != _view.missionRoom) _open = null;
     _shareMouse();
   }
 
@@ -166,6 +172,7 @@ class _EvacueeViewState extends State<EvacueeView> {
     _mouse.dispose();
     _guide.dispose();
     _promptHeight.dispose();
+    _darkness.dispose();
     super.dispose();
   }
 
@@ -217,13 +224,16 @@ class _EvacueeViewState extends State<EvacueeView> {
         _walker.report();
         widget.connection.act(InputType.choose, _view.evacuee?.cardId);
       case DeviceKind.gateRelease:
-        _choose('Emergency gate');
+        _choose('Front doors');
       case DeviceKind.directory:
         _knowsRoutes = true;
         _openScreen(device);
       case DeviceKind.mailTerminal ||
           DeviceKind.computer ||
-          DeviceKind.badgeTerminal:
+          DeviceKind.badgeTerminal ||
+          DeviceKind.backupRack ||
+          DeviceKind.dutyBoard ||
+          DeviceKind.broadcastConsole:
         _openScreen(device);
     }
   }
@@ -248,10 +258,18 @@ class _EvacueeViewState extends State<EvacueeView> {
     }
 
     final view = _view;
-    final room = roomAt(_walker.x, _walker.z) ?? view.evacueeRoom;
+    final room =
+        roomAt(_walker.x, _walker.z, _walker.floor) ?? view.evacueeRoom!;
     _campus.update(seconds, view, room: room, throughCamera: false);
+    _darkness.value = (_campus.darkness * 50).round() / 50;
 
-    final near = deviceInFront(view, _walker.x, _walker.z, _walker.yaw);
+    final near = deviceInFront(
+      view,
+      _walker.x,
+      _walker.z,
+      _walker.yaw,
+      floor: _walker.floor,
+    );
     if (near != _near) setState(() => _near = near);
     final eye = _eye();
     if (near != null) {
@@ -259,7 +277,7 @@ class _EvacueeViewState extends State<EvacueeView> {
     }
     _guide.value = GuideFrame(
       eye,
-      _open != null ? const [] : _markers(view, room),
+      _open != null ? const [] : _markers(view),
       aiming: near != null,
     );
   }
@@ -267,6 +285,7 @@ class _EvacueeViewState extends State<EvacueeView> {
   PerspectiveCamera _eye() => _campus.eyeCamera(
     x: _walker.x,
     z: _walker.z,
+    floor: _walker.floor,
     yaw: _walker.yaw,
     pitch: _walker.pitch,
     walked: _walker.walked,
@@ -308,6 +327,11 @@ class _EvacueeViewState extends State<EvacueeView> {
     double keyed(double amount) => usable && !typing ? amount : 0;
     final pad = usable ? _pad : Offset.zero;
     _walker
+      // On the pad, all the way to the edge.
+      ..running =
+          keys.contains(PhysicalKeyboardKey.shiftLeft) ||
+          keys.contains(PhysicalKeyboardKey.shiftRight) ||
+          pad.distance > 0.99
       ..forward =
           keyed(
             axis(
@@ -332,7 +356,7 @@ class _EvacueeViewState extends State<EvacueeView> {
   }
 
   /// The warden's marks, and the way to go unless a mark is already there.
-  List<GuideMarker> _markers(GameView view, RoomId room) {
+  List<GuideMarker> _markers(GameView view) {
     GuideMarker marker(
       String label,
       double x,
@@ -350,11 +374,21 @@ class _EvacueeViewState extends State<EvacueeView> {
       );
     }
 
-    final way = waypointFor(view, room, knowsRoutes: _knowsRoutes);
+    final way = waypointFor(view, (
+      x: _walker.x,
+      z: _walker.z,
+      floor: _walker.floor,
+    ), knowsRoutes: _knowsRoutes);
     return [
       for (final id in view.marks)
         if (deviceById(id) case final device?)
-          marker(id, device.x, device.y + 0.5, device.z, mark: true),
+          marker(
+            id,
+            device.x,
+            roomById(device.room).bottom + device.y + 0.5,
+            device.z,
+            mark: true,
+          ),
       if (way != null &&
           !view.marks.contains(way.label) &&
           _near?.id != way.label)
@@ -406,6 +440,11 @@ class _EvacueeViewState extends State<EvacueeView> {
                   ),
                 ),
               ),
+            ),
+          ),
+          IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(painter: TorchPainter(_darkness)),
             ),
           ),
           IgnorePointer(

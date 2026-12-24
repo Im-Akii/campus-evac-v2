@@ -7,13 +7,38 @@ extension ReadView on GameView {
     for (final name in openDoors) DoorId.values.byName(name),
   };
 
-  /// The room the team is working on.
+  /// The incident the team is working on, named after its place.
   RoomId get missionRoom => RoomId.values.byName(mission);
 
-  /// The room the evacuee is in.
-  RoomId get evacueeRoom => roomAt(evacueeX, evacueeZ) ?? missionRoom;
+  /// The room the evacuee has to get to.
+  RoomId get headingRoom => RoomId.values.byName(heading);
 
-  Difficulty get level => Difficulty.values.byName(difficulty);
+  /// The room the evacuee is in, or null while the warden cannot see them.
+  RoomId? get evacueeRoom {
+    final (x, z, floor) = (evacueeX, evacueeZ, evacueeFloor);
+    if (x == null || z == null || floor == null) return null;
+    return roomAt(x, z, floor) ?? RoomId.foyer;
+  }
+
+  Level get level => Level.values.byName(levelName);
+
+  /// The zone the warden switched on, even if it takes a moment longer.
+  PowerZone? get zone => PowerZone.values.asNameMap()[poweredZone];
+
+  /// Whether the lights and terminals in [room] work.
+  bool hasPower(RoomId room) {
+    final needed = zoneOf(room);
+    return !level.hasBlackout ||
+        needed == null ||
+        (needed == zone && powerIn == null);
+  }
+
+  /// Whether an unlocked door stands open, or has to be pushed.
+  bool holdsOpen(Door door) => standsOpen(
+    door,
+    blackout: level.hasBlackout,
+    powered: powerIn == null ? zone : null,
+  );
 
   double smokeAt(RoomId room) => smokeByRoom[room.name] ?? 0;
 

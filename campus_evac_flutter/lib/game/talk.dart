@@ -3,6 +3,7 @@ import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter/foundation.dart';
 
 import 'game_connection.dart';
+import 'read_view.dart';
 
 /// The messages between two players who are not on a call or in one room. The
 /// game never listens: what they do not say out loud has to go through here.
@@ -93,7 +94,15 @@ List<String> _fromInside(GameView view, EvacueePanel panel) => [
       '${computer.id}: ${computer.activity}',
     for (final route in panel.routes ?? const <RouteTime>[])
       '${route.from} to ${route.to} takes ${route.seconds} s',
+    for (final drive in panel.drives ?? const <DriveClue>[])
+      '${drive.id}: ${drive.made}, '
+          '${drive.isComplete ? 'complete' : 'failed'}',
+    for (final row in panel.duties ?? const <DutyRow>[])
+      '${row.person}, ${row.job.toLowerCase()}: ${row.needs.join(', ')}',
+    for (final item in panel.announcements ?? const <AnnouncementClue>[])
+      '${item.id}: ${item.person}, number ${item.phone}',
   ],
+  if (view.level.hasBlackout) ...['Which way?', 'I need light here'],
   if (view.step == MissionStep.investigate) 'What should I look for?',
 ];
 
@@ -108,6 +117,17 @@ List<String> _fromTheDesk(GameView view, WardenPanel panel) => [
   for (final row in panel.traffic ?? const <TrafficRow>[])
     '${row.id} sends ${row.megabytes} MB/s',
   ..._sightings(panel.sightings ?? const []),
+  if (panel.attackBegan case final time?) 'The attack began at $time',
+  for (final row in panel.accounts ?? const <AccountRow>[])
+    '${row.person} may use ${row.allowed.join(', ')}',
+  for (final row in panel.contacts ?? const <StaffContact>[])
+    '${row.person}: number ${row.phone}, '
+        '${row.isOnDuty ? 'on duty' : 'off duty'}',
+  if (view.level.hasBlackout) ...[
+    'Where are you?',
+    'Take the west stairs',
+    'Take the east stairs',
+  ],
   if (view.step == MissionStep.investigate) 'What do you see?',
 ];
 

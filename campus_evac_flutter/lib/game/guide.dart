@@ -13,25 +13,47 @@ typedef Waypoint = ({String label, double x, double y, double z});
 /// which computer to look at is for the warden to say.
 Waypoint? waypointFor(
   GameView view,
-  RoomId at, {
+  Spot at, {
   required bool knowsRoutes,
 }) {
   if (!view.isPlaying) return null;
-  final mission = view.missionRoom;
-  final target = view.step == MissionStep.secured && mission != RoomId.yard
-      ? RoomId.values[mission.index + 1]
-      : mission;
-  final door = doorTowards(at, target);
+  final target = view.headingRoom;
+  final here = roomAt(at.x, at.z, at.floor) ?? RoomId.foyer;
+  // In the blackout, finding a way round the smoke is what the warden is for.
+  // Only a door that is right here gets a marker.
+  if (view.level.hasBlackout &&
+      here != target &&
+      view.step != MissionStep.evacuate &&
+      !doorsOf[target]!.any((door) => door.joins(here))) {
+    return null;
+  }
+  final door = doorTowards(
+    here,
+    target,
+    usable: view.level.uses,
+    x: at.x,
+    z: at.z,
+  );
   if (door != null) {
-    return (label: target.label, x: door.x, y: 2.1, z: door.z);
+    return (
+      label: target.label,
+      x: door.x,
+      y: door.bottom + 2.1,
+      z: door.z,
+    );
   }
 
   Waypoint device(DeviceKind kind) {
     final device = deviceOf(kind);
-    return (label: device.id, x: device.x, y: device.y + 0.45, z: device.z);
+    return (
+      label: device.id,
+      x: device.x,
+      y: roomById(device.room).bottom + device.y + 0.45,
+      z: device.z,
+    );
   }
 
-  return switch ((view.step, mission)) {
+  return switch ((view.step, view.missionRoom)) {
     (MissionStep.takeCard, _) => device(DeviceKind.accessCard),
     (MissionStep.evacuate, _) => (
       label: 'Assembly point',
@@ -47,13 +69,28 @@ Waypoint? waypointFor(
       knowsRoutes ? DeviceKind.badgeTerminal : DeviceKind.directory,
     ),
     (MissionStep.investigate, RoomId.yard) => device(DeviceKind.gateRelease),
+    (MissionStep.investigate, RoomId.serverRoom) => device(
+      DeviceKind.backupRack,
+    ),
+    (MissionStep.investigate, RoomId.staffRoom) => device(
+      DeviceKind.dutyBoard,
+    ),
+    (MissionStep.investigate, RoomId.broadcast) => device(
+      DeviceKind.broadcastConsole,
+    ),
     _ => null,
   };
 }
 
 /// The device the evacuee is close to and looking at, if it has a use in the
 /// room being worked on.
-Device? deviceInFront(GameView view, double x, double z, double yaw) {
+Device? deviceInFront(
+  GameView view,
+  double x,
+  double z,
+  double yaw, {
+  int floor = 0,
+}) {
   if (!view.isPlaying ||
       view.step == MissionStep.secured ||
       view.step == MissionStep.evacuate) {
@@ -61,9 +98,9 @@ Device? deviceInFront(GameView view, double x, double z, double yaw) {
   }
   Device? best;
   var bestScore = double.infinity;
-  for (final device in devicesIn(view.missionRoom)) {
+  for (final device in devicesFor(view.missionRoom)) {
     if (device.kind == DeviceKind.accessCard && view.cardTaken) continue;
-    if (!canUse(device, x, z)) continue;
+    if (!canUse(device, x, z, floor: floor)) continue;
     final dx = device.x - x;
     final dz = device.z - z;
     final distance = math.sqrt(dx * dx + dz * dz);
@@ -82,26 +119,48 @@ Device? deviceInFront(GameView view, double x, double z, double yaw) {
 
 /// What happens when the evacuee uses [device], and whether it does anything
 /// at this point.
-({String label, bool ready}) promptFor(GameView view, Device device) =>
-    switch (device.kind) {
-      DeviceKind.accessCard => (label: 'Pick up the access card', ready: true),
-      DeviceKind.cardReader => switch (view.step) {
-        MissionStep.takeCard => (
-          label: 'Needs the access card from the desk',
-          ready: false,
+({String label, bool ready}) promptFor(
+  GameView view,
+  Device device,
+) => !view.hasPower(device.room)
+    ? (label: 'No power here. Ask your warden for light', ready: false)
+    : switch (device.kind) {
+        DeviceKind.accessCard => (
+          label: 'Pick up the access card',
+          ready: true,
         ),
-        MissionStep.investigate => (label: 'Scan the access card', ready: true),
-        _ => (label: 'Card scanned. Tell your warden', ready: false),
-      },
-      DeviceKind.mailTerminal => (label: 'Open the mail terminal', ready: true),
-      DeviceKind.computer => (label: 'Inspect ${device.id}', ready: true),
-      DeviceKind.directory => (label: 'Read the directory', ready: true),
-      DeviceKind.badgeTerminal => (
-        label: 'Open the badge terminal',
-        ready: true,
-      ),
-      DeviceKind.gateRelease =>
-        view.step == MissionStep.investigate
-            ? (label: 'Request the emergency gate', ready: true)
-            : (label: 'Requested. Tell your warden', ready: false),
-    };
+        DeviceKind.cardReader => switch (view.step) {
+          MissionStep.takeCard => (
+            label: 'Needs the access card from the desk',
+            ready: false,
+          ),
+          MissionStep.investigate => (
+            label: 'Scan the access card',
+            ready: true,
+          ),
+          _ => (label: 'Card scanned. Tell your warden', ready: false),
+        },
+        DeviceKind.mailTerminal => (
+          label: 'Open the mail terminal',
+          ready: true,
+        ),
+        DeviceKind.computer => (label: 'Inspect ${device.id}', ready: true),
+        DeviceKind.directory => (label: 'Read the directory', ready: true),
+        DeviceKind.badgeTerminal => (
+          label: 'Open the badge terminal',
+          ready: true,
+        ),
+        DeviceKind.backupRack => (
+          label: 'Check the backup drives',
+          ready: true,
+        ),
+        DeviceKind.dutyBoard => (label: 'Read the duty board', ready: true),
+        DeviceKind.broadcastConsole => (
+          label: 'Open the broadcast console',
+          ready: true,
+        ),
+        DeviceKind.gateRelease =>
+          view.step == MissionStep.investigate
+              ? (label: 'Request release of the front doors', ready: true)
+              : (label: 'Requested. Tell your warden', ready: false),
+      };

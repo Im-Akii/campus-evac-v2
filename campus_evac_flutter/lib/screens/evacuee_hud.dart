@@ -75,7 +75,7 @@ class EvacueeHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inSmoke = view.smokeAt(view.evacueeRoom) > breathableSmoke;
+    final inSmoke = view.smokeAt(view.evacueeRoom!) > breathableSmoke;
     final lowAir = view.air < 30;
     final prompt = this.prompt;
     final size = MediaQuery.sizeOf(context);
@@ -172,7 +172,7 @@ class EvacueeHud extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     spacing: 8,
                     children: [
-                      _Progress(view.roomsSecured),
+                      _Progress(view.roomsSecured, of: view.level.incidents),
                       if (small)
                         hintAndSound
                       else if (!wide)
@@ -240,16 +240,17 @@ class EvacueeHud extends StatelessWidget {
   }
 }
 
-/// How many of the three rooms are done.
+/// How many of the rooms are done.
 class _Progress extends StatelessWidget {
-  const _Progress(this.secured);
+  const _Progress(this.secured, {required this.of});
   final int secured;
+  final int of;
 
   @override
   Widget build(BuildContext context) => Plate(
     child: Text.rich(
       TextSpan(
-        text: '$secured / 3',
+        text: '$secured / $of',
         style: strong(22, Sign.bright),
         children: [TextSpan(text: '  secured', style: strong(18))],
       ),
@@ -428,12 +429,20 @@ class _Controls extends StatelessWidget {
         runSpacing: 8,
         children: usesTouch.value
             ? [
-                ?entry(Control.walk, finger(Icons.gamepad), 'Pad to walk'),
+                ?entry(
+                  Control.walk,
+                  finger(Icons.gamepad),
+                  'Pad to walk, edge to run',
+                ),
                 ?entry(Control.look, finger(Icons.swipe), 'Swipe to look'),
                 ?entry(Control.use, finger(Icons.touch_app), 'Tap to use'),
               ]
             : [
-                ?entry(Control.walk, keys(['W', 'A', 'S', 'D']), 'to walk'),
+                ?entry(
+                  Control.walk,
+                  keys(['W', 'A', 'S', 'D']),
+                  'to walk, Shift to run',
+                ),
                 ?entry(
                   Control.look,
                   finger(Icons.mouse),
