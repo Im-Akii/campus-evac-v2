@@ -81,6 +81,13 @@ air only count for a team that gets out. Grades: S from 900, A from 800, B from
 The lockdown is made up for the game. Doors in real buildings must always open
 for people who need to get out.
 
+## More about it
+
+- [Game rules](docs/GAMERULES.md): the puzzles and every number in the game
+- [Architecture](docs/ARCHITECTURE.md): how it works inside, and where to change what
+- [Tech stack](docs/TECHSTACK.md): versions, commands, and what is not used
+- [Build plan](docs/BUILDPLAN.md): what is done, what is left, what was decided
+
 ## Packages
 
 | Package | What it holds |
@@ -161,8 +168,8 @@ from `campus_evac_server`:
     serverpod cloud deploy
 
 Sign in once per computer. Every deploy rebuilds the web app first, using the
-step in `scloud.yaml`. The project has no database, because the game does not
-use one.
+step in `scloud.yaml`. The game uses no database. If the cloud project has one
+attached, the server leaves it alone.
 
 To see what would be uploaded without deploying, add `--wet-run --show-files`.
 `web/app` must be in that list, with its `flutter_scene_generated` files: they

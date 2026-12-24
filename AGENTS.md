@@ -39,4 +39,22 @@ If the user asks you to test the app:
 
 The app is launched from `campus_evac_flutter/lib/driver.dart`, which starts the Flutter driver extension with text entry emulation turned off so the app stays usable by hand. To let the driver type, set `enableTextEntryEmulation: true` there and `hot_restart` the app.
 
-IMPORTANT: After building the first version of the app, update this AGENTS.md file with information about the app we're building. KEEP the info about the MCP server and the checklist. Remove this paragraph.
+## The app we are building
+
+Campus Evac 2.0 is a two-player co-op escape game that runs in the browser. An evacuee walks through a 3D campus, a warden helps from the security desk, and neither can open a door alone.
+
+Read these before changing anything. Do not answer questions about the project from memory: look it up here, then in the code.
+
+- [README.md](README.md): how to play, run, test and deploy it.
+- [docs/BUILDPLAN.md](docs/BUILDPLAN.md): what is done, what is left, what was decided, and what nobody has checked yet.
+- [docs/TECHSTACK.md](docs/TECHSTACK.md): exact versions, commands, and what is not used.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works inside, and which file to change for what.
+- [docs/GAMERULES.md](docs/GAMERULES.md): the rooms, the puzzles and every number in the game.
+
+Rules for this project:
+
+- If a document and the code disagree, the code is right. Fix the document in the same commit.
+- Say that something works only after seeing it work, and say how it was checked. If it was not checked, say that.
+- Never send a player the other player's clues or the answer.
+- No database, Redis, Docker, accounts or asset files.
+- Keep keys and passwords out of git.
