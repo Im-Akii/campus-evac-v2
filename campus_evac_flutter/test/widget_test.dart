@@ -5,6 +5,7 @@ import 'package:campus_evac/screens/evidence.dart';
 import 'package:campus_evac/screens/lobby_view.dart';
 import 'package:campus_evac/screens/result_view.dart';
 import 'package:campus_evac/screens/terminal.dart';
+import 'package:campus_evac/ui/blackout_panel.dart';
 import 'package:campus_evac/ui/floor_plan.dart';
 import 'package:campus_evac/ui/material.dart';
 import 'package:campus_evac/ui/panels.dart';
@@ -474,7 +475,7 @@ void main() {
       expect(find.text('Off duty'), findsOneWidget);
     });
 
-    testWidgets('the plan has two floors, and shows nobody in the dark', (
+    testWidgets('the plan has two floors, with the way by the stairs', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -485,7 +486,13 @@ void main() {
             alignment: Alignment.topLeft,
             child: FloorPlan(
               level: Level.blackout,
-              person: null,
+              person: (x: 0, z: 3, floor: 0, yaw: 0),
+              wayOut: wayFrom(
+                RoomId.foyer,
+                to: RoomId.staffRoom,
+                level: Level.blackout,
+                stairs: RoomId.westStairs,
+              ),
               smoke: const {RoomId.eastStairs: 0.7, RoomId.upperEast: 0.3},
               openDoors: DoorId.values.toSet(),
               dark: const {RoomId.library, RoomId.staffRoom},
@@ -497,7 +504,7 @@ void main() {
           size: size,
         );
         expect(
-          find.bySemanticsLabel(RegExp('somewhere in the dark')),
+          find.bySemanticsLabel(RegExp('in the Main Hall')),
           findsOneWidget,
         );
         // Upstairs is drawn above the ground floor.
@@ -506,6 +513,47 @@ void main() {
         expect(find.text('Duty board'), findsOneWidget);
       }
       semantics.dispose();
+    });
+
+    testWidgets('the blackout panel asks for light, and for safe stairs', (
+      tester,
+    ) async {
+      final done = <String>[];
+      Future<void> panel(GameView view) => show(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: BlackoutPanel(
+            view,
+            onPower: (zone) => done.add(zone.name),
+            onStairs: (stairs) => done.add(stairs.name),
+          ),
+        ),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      final view = gameView(
+        role: PlayerRole.warden,
+        level: Level.blackout,
+        mission: RoomId.staffRoom,
+      ).copyWith(smokeByRoom: {'eastStairs': 0.8});
+      await panel(view);
+      expect(find.textContaining('Switch on First West'), findsOneWidget);
+      expect(find.text('East Stairs, smoke 80%'), findsOneWidget);
+      await tester.tap(find.text('West Stairs, clear'));
+      await tester.tap(find.text('First West'));
+      expect(done, ['westStairs', 'firstWest']);
+
+      // Upstairs, with light, there is nothing left to ask.
+      await panel(
+        view.copyWith(
+          evacueeFloor: 1,
+          stairs: 'westStairs',
+          poweredZone: PowerZone.firstWest.name,
+        ),
+      );
+      expect(find.textContaining('Stairs'), findsNothing);
+      expect(find.textContaining('Switch on'), findsNothing);
     });
 
     testWidgets('the title keeps clear of the progress on a phone', (
@@ -541,7 +589,7 @@ void main() {
           smoke: const {RoomId.library: 0.6},
           openDoors: const {DoorId.hallWest, DoorId.library},
           focus: RoomId.lab,
-          wayOut: wayOutFrom(RoomId.lab),
+          wayOut: wayFrom(RoomId.lab),
           devices: devicesFor(RoomId.lab).toList(),
           marks: const {'PC-01'},
           onMark: marked.add,

@@ -271,25 +271,23 @@ class CampusScene {
       value.visible = view.marks.contains(key);
     }
     _assembly.update(seconds, _time, open: free);
-    final seen = throughCamera && view.evacueeRoom != null;
-    _person.node.visible = seen;
-    if (seen) {
+    _person.node.visible = throughCamera;
+    if (throughCamera) {
       _person.update(
         seconds,
-        x: view.evacueeX!,
-        z: view.evacueeZ!,
-        floor: view.evacueeFloor!,
-        yaw: view.evacueeYaw!,
+        x: view.evacueeX,
+        z: view.evacueeZ,
+        floor: view.evacueeFloor,
+        yaw: view.evacueeYaw,
       );
     }
   }
 
   /// Whether the evacuee is close enough to push [door] open.
   bool _isAt(Door door, GameView view) {
-    final (x, z) = (view.evacueeX, view.evacueeZ);
-    if (x == null || z == null || view.evacueeFloor != door.floor) return false;
-    final dx = x - door.x;
-    final dz = z - door.z;
+    if (view.evacueeFloor != door.floor) return false;
+    final dx = view.evacueeX - door.x;
+    final dz = view.evacueeZ - door.z;
     return dx * dx + dz * dz < 2.6 * 2.6;
   }
 

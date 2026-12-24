@@ -75,7 +75,7 @@ class EvacueeHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inSmoke = view.smokeAt(view.evacueeRoom!) > breathableSmoke;
+    final inSmoke = view.smokeAt(view.evacueeRoom) > breathableSmoke;
     final lowAir = view.air < 30;
     final prompt = this.prompt;
     final size = MediaQuery.sizeOf(context);

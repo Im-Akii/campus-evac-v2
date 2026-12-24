@@ -93,9 +93,7 @@ class FloorPlan extends StatelessWidget {
   });
 
   final Level level;
-
-  /// Null while nobody knows where they are.
-  final Pose? person;
+  final Pose person;
   final Map<RoomId, double> smoke;
   final Set<DoorId> openDoors;
 
@@ -121,10 +119,7 @@ class FloorPlan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final layout = PlanLayout.of(level);
-    final person = this.person;
-    final at = person == null
-        ? 'somewhere in the dark'
-        : 'in the ${roomAt(person.x, person.z, person.floor)?.label ?? 'doorway'}';
+    final at = roomAt(person.x, person.z, person.floor)?.label ?? 'doorway';
     return AspectRatio(
       aspectRatio: layout.width / layout.height,
       child: LayoutBuilder(
@@ -134,7 +129,7 @@ class FloorPlan extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: Semantics(
-                  label: 'Floor plan. The evacuee is $at.',
+                  label: 'Floor plan. The evacuee is in the $at.',
                   child: RepaintBoundary(
                     child: CustomPaint(
                       painter: _BuildingPainter(
@@ -172,20 +167,19 @@ class FloorPlan extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (person != null)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: RepaintBoundary(
-                      child: TweenAnimationBuilder(
-                        tween: _PoseTween(end: person),
-                        duration: glide,
-                        builder: (context, pose, _) => CustomPaint(
-                          painter: _PersonPainter(layout, scale, pose, wayOut),
-                        ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: TweenAnimationBuilder(
+                      tween: _PoseTween(end: person),
+                      duration: glide,
+                      builder: (context, pose, _) => CustomPaint(
+                        painter: _PersonPainter(layout, scale, pose, wayOut),
                       ),
                     ),
                   ),
                 ),
+              ),
               // Beside the courtyard there is an empty corner for it.
               if (legend)
                 Positioned(
@@ -207,11 +201,23 @@ class FloorPlan extends StatelessWidget {
   }
 }
 
-/// The way out from [from]: along the middle of the corridors and halls, and
-/// through the doors.
-List<Spot> wayOutFrom(RoomId from, [Level level = Level.lockdown]) {
+/// The way from one room to another, or out: along the middle of the corridors
+/// and halls, and through the doors. With [stairs], by that staircase.
+List<Spot> wayFrom(
+  RoomId from, {
+  RoomId to = RoomId.yard,
+  Level level = Level.lockdown,
+  RoomId? stairs,
+}) {
   final way = <Spot>[];
-  final route = routeBetween(from, RoomId.yard, usable: level.uses) ?? const [];
+  final route =
+      routeBetween(
+        from,
+        to,
+        usable: (door) =>
+            level.uses(door) && isByStairs(door, stairs, from: from),
+      ) ??
+      const [];
   var room = from;
   void add(double x, double z, int floor) =>
       way.add((x: x, z: z, floor: floor));
@@ -229,7 +235,7 @@ List<Spot> wayOutFrom(RoomId from, [Level level = Level.lockdown]) {
     add(door.x, door.z, door.floor);
     room = door.across(room);
   }
-  add(assemblyX, assemblyZ, 0);
+  if (to == RoomId.yard) add(assemblyX, assemblyZ, 0);
   return way;
 }
 
@@ -376,7 +382,7 @@ class _Legend extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             entry(Icons.navigation, Sign.bright, 'Evacuee'),
-            entry(Icons.more_horiz, Sign.bright, 'Way out'),
+            entry(Icons.more_horiz, Sign.bright, 'The way'),
             entry(Icons.cloud, const Color(0xFF9BA8A1), 'Smoke'),
           ],
         ),
@@ -721,10 +727,10 @@ class _PersonPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final here = layout.at(pose.x, pose.z, pose.floor) * scale;
     if (wayOut.isNotEmpty) {
-      _drawWayOut(canvas, [
-        here,
+      _drawWay(canvas, [
+        (here, pose.floor),
         for (final corner in wayOut)
-          layout.at(corner.x, corner.z, corner.floor) * scale,
+          (layout.at(corner.x, corner.z, corner.floor) * scale, corner.floor),
       ]);
     }
     final radius = math.max(9.0, 0.66 * scale);
@@ -738,7 +744,7 @@ class _PersonPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _drawWayOut(Canvas canvas, List<Offset> points) {
+  void _drawWay(Canvas canvas, List<(Offset, int)> corners) {
     final paint = Paint()
       ..color = Sign.bright.withValues(alpha: 0.75)
       ..strokeWidth = math.max(2, 0.16 * scale)
@@ -746,15 +752,18 @@ class _PersonPainter extends CustomPainter {
     final dash = 0.5 * scale;
     // Starts beside the marker, not under it.
     var next = 1.3 * scale;
-    for (var i = 1; i < points.length; i++) {
-      final leg = points[i] - points[i - 1];
+    for (var i = 1; i < corners.length; i++) {
+      final (from, floor) = corners[i - 1];
+      final (to, toFloor) = corners[i];
+      final leg = to - from;
       final length = leg.distance;
-      if (length == 0) continue;
+      // From one floor to the other there is nothing to draw on the plan.
+      if (length == 0 || floor != toFloor) continue;
       final way = leg / length;
       while (next < length) {
         canvas.drawLine(
-          points[i - 1] + way * next,
-          points[i - 1] + way * math.min(next + dash, length),
+          from + way * next,
+          from + way * math.min(next + dash, length),
           paint,
         );
         next += dash * 1.9;

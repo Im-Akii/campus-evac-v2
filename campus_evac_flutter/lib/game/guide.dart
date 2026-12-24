@@ -9,7 +9,7 @@ import 'read_view.dart';
 typedef Waypoint = ({String label, double x, double y, double z});
 
 /// Where the evacuee should go next, or null when the next thing to do is to
-/// talk. In the computer lab that is always the case once they are inside:
+/// talk. That is so before the warden has chosen the stairs. In the computer lab that is always the case once they are inside:
 /// which computer to look at is for the warden to say.
 Waypoint? waypointFor(
   GameView view,
@@ -19,24 +19,21 @@ Waypoint? waypointFor(
   if (!view.isPlaying) return null;
   final target = view.headingRoom;
   final here = roomAt(at.x, at.z, at.floor) ?? RoomId.foyer;
-  // In the blackout, finding a way round the smoke is what the warden is for.
-  // Only a door that is right here gets a marker.
-  if (view.level.hasBlackout &&
-      here != target &&
-      view.step != MissionStep.evacuate &&
-      !doorsOf[target]!.any((door) => door.joins(here))) {
-    return null;
-  }
+  final changesFloor = roomById(target).floor != at.floor;
+  final stairs = view.safeStairs;
+  // Which stairs are safe is for the warden to say.
+  if (changesFloor && stairs == null) return null;
   final door = doorTowards(
     here,
     target,
-    usable: view.level.uses,
+    usable: (door) =>
+        view.level.uses(door) && isByStairs(door, stairs, from: here),
     x: at.x,
     z: at.z,
   );
   if (door != null) {
     return (
-      label: target.label,
+      label: changesFloor && !here.isStairs ? stairs!.label : target.label,
       x: door.x,
       y: door.bottom + 2.1,
       z: door.z,

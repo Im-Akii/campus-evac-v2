@@ -13,12 +13,16 @@ extension ReadView on GameView {
   /// The room the evacuee has to get to.
   RoomId get headingRoom => RoomId.values.byName(heading);
 
-  /// The room the evacuee is in, or null while the warden cannot see them.
-  RoomId? get evacueeRoom {
-    final (x, z, floor) = (evacueeX, evacueeZ, evacueeFloor);
-    if (x == null || z == null || floor == null) return null;
-    return roomAt(x, z, floor) ?? RoomId.foyer;
-  }
+  /// The room the evacuee is in.
+  RoomId get evacueeRoom =>
+      roomAt(evacueeX, evacueeZ, evacueeFloor) ?? RoomId.foyer;
+
+  /// The staircase the warden sends the evacuee to, once they have chosen.
+  RoomId? get safeStairs => RoomId.values.asNameMap()[stairs];
+
+  /// Whether the way there leads up or down the stairs.
+  bool get changesFloor =>
+      level.hasBlackout && roomById(headingRoom).floor != evacueeFloor;
 
   Level get level => Level.values.byName(levelName);
 

@@ -9,6 +9,7 @@ import '../game/game_connection.dart';
 import '../game/read_view.dart';
 import '../game/sound.dart';
 import '../game/talk.dart';
+import '../ui/blackout_panel.dart';
 import '../ui/floor_plan.dart';
 import '../ui/material.dart';
 import '../ui/phone_size.dart';
@@ -128,27 +129,50 @@ class _WardenDeskState extends State<WardenDesk> {
     widget.connection.act(InputType.power, zone.name);
   }
 
+  void _chooseStairs(RoomId stairs) {
+    playCue(Cue.press);
+    widget.connection.act(InputType.stairs, stairs.name);
+  }
+
   void _authorize(String target) {
     playCue(Cue.scan);
     widget.connection.act(InputType.authorize, target);
+  }
+
+  Widget _blackoutPanel(GameView view) => BlackoutPanel(
+    view,
+    onPower: _switchPower,
+    onStairs: _chooseStairs,
+  );
+
+  /// What the plan shows as the way: out of the school on the first level, and
+  /// to the next place on the others, once the stairs are chosen.
+  static List<Spot> _way(GameView view) {
+    if (!view.level.hasBlackout || view.step == MissionStep.evacuate) {
+      return wayFrom(view.evacueeRoom, level: view.level);
+    }
+    if (view.changesFloor && view.safeStairs == null) return const [];
+    return wayFrom(
+      view.evacueeRoom,
+      to: view.headingRoom,
+      level: view.level,
+      stairs: view.safeStairs,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.active) widget.campus.showCamera();
     final view = _view;
-    final seen = view.evacueeRoom;
     final map = Center(
       child: FloorPlan(
         level: view.level,
-        person: seen == null
-            ? null
-            : (
-                x: view.evacueeX!,
-                z: view.evacueeZ!,
-                floor: view.evacueeFloor!,
-                yaw: view.evacueeYaw!,
-              ),
+        person: (
+          x: view.evacueeX,
+          z: view.evacueeZ,
+          floor: view.evacueeFloor,
+          yaw: view.evacueeYaw,
+        ),
         dark: {
           for (final room in RoomId.values)
             if (!view.hasPower(room)) room,
@@ -156,10 +180,7 @@ class _WardenDeskState extends State<WardenDesk> {
         smoke: {for (final room in RoomId.values) room: view.smokeAt(room)},
         openDoors: view.doors,
         focus: view.headingRoom,
-        // Finding the way is up to the warden once there are two floors.
-        wayOut: seen == null || view.level.hasBlackout
-            ? const []
-            : wayOutFrom(seen, view.level),
+        wayOut: _way(view),
         devices: _devices,
         marks: view.marks.toSet(),
         onMark: _mark,
@@ -169,7 +190,7 @@ class _WardenDeskState extends State<WardenDesk> {
       child: view.level.hasBlackout
           ? LayoutBuilder(
               builder: (context, box) {
-                final power = _Power(view, onSwitch: _switchPower);
+                final power = _blackoutPanel(view);
                 return box.hasBoundedHeight
                     ? Column(
                         spacing: 10,
@@ -236,10 +257,7 @@ class _WardenDeskState extends State<WardenDesk> {
                                   Flexible(child: incident),
                                   _Panel(
                                     padding: const EdgeInsets.all(10),
-                                    child: _Power(
-                                      view,
-                                      onSwitch: _switchPower,
-                                    ),
+                                    child: _blackoutPanel(view),
                                   ),
                                 ],
                               )
@@ -603,84 +621,6 @@ class _Divider extends StatelessWidget {
   );
 }
 
-/// One switch for each part of the school. Only one can be on.
-class _Power extends StatelessWidget {
-  const _Power(this.view, {required this.onSwitch});
-
-  final GameView view;
-  final ValueChanged<PowerZone> onSwitch;
-
-  @override
-  Widget build(BuildContext context) {
-    final waiting = view.powerIn != null;
-    Widget button(PowerZone zone) {
-      final on = zone == view.zone;
-      final color = !on
-          ? Sign.muted
-          : waiting
-          ? Sign.amber
-          : Sign.bright;
-      return Expanded(
-        child: Semantics(
-          selected: on,
-          child: OutlinedButton.icon(
-            onPressed: () => onSwitch(zone),
-            style: OutlinedButton.styleFrom(
-              backgroundColor: on ? Sign.raised : null,
-              foregroundColor: on ? color : Sign.text,
-              side: BorderSide(color: on ? color : Sign.line, width: 1.5),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-              minimumSize: const Size(0, 44),
-              textStyle: strong(14.5),
-            ),
-            icon: Icon(on ? Icons.bolt : Icons.power_settings_new, size: 17),
-            label: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                on && waiting ? 'Starting' : zone.label,
-                semanticsLabel: on
-                    ? '${zone.label} has power'
-                    : 'Power ${zone.label}',
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      spacing: 7,
-      children: [
-        Text(
-          view.zone == null
-              ? 'The power is out. Light one part of the school:'
-              : 'Power for one part of the school',
-          style: view.zone == null
-              ? strong(15.5, Sign.amber)
-              : plain(14.5, Sign.muted),
-        ),
-        // The first floor above the ground floor, as on the plan.
-        Row(
-          spacing: 7,
-          children: [
-            button(PowerZone.firstWest),
-            button(PowerZone.firstEast),
-          ],
-        ),
-        Row(
-          spacing: 7,
-          children: [
-            button(PowerZone.groundWest),
-            button(PowerZone.groundEast),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 /// What the security camera sees in the evacuee's room: the same 3D campus, in
 /// the same state, drawn slowly and in grey.
 class _Camera extends StatelessWidget {
@@ -698,9 +638,9 @@ class _Camera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final seen = connection.view!.evacueeRoom;
+    final room = connection.view!.evacueeRoom;
     // In the dark the picture stops, but it stays ready under the message.
-    final room = seen ?? RoomId.foyer;
+    final isLit = connection.view!.hasPower(room);
     Widget label(List<Widget> children) => Container(
       margin: const EdgeInsets.all(9),
       padding: const EdgeInsets.fromLTRB(9, 6, 11, 4),
@@ -726,7 +666,7 @@ class _Camera extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             TickerMode(
-              enabled: seen != null,
+              enabled: isLit,
               child: RepaintBoundary(
                 child: ColorFiltered(
                   colorFilter: _grey,
@@ -740,12 +680,12 @@ class _Camera extends StatelessWidget {
                         campus.update(
                           seconds,
                           view,
-                          room: view.evacueeRoom ?? room,
+                          room: view.evacueeRoom,
                           throughCamera: true,
                         );
                       },
                       cameraBuilder: (_) => campus.securityCamera(
-                        connection.view!.evacueeRoom ?? room,
+                        connection.view!.evacueeRoom,
                         aspect: box.maxWidth / math.max(1, box.maxHeight),
                       ),
                       loadingBuilder: (context, progress) =>
@@ -758,10 +698,10 @@ class _Camera extends StatelessWidget {
                 ),
               ),
             ),
-            if (seen == null)
-              const _NoPicture(
-                'No picture: your partner is in the dark.\n'
-                'Ask where they are, then give that part power.',
+            if (!isLit)
+              _NoPicture(
+                'No picture: the ${room.label} is dark.\n'
+                'The plan still shows where your partner is.',
               )
             else ...[
               Align(

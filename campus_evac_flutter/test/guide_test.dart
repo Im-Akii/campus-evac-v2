@@ -53,9 +53,12 @@ void main() {
     );
   });
 
-  test('in the blackout only a door that is right here is pointed out', () {
-    String? way(RoomId at) => waypointFor(
-      gameView(level: Level.blackout, mission: RoomId.serverRoom),
+  test('in the blackout the way upstairs waits for the warden', () {
+    String? way(RoomId at, {RoomId? stairs}) => waypointFor(
+      gameView(
+        level: Level.blackout,
+        mission: RoomId.serverRoom,
+      ).copyWith(stairs: stairs?.name),
       (
         x: roomById(at).bounds.centerX,
         z: roomById(at).bounds.centerZ,
@@ -64,7 +67,10 @@ void main() {
       knowsRoutes: false,
     )?.label;
     expect(way(RoomId.foyer), isNull);
-    expect(way(RoomId.upperWest), isNull);
+    expect(way(RoomId.foyer, stairs: RoomId.westStairs), 'West Stairs');
+    expect(way(RoomId.library, stairs: RoomId.eastStairs), 'East Stairs');
+    // On the same floor the arrow is always there.
+    expect(way(RoomId.upperWest), 'Server Room');
     expect(way(RoomId.upperEast), 'Server Room');
     expect(way(RoomId.serverRoom), 'Backup drives');
   });

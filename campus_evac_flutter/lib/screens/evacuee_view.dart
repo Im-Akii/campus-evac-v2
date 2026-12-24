@@ -259,7 +259,7 @@ class _EvacueeViewState extends State<EvacueeView> {
 
     final view = _view;
     final room =
-        roomAt(_walker.x, _walker.z, _walker.floor) ?? view.evacueeRoom!;
+        roomAt(_walker.x, _walker.z, _walker.floor) ?? view.evacueeRoom;
     _campus.update(seconds, view, room: room, throughCamera: false);
     _darkness.value = (_campus.darkness * 50).round() / 50;
 

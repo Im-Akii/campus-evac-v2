@@ -102,7 +102,8 @@ List<String> _fromInside(GameView view, EvacueePanel panel) => [
     for (final item in panel.announcements ?? const <AnnouncementClue>[])
       '${item.id}: ${item.person}, number ${item.phone}',
   ],
-  if (view.level.hasBlackout) ...['Which way?', 'I need light here'],
+  if (view.level.hasBlackout) 'I need light here',
+  if (view.changesFloor) 'Which stairs are safe?',
   if (view.step == MissionStep.investigate) 'What should I look for?',
 ];
 
@@ -123,11 +124,8 @@ List<String> _fromTheDesk(GameView view, WardenPanel panel) => [
   for (final row in panel.contacts ?? const <StaffContact>[])
     '${row.person}: number ${row.phone}, '
         '${row.isOnDuty ? 'on duty' : 'off duty'}',
-  if (view.level.hasBlackout) ...[
-    'Where are you?',
-    'Take the west stairs',
-    'Take the east stairs',
-  ],
+  if (view.changesFloor)
+    if (view.safeStairs case final stairs?) 'Take the ${stairs.label}',
   if (view.step == MissionStep.investigate) 'What do you see?',
 ];
 

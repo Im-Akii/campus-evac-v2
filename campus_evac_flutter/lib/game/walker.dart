@@ -11,11 +11,10 @@ import 'read_view.dart';
 class Walker {
   Walker(this._connection) {
     final view = _connection.view!;
-    // The evacuee is always told where they are.
-    x = view.evacueeX!;
-    z = view.evacueeZ!;
-    floor = view.evacueeFloor!;
-    yaw = view.evacueeYaw!;
+    x = view.evacueeX;
+    z = view.evacueeZ;
+    floor = view.evacueeFloor;
+    yaw = view.evacueeYaw;
     _correctionId = view.correctionId;
   }
 
@@ -59,9 +58,9 @@ class Walker {
     final view = _connection.view!;
     if (view.correctionId != _correctionId) {
       _correctionId = view.correctionId;
-      x = view.evacueeX!;
-      z = view.evacueeZ!;
-      floor = view.evacueeFloor!;
+      x = view.evacueeX;
+      z = view.evacueeZ;
+      floor = view.evacueeFloor;
     }
     if (view.phase != GamePhase.playing || !_connection.online) return;
 
