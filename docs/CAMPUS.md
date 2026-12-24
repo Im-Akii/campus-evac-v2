@@ -33,7 +33,7 @@ name, the badge or the exact look of any school from a film or series.
 | Name in the code | `lockdown` | `blackout` | `fightBack` |
 | Opens | Ground floor and courtyard | Both floors and courtyard | Both floors and all the grounds |
 | New rule | Learn to work together | The power is out: a torch, and power for one zone at a time | Frozen cameras, doors that lock again, fake requests |
-| Incidents | 3, always in the same order | 5 of 6, in a new order every game | 6, two of them open at once, then a finale |
+| Incidents | 3, always in the same order | 2 on the ground floor, then 2 upstairs | 6, two of them open at once, then a finale |
 | Clock, *to tune* | 420 s | 540 s | 720 s |
 | Extra decoys | 0 | 1 | 2 |
 | Smoke for a wrong choice, *to tune* | 20 s | 30 s | 35 s |
@@ -170,20 +170,29 @@ west, first east. Switching takes 3 seconds *(to tune)*.
 | Light | On | Dark, only the torch |
 | Terminals | Work | Off |
 | Cameras | Work | Off |
-| The evacuee on the floor plan | Visible | Not visible |
 | Fire doors | Held open, smoke passes quickly | Closed, but can be pushed open |
 
 The halls and stairs always have weak emergency light. A room belongs to the zone
 of its corridor. The lab and the broadcast room, which open onto the halls, belong
 to ground east and first west.
 
-So the evacuee has to say where they are, and the warden has to choose between
-light and slower smoke. A sign in every corridor names the zone.
+So the warden has to follow the evacuee with the light. The desk says which zone the
+next place needs.
 
-**Incidents.** Five of the six indoor puzzles in random order, so at least two are
-upstairs.
+**Incidents.** Two of the three on the ground floor, then two of the three upstairs, so
+the stairs are climbed once.
+
+**The stairs.** Smoke fills one staircase. The warden sees which one and sends the
+evacuee to the other, and the marker follows.
+
+The first version had five incidents in random order over both floors, no marker, and
+a warden who could not see the evacuee in the dark. The owner played it on
+24 December and found it too complicated: too much up and down.
 
 ## Level 3: The hacker fights back
+
+**To be made simpler before it is built.** What follows has the same problem that the
+first version of level 2 had. The owner gets a shorter plan first.
 
 Everything from level 2, and:
 

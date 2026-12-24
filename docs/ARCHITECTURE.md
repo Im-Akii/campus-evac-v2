@@ -133,8 +133,9 @@ did anything. There can be 300 rooms at once.
 - **Smoke** spreads from room to room through the doors (`SmokeSpread`). The server
   moves it, and sends how thick it is in the rooms that have any.
 - **Power** (`power.dart`): which room is in which zone, and which doors its power
-  holds open. While the evacuee is in the dark, `GameRoom.viewFor` leaves their place
-  out of what the warden is sent.
+  holds open.
+- **The way by the stairs:** the warden's choice (`GameRoom._stairs`) goes to both
+  players. `isByStairs` keeps the marker and the line on the plan to that staircase.
 - **Drawing.** `CampusScene` builds only the rooms of its level. It draws the rooms that
   can be seen through at most three open doors in a row, and the outside only when
   something outdoors is among them. The windows show a painted view, so nobody indoors

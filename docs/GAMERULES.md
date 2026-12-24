@@ -64,7 +64,8 @@ attack, never how to make one.
 | --- | --- | --- |
 | Name in the code | `lockdown` | `blackout` |
 | Open | Ground floor and courtyard | Both floors and the courtyard |
-| Incidents | Library, lab, cafeteria, always in this order | 5 of the 6 in a new order every game, so at least 2 upstairs |
+| Incidents | Library, lab, cafeteria, always in this order | 2 of the 3 on the ground floor, then 2 of the 3 upstairs. Other rooms every game |
+| Stairs | None | Up once and down once |
 | Power | On | One zone at a time |
 | Clock | 420 s | 540 s |
 | Smoke clock | 0.75 as fast as the real one | As fast as the real one |
@@ -72,7 +73,7 @@ attack, never how to make one.
 | Extra decoys | 0 | 1 |
 | Hints by themselves | After 25 s without progress, and after a failed try | No |
 | Hints to ask for | No limit | No limit |
-| The next place is marked in the view | Yes | Only its door, from the same corridor or hall |
+| The next place is marked in the view | Yes | Yes. Before the stairs, the warden has to choose which ones |
 
 From level 2 on, a badge was also used twice at one door, which is normal.
 
@@ -82,12 +83,17 @@ From level 2 on, a badge was also used twice at one door, which is normal.
   West, First East. Switching takes 3 seconds, in which no zone has any.
 - The computer lab is in Ground East and the broadcast room in First West. The halls
   and the stairs always have weak red light and belong to no zone.
-- **Without power** it is dark, screens and boards cannot be used, there is no camera
-  picture, and the warden is not told where the evacuee is.
+- **Without power** it is dark, screens and boards cannot be used, and there is no
+  camera picture. The plan still shows where the evacuee is.
+- The desk says which zone the next place needs, and lights up its switch.
 - **Fire doors** stand open in the zone with power. Elsewhere they fall shut and open
   for the evacuee, like the doors of the stairs. That slows the smoke down.
-- After the tutorial all corridors, stairs and classrooms are open. The rooms with
-  incidents open one after the other.
+- **The stairs:** smoke fills one staircase early on. When the way leads to the other
+  floor, the warden chooses the West or the East Stairs, and the evacuee's marker and
+  the plan follow that choice. It can be changed at any time.
+- After the tutorial the corridors of the ground floor open, and the stairs and the
+  corridors upstairs once the ground floor is done. The rooms with incidents open one
+  after the other. Those nearer to the smoke come first.
 
 ## Walking
 

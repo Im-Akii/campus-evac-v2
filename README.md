@@ -73,7 +73,7 @@ stays lit during a game.
 | Level | Where | What is different | Incidents | Clock |
 | --- | --- | --- | --- | --- |
 | 1: Lockdown | Ground floor | Learn to work together. Hints appear by themselves | 3 | 7 min |
-| 2: Blackout | Both floors | The power is out. The evacuee has a torch, and the warden can light one part of the school at a time. In the dark, the warden cannot see the evacuee. Smoke blocks one of the staircases | 5 of 6, in a new order | 9 min |
+| 2: Blackout | Both floors | The power is out. The evacuee has a torch, and the warden can light one part of the school at a time. Smoke blocks one of the staircases, and the warden chooses the safe one | 2 on each floor, other ones every game | 9 min |
 
 **Score out of 1000:** 200 for getting out, 300 for the incidents, 300 for accuracy
 (every wrong choice costs 40% of what its incident is worth), up to 120 for speed

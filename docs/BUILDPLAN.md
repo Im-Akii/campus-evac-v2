@@ -52,16 +52,16 @@ Iris Xe), against a server on the same PC:
 
 | Check | Result |
 | --- | --- |
-| Tests | 37 for the rules, 107 for the server, 75 for the app, all passed. Format and analysis clean |
+| Tests | 38 for the rules, 109 for the server, 76 for the app, all passed. Format and analysis clean |
 | Level 1, two players, wrong choices | Escaped, 960 points |
 | Level 1, one person, phone size, by touch | Escaped, 1000 points, 59 to 60 frames per second |
 | Level 1, staying in the smoke | Lost, out of air after 233 s |
-| Level 2, two players | Escaped, 1000 points in 190 s, 58 to 59 frames per second. The warden lost sight of the evacuee in the dark |
-| Level 2, one person | Escaped, 993 points |
-| Level 2, one person, phone size, by touch | Escaped, 1000 points, 59 to 60 frames per second |
+| Level 2, two players | Escaped, 1000 points in 148 s, 57 to 60 frames per second. The stairs were needed twice |
+| Level 2, one person, phone size, by touch | Escaped, 1000 points in 143 s, 59 frames per second |
+| Level 2 before and after it was made simpler, 40 random games | The stairs 3.2 times on average before, always twice now. 379 metres of walking before, 304 now |
 | Neither browser received the other one's clues | Passed on both levels |
 | Dropping out and coming back, messages, mouse, keys and thumbs | Passed |
-| Speed of level 1, one window | 53 to 60 frames per second. 54 to 60 with two windows on the same PC, and once 18 to 51 when the PC was busy |
+| Speed of level 1, one window | 53 to 60 frames per second. 54 to 60 with two windows on the same PC, and now and then 18 to 51 there |
 | Longest pause in the lobby | 1.7 s, when the browser prepares the 3D engine. The live game had 1.7 s in the same test |
 
 ## Checked on the live site
@@ -95,9 +95,9 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | Step | Ready by | Finished when |
 | --- | --- | --- |
 | 1. The empty campus. **Done on 24 December** | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
-| 2. Level 1 in the new campus. **Done on 24 December**, the owner has not played it yet | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
-| 3. Level 2. **Done on 24 December**, the owner has not played it yet | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
-| 4. Level 3 | 2 January | The same for level 3: the grounds, the hacker, two incidents at once, the finale |
+| 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
+| 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
+| 4. Level 3, after a simpler plan for it | 2 January | The same for level 3: the grounds, the hacker, two incidents at once, the finale |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
@@ -132,8 +132,8 @@ How to work on them:
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 - The new school on a real phone, on any other computer, and online.
-- Whether levels 1 and 2 are fun, and how hard they are for people. Only tests have
-  played them, and those never get lost or stop to think. In random games that wait
+- Whether the simpler level 2 is fun, and how hard it is for people. Only tests have
+  played it, and those never get lost or stop to think. In random games that wait
   35 seconds at every puzzle, level 2 could always be won.
 - How to try an unfinished step on the friend's laptop. It can only open the live
   site so far.
@@ -166,6 +166,8 @@ Ask on the AppStorm Discord. Nothing here has been confirmed.
 | One big campus, and each level opens more of it | One map to build and test instead of three. It replaces the earlier decision to add no rooms (24 December) |
 | Each level adds a rule, not only numbers | The three levels of today feel the same |
 | All levels can be picked from the start | A judge may play only once |
+| Level 2 has two incidents per floor and one trip up the stairs | The owner found five in random order too much up and down (24 December) |
+| No third player for now | Judges may be alone or two, and everything is built for two seats. It can become an option after level 3 |
 | The size of the campus is not cut for the slower laptop | The owner's decision on 24 December: about 30 frames per second is acceptable there, and a friend's faster laptop is available |
 | Level 1 stays light to draw | Nobody knows what computers the judges use, and it is the level they will most likely open first |
 
