@@ -53,6 +53,40 @@ Serverpod Cloud has an empty database attached to the project anyway.
 `lib/src/memory_only.dart` keeps the server from using it, because preparing it
 took 2 to 3 seconds of every start.
 
+## For the new campus
+
+Planned, see [CAMPUS.md](CAMPUS.md). It needs **no new package**, no asset files and
+no database.
+
+What was looked up in the guides that come with `flutter_scene` 0.25.1, and not
+tried yet:
+
+- **Lamps do nothing on our surfaces.** They use `UnlitMaterial`, with the light
+  worked out while loading. The engine has a `SpotLight`, but to use it
+  every surface would need a lit material. What that costs was not measured.
+- **Fog does work on them**, linear or exponential, in any colour. So the torch is
+  dark fog, which hides what is far away, with a dark layer over the picture that
+  is clear in the middle. A torch always points where the player looks, so its
+  light is always in the middle of the screen.
+- **What is outside the picture is skipped** by the engine (`frustumCulled`, on by
+  default). What is behind a closed door is not, so `CampusScene` has to hide it
+  itself, as it does today.
+- **Many copies of one shape** can be drawn at once with `InstancedMesh`. That
+  helps with chairs, lockers, windows and trees.
+- The view reaches 90 metres today (`fovFar` in `campus_scene.dart`). The grounds
+  need more.
+
+### Speed goals
+
+| Computer | Goal |
+| --- | --- |
+| The friend's faster laptop | 60 frames per second in every level |
+| The laptop it is built on, Intel Iris Xe | At least 30 in every level, and at least 50 in level 1 |
+
+Today it draws 54 to 60 there. The engine lowers the sharpness by itself when
+frames run late. Measure at the worst places: the sports field, the long corridor
+with its doors open, and the courtyard looking at the building.
+
 ## Commands
 
 From the repository root unless it says otherwise.

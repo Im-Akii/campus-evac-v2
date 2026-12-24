@@ -4,6 +4,9 @@ What happens in the game, with the exact numbers. Checked against the code at
 `626699e` on 24 December 2026. If this file and the code disagree, the code is
 right: fix this file in the same commit.
 
+This is the game as it is live today. The bigger campus and the new levels are
+planned in [CAMPUS.md](CAMPUS.md). Move their rules here once they are built.
+
 The [README](../README.md) has the controls, the levels at a glance and the score.
 This file has what is behind them.
 
@@ -46,6 +49,9 @@ people, companies, malware or attacks. The puzzles teach how to spot and stop an
 attack, never how to make one.
 
 ## The levels in numbers
+
+Only these numbers change between the levels of today. The rooms, the puzzles and
+the rules are the same in all three, which is what the new levels are meant to fix.
 
 | | Recruit | Operator | Specialist |
 | --- | --- | --- | --- |
