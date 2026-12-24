@@ -4,6 +4,7 @@ import 'layout.dart';
 enum Level {
   lockdown(
     'Lockdown',
+    incidents: 3,
     seconds: 420,
     smokeSpeed: 0.75,
     wrongChoiceSmoke: 20,
@@ -13,13 +14,16 @@ enum Level {
   ),
   blackout(
     'Blackout',
+    incidents: 5,
     seconds: 540,
     smokeSpeed: 1,
     wrongChoiceSmoke: 30,
     extraDecoys: 1,
+    isReady: true,
   ),
   fightBack(
     'The hacker fights back',
+    incidents: 6,
     seconds: 720,
     smokeSpeed: 1,
     wrongChoiceSmoke: 35,
@@ -29,6 +33,7 @@ enum Level {
 
   const Level(
     this.label, {
+    required this.incidents,
     required this.seconds,
     required this.smokeSpeed,
     required this.wrongChoiceSmoke,
@@ -42,6 +47,9 @@ enum Level {
 
   /// Whether players can pick it. An unfinished level stays hidden.
   final bool isReady;
+
+  /// How many incidents the team has to secure.
+  final int incidents;
 
   /// Time on the clock, which starts when the tutorial door opens.
   final double seconds;
@@ -63,6 +71,9 @@ enum Level {
   final int? hintLimit;
 
   int get number => index + 1;
+
+  /// Whether the power is out: dark, with one zone lit at a time.
+  bool get hasBlackout => index >= blackout.index;
 
   /// The levels players can pick.
   static List<Level> get playable => [

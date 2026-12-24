@@ -8,6 +8,13 @@ enum DeviceKind {
   directory,
   badgeTerminal,
   gateRelease,
+
+  /// The backup drives in the server room.
+  backupRack,
+
+  /// Who has which job, in the staff room.
+  dutyBoard,
+  broadcastConsole,
 }
 
 /// Something in the campus that the evacuee can use and the warden can mark.
@@ -36,10 +43,12 @@ class Device {
   final double y;
   final double z;
 
-  /// How close the evacuee must be to use it. The directory is a big board,
-  /// which people read from further away.
+  /// How close the evacuee must be to use it. Big boards can be read from
+  /// further away.
   double get reach =>
-      kind == DeviceKind.directory ? deviceReach + 0.7 : deviceReach;
+      kind == DeviceKind.directory || kind == DeviceKind.dutyBoard
+      ? deviceReach + 0.7
+      : deviceReach;
 
   double distanceSquared(double x, double z) {
     final dx = x - this.x;
@@ -102,6 +111,23 @@ const List<Device> devices = [
     6.6,
     1.4,
     -6.9,
+  ),
+  Device(
+    'Backup drives',
+    DeviceKind.backupRack,
+    RoomId.serverRoom,
+    19,
+    1.35,
+    -9.4,
+  ),
+  Device('Duty board', DeviceKind.dutyBoard, RoomId.staffRoom, -18, 1.6, -9.8),
+  Device(
+    'Broadcast console',
+    DeviceKind.broadcastConsole,
+    RoomId.broadcast,
+    0.6,
+    1.15,
+    -8.7,
   ),
 ];
 

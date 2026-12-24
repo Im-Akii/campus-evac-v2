@@ -35,7 +35,12 @@ double smokeAfter(double seconds) {
 /// Smoke that starts in one room and spreads through the doors: quickly
 /// through open ones, slowly through closed ones.
 class SmokeSpread {
-  SmokeSpread(this.source, {required this.open, this.startsAfter = 6});
+  SmokeSpread(
+    this.source, {
+    required this.open,
+    this.startsAfter = 6,
+    this.slowness = 1,
+  });
 
   final RoomId source;
 
@@ -44,6 +49,9 @@ class SmokeSpread {
 
   /// Seconds, on the smoke's own clock, until it breaks out.
   final double startsAfter;
+
+  /// How much longer than usual it takes through every door.
+  final double slowness;
 
   double _clock = 0;
 
@@ -68,7 +76,7 @@ class SmokeSpread {
         final time = openDoors.contains(door.id)
             ? _throughOpenDoor
             : _throughClosedDoor;
-        final through = (_through[door.id] ?? 0) + step / time;
+        final through = (_through[door.id] ?? 0) + step / (time * slowness);
         _through[door.id] = through;
         if (through >= 1) _reach(next, _clock);
       }

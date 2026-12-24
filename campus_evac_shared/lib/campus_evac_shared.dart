@@ -11,6 +11,7 @@ export 'src/layout.dart';
 export 'src/level.dart';
 export 'src/message.dart';
 export 'src/movement.dart';
+export 'src/power.dart';
 export 'src/score.dart';
 export 'src/smoke.dart';
 export 'src/stairs.dart';

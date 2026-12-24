@@ -607,6 +607,12 @@ enum FurnitureKind {
   /// The badge terminal, used from its east side.
   kiosk,
   serverRack,
+
+  /// The backup drives, set into the wall.
+  driveRack,
+
+  /// The mixing desk in the broadcast room, used from its south side.
+  console,
 }
 
 enum Side { north, east, south, west }
@@ -629,135 +635,305 @@ class Furniture {
   final int floor;
 }
 
-const List<Furniture> furniture = [
+const List<double> _rowsA = [-10.8, -8.2, -5.6];
+const List<double> _rowsB = [7.2, 9.4, 11.6];
+const List<double> _rowsZ = [-7.4, -5.2, -3];
+
+final List<Furniture> furniture = [
   // Main hall
-  Furniture(FurnitureKind.reception, Rect2(-3.7, 8.3, -1.5, 9.2), 1.05),
-  Furniture(FurnitureKind.planter, Rect2(4.9, 12.9, 5.6, 13.6), 0.6),
-  Furniture(FurnitureKind.planter, Rect2(-5.6, 12.9, -4.9, 13.6), 0.6),
-  Furniture(FurnitureKind.bench, Rect2(5.2, 5.4, 5.7, 7.6), 0.45),
-  Furniture(FurnitureKind.bench, Rect2(5.2, 8.6, 5.7, 10.8), 0.45),
+  const Furniture(FurnitureKind.reception, Rect2(-3.7, 8.3, -1.5, 9.2), 1.05),
+  const Furniture(FurnitureKind.planter, Rect2(4.9, 12.9, 5.6, 13.6), 0.6),
+  const Furniture(FurnitureKind.planter, Rect2(-5.6, 12.9, -4.9, 13.6), 0.6),
+  const Furniture(FurnitureKind.bench, Rect2(5.2, 5.4, 5.7, 7.6), 0.45),
+  const Furniture(FurnitureKind.bench, Rect2(5.2, 8.6, 5.7, 10.8), 0.45),
   // Corridors
-  Furniture(FurnitureKind.lockers, Rect2(-26.4, 0.15, -18, 0.6), 1.85),
-  Furniture(FurnitureKind.lockers, Rect2(-14, 0.15, -7.2, 0.6), 1.85),
-  Furniture(FurnitureKind.lockers, Rect2(7.2, 0.15, 13, 0.6), 1.85),
-  Furniture(FurnitureKind.lockers, Rect2(17, 0.15, 26.4, 0.6), 1.85),
+  const Furniture(FurnitureKind.lockers, Rect2(-26.4, 0.15, -18, 0.6), 1.85),
+  const Furniture(FurnitureKind.lockers, Rect2(-14, 0.15, -7.2, 0.6), 1.85),
+  const Furniture(FurnitureKind.lockers, Rect2(7.2, 0.15, 13, 0.6), 1.85),
+  const Furniture(FurnitureKind.lockers, Rect2(17, 0.15, 26.4, 0.6), 1.85),
   // Library
-  Furniture(FurnitureKind.shelf, Rect2(-23, -8.9, -18.4, -8.3), 2.3),
-  Furniture(FurnitureKind.shelf, Rect2(-23, -6.7, -18.4, -6.1), 2.3),
-  Furniture(FurnitureKind.shelf, Rect2(-23, -4.5, -18.4, -3.9), 2.3),
-  Furniture(FurnitureKind.shelf, Rect2(-13.2, -0.8, -9.2, -0.2), 2.3),
-  Furniture(FurnitureKind.table, Rect2(-22, -2.5, -19.4, -1.1), 0.75),
-  Furniture(
+  const Furniture(FurnitureKind.shelf, Rect2(-23, -8.9, -18.4, -8.3), 2.3),
+  const Furniture(FurnitureKind.shelf, Rect2(-23, -6.7, -18.4, -6.1), 2.3),
+  const Furniture(FurnitureKind.shelf, Rect2(-23, -4.5, -18.4, -3.9), 2.3),
+  const Furniture(FurnitureKind.shelf, Rect2(-13.2, -0.8, -9.2, -0.2), 2.3),
+  const Furniture(FurnitureKind.table, Rect2(-22, -2.5, -19.4, -1.1), 0.75),
+  const Furniture(
     FurnitureKind.chair,
     Rect2(-20.9, -1.1, -20.45, -0.65),
     0.9,
     back: Side.south,
   ),
-  Furniture(FurnitureKind.chair, Rect2(-20.9, -2.95, -20.45, -2.5), 0.9),
-  Furniture(FurnitureKind.table, Rect2(-12.2, -5.2, -9.6, -3.8), 0.75),
-  Furniture(
+  const Furniture(FurnitureKind.chair, Rect2(-20.9, -2.95, -20.45, -2.5), 0.9),
+  const Furniture(FurnitureKind.table, Rect2(-12.2, -5.2, -9.6, -3.8), 0.75),
+  const Furniture(
     FurnitureKind.chair,
     Rect2(-11.1, -3.8, -10.65, -3.35),
     0.9,
     back: Side.south,
   ),
-  Furniture(FurnitureKind.mailDesk, Rect2(-15.6, -9.75, -12, -8.95), 0.78),
-  Furniture(
+  const Furniture(
+    FurnitureKind.mailDesk,
+    Rect2(-15.6, -9.75, -12, -8.95),
+    0.78,
+  ),
+  const Furniture(
     FurnitureKind.chair,
     Rect2(-15.25, -9, -14.8, -8.55),
     0.9,
     back: Side.south,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(-12.8, -9, -12.35, -8.55),
     0.9,
     back: Side.south,
   ),
-  Furniture(FurnitureKind.planter, Rect2(-9, -9.6, -8.4, -9), 0.6),
+  const Furniture(FurnitureKind.planter, Rect2(-9, -9.6, -8.4, -9), 0.6),
   // Computer lab
-  Furniture(FurnitureKind.desk, Rect2(-5.9, -3.9, -4.1, -3), 0.75),
-  Furniture(FurnitureKind.desk, Rect2(2.1, -3.9, 3.9, -3), 0.75),
-  Furniture(FurnitureKind.desk, Rect2(-5.9, -8.6, -4.1, -7.7), 0.75),
-  Furniture(FurnitureKind.desk, Rect2(2.1, -8.6, 3.9, -7.7), 0.75),
+  const Furniture(FurnitureKind.desk, Rect2(-5.9, -3.9, -4.1, -3), 0.75),
+  const Furniture(FurnitureKind.desk, Rect2(2.1, -3.9, 3.9, -3), 0.75),
+  const Furniture(FurnitureKind.desk, Rect2(-5.9, -8.6, -4.1, -7.7), 0.75),
+  const Furniture(FurnitureKind.desk, Rect2(2.1, -8.6, 3.9, -7.7), 0.75),
   // Pushed to the far end of each desk, so the way to the screen is clear.
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(-5.85, -3.05, -5.4, -2.6),
     0.9,
     back: Side.south,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(3.4, -3.05, 3.85, -2.6),
     0.9,
     back: Side.south,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(-5.85, -7.75, -5.4, -7.3),
     0.9,
     back: Side.south,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(3.4, -7.75, 3.85, -7.3),
     0.9,
     back: Side.south,
   ),
-  Furniture(FurnitureKind.serverRack, Rect2(5.1, -6.3, 5.8, -5.3), 2.1),
+  const Furniture(FurnitureKind.serverRack, Rect2(5.1, -6.3, 5.8, -5.3), 2.1),
   // Cafeteria
-  Furniture(FurnitureKind.counter, Rect2(22.2, -8.6, 23.2, -1.6), 1.1),
-  Furniture(FurnitureKind.table, Rect2(9.2, -3.9, 10.8, -2.5), 0.75),
-  Furniture(FurnitureKind.table, Rect2(17.4, -3.9, 19, -2.5), 0.75),
-  Furniture(FurnitureKind.table, Rect2(17.4, -8.1, 19, -6.7), 0.75),
-  Furniture(FurnitureKind.table, Rect2(10.4, -7.6, 12, -6.2), 0.75),
-  Furniture(
+  const Furniture(FurnitureKind.counter, Rect2(22.2, -8.6, 23.2, -1.6), 1.1),
+  const Furniture(FurnitureKind.table, Rect2(9.2, -3.9, 10.8, -2.5), 0.75),
+  const Furniture(FurnitureKind.table, Rect2(17.4, -3.9, 19, -2.5), 0.75),
+  const Furniture(FurnitureKind.table, Rect2(17.4, -8.1, 19, -6.7), 0.75),
+  const Furniture(FurnitureKind.table, Rect2(10.4, -7.6, 12, -6.2), 0.75),
+  const Furniture(
     FurnitureKind.chair,
     Rect2(8.8, -3.4, 9.25, -2.95),
     0.9,
     back: Side.west,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(10.75, -3.4, 11.2, -2.95),
     0.9,
     back: Side.east,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(18.95, -3.4, 19.4, -2.95),
     0.9,
     back: Side.east,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(17, -7.6, 17.45, -7.15),
     0.9,
     back: Side.west,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(18.95, -7.6, 19.4, -7.15),
     0.9,
     back: Side.east,
   ),
-  Furniture(
+  const Furniture(
     FurnitureKind.chair,
     Rect2(11.95, -7.1, 12.4, -6.65),
     0.9,
     back: Side.east,
   ),
-  Furniture(FurnitureKind.kiosk, Rect2(6.3, -7.4, 6.9, -6.4), 1.0),
+  const Furniture(FurnitureKind.kiosk, Rect2(6.3, -7.4, 6.9, -6.4), 1.0),
+  // Upstairs corridors
+  const Furniture(
+    FurnitureKind.lockers,
+    Rect2(-16.4, 0.15, -10.6, 0.6),
+    1.85,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.lockers,
+    Rect2(11.6, 0.15, 17.4, 0.6),
+    1.85,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.bench,
+    Rect2(-23.6, 0.2, -20.4, 0.7),
+    0.45,
+    floor: 1,
+  ),
+  // Staff room
+  const Furniture(
+    FurnitureKind.table,
+    Rect2(-20.4, -6, -17.8, -4.4),
+    0.75,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.table,
+    Rect2(-15.8, -4, -13.4, -2.6),
+    0.75,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.shelf,
+    Rect2(-23.4, -0.8, -20.2, -0.2),
+    2.3,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.planter,
+    Rect2(-13, -9.7, -12.4, -9.1),
+    0.6,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.chair,
+    Rect2(-19.8, -4.45, -19.35, -4),
+    0.9,
+    back: Side.south,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.chair,
+    Rect2(-18.7, -6.4, -18.25, -5.95),
+    0.9,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.chair,
+    Rect2(-14.8, -2.65, -14.35, -2.2),
+    0.9,
+    back: Side.south,
+    floor: 1,
+  ),
+  // Classroom 2-1
+  for (final x in _rowsA)
+    for (final z in _rowsZ) ...[
+      Furniture(
+        FurnitureKind.table,
+        Rect2(x, z, x + 1.2, z + 0.6),
+        0.72,
+        floor: 1,
+      ),
+      Furniture(
+        FurnitureKind.chair,
+        Rect2(x + 0.38, z + 0.62, x + 0.83, z + 1.07),
+        0.85,
+        back: Side.south,
+        floor: 1,
+      ),
+    ],
+  // Broadcast room
+  const Furniture(
+    FurnitureKind.console,
+    Rect2(-0.8, -9.2, 2, -8.3),
+    0.8,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.serverRack,
+    Rect2(-2.7, -9.7, -2, -8.7),
+    2.1,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.chair,
+    Rect2(1.4, -8.3, 1.85, -7.85),
+    0.9,
+    back: Side.south,
+    floor: 1,
+  ),
+  const Furniture(FurnitureKind.table, Rect2(3.4, -5.4, 5, -4), 0.75, floor: 1),
+  // Classroom 2-2
+  for (final x in _rowsB)
+    for (final z in _rowsZ) ...[
+      Furniture(
+        FurnitureKind.table,
+        Rect2(x, z, x + 1.2, z + 0.6),
+        0.72,
+        floor: 1,
+      ),
+      Furniture(
+        FurnitureKind.chair,
+        Rect2(x + 0.38, z + 0.62, x + 0.83, z + 1.07),
+        0.85,
+        back: Side.south,
+        floor: 1,
+      ),
+    ],
+  // Server room
+  const Furniture(
+    FurnitureKind.driveRack,
+    Rect2(17.6, -9.7, 20.4, -9.45),
+    2,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.serverRack,
+    Rect2(15, -7.6, 15.7, -6.6),
+    2.1,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.serverRack,
+    Rect2(15, -6.5, 15.7, -5.5),
+    2.1,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.serverRack,
+    Rect2(15, -5.4, 15.7, -4.4),
+    2.1,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.serverRack,
+    Rect2(22.6, -7.6, 23.3, -6.6),
+    2.1,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.serverRack,
+    Rect2(22.6, -6.5, 23.3, -5.5),
+    2.1,
+    floor: 1,
+  ),
+  const Furniture(
+    FurnitureKind.serverRack,
+    Rect2(22.6, -5.4, 23.3, -4.4),
+    2.1,
+    floor: 1,
+  ),
   // Courtyard
-  Furniture(FurnitureKind.planter, Rect2(3.4, 16.4, 4.4, 17.4), 0.6),
-  Furniture(FurnitureKind.planter, Rect2(-4.4, 16.4, -3.4, 17.4), 0.6),
-  Furniture(FurnitureKind.bench, Rect2(6, 18, 6.5, 20.2), 0.45),
-  Furniture(FurnitureKind.bench, Rect2(-6.5, 18, -6, 20.2), 0.45),
-  Furniture(FurnitureKind.tree, Rect2(9.7, 17.7, 10.3, 18.3), 5.2),
-  Furniture(FurnitureKind.tree, Rect2(-10.3, 16.7, -9.7, 17.3), 5.8),
-  Furniture(FurnitureKind.tree, Rect2(11.2, 25.2, 11.8, 25.8), 5.6),
-  Furniture(FurnitureKind.tree, Rect2(-11.8, 26.2, -11.2, 26.8), 5),
+  const Furniture(FurnitureKind.planter, Rect2(3.4, 16.4, 4.4, 17.4), 0.6),
+  const Furniture(FurnitureKind.planter, Rect2(-4.4, 16.4, -3.4, 17.4), 0.6),
+  const Furniture(FurnitureKind.bench, Rect2(6, 18, 6.5, 20.2), 0.45),
+  const Furniture(FurnitureKind.bench, Rect2(-6.5, 18, -6, 20.2), 0.45),
+  const Furniture(FurnitureKind.tree, Rect2(9.7, 17.7, 10.3, 18.3), 5.2),
+  const Furniture(FurnitureKind.tree, Rect2(-10.3, 16.7, -9.7, 17.3), 5.8),
+  const Furniture(FurnitureKind.tree, Rect2(11.2, 25.2, 11.8, 25.8), 5.6),
+  const Furniture(FurnitureKind.tree, Rect2(-11.8, 26.2, -11.2, 26.8), 5),
 ];
 
 /// Everything that always blocks the way on each floor. Doors come on top.
