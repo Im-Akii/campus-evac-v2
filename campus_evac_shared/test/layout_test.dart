@@ -110,6 +110,23 @@ void main() {
     );
   });
 
+  test('the way upstairs keeps to the staircase that was chosen', () {
+    for (final stairs in const [RoomId.westStairs, RoomId.eastStairs]) {
+      final way = routeBetween(
+        RoomId.library,
+        RoomId.staffRoom,
+        usable: (door) => isByStairs(door, stairs, from: RoomId.library),
+      )!;
+      expect(way.where((door) => door.joins(stairs)).length, 2);
+    }
+    // Nobody is sent back from the other one.
+    final other = doorById(DoorId.upperWestStairs);
+    expect(
+      isByStairs(other, RoomId.eastStairs, from: RoomId.westStairs),
+      isTrue,
+    );
+  });
+
   test('every room of a level can be reached without leaving the level', () {
     for (final level in Level.values) {
       for (final room in level.openRooms) {

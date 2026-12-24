@@ -130,7 +130,7 @@ class Team {
       for (final name in inside.openDoors) DoorId.values.byName(name),
     };
     for (final (:x, :z, :floor) in _findPath(
-      (x: inside.evacueeX!, z: inside.evacueeZ!, floor: inside.evacueeFloor!),
+      (x: inside.evacueeX, z: inside.evacueeZ, floor: inside.evacueeFloor),
       arrived,
       open,
       goal,

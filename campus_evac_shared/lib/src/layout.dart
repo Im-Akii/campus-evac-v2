@@ -452,6 +452,14 @@ List<Door>? routeBetween(
   }
 }
 
+/// Whether [door] is no part of a staircase other than [stairs], the one the
+/// warden chose. Somebody who is on the other one already may go on there.
+bool isByStairs(Door door, RoomId? stairs, {required RoomId from}) {
+  if (stairs == null || from.isStairs) return true;
+  final onStairs = door.from.isStairs || door.to.isStairs;
+  return !onStairs || door.joins(stairs);
+}
+
 /// How far it is through [room] to [door]. A staircase is up and down again.
 double _walk(RoomId room, double x, double z, Door door) {
   final dx = door.x - x;

@@ -96,6 +96,9 @@ class GameRoom {
   /// The zone the warden switched on, and how long until it has power.
   PowerZone? _zone;
   double _powerIn = 0;
+
+  /// The staircase the warden sends the evacuee to.
+  RoomId? _stairs;
   final Set<RoomId> _secured = {};
   final Map<RoomId, int> _wrongIn = {};
 
@@ -137,21 +140,37 @@ class GameRoom {
   /// Makes a plan for the level.
   void _prepare() {
     const ground = [RoomId.library, RoomId.lab, RoomId.cafeteria];
-    const first = [RoomId.serverRoom, RoomId.staffRoom, RoomId.broadcast];
+    const first = [RoomId.staffRoom, RoomId.broadcast, RoomId.serverRoom];
+    // Smoke fills one of the staircases. The other one is the way round.
+    final west = _random.nextBool();
+
+    // Half of the incidents on each floor, so that the stairs are climbed once.
+    // The rooms near the smoke come first, and the way ends at the safe stairs.
+    List<RoomId> some(List<RoomId> rooms) {
+      double fromWest(RoomId room) => roomById(room).bounds.centerX;
+      final picked = ([...rooms]..shuffle(_random)).take(level.incidents ~/ 2);
+      return picked.toList()..sort(
+        (a, b) => west
+            ? fromWest(a).compareTo(fromWest(b))
+            : fromWest(b).compareTo(fromWest(a)),
+      );
+    }
+
     _plan = [
       RoomId.foyer,
-      if (level.hasBlackout)
-        ...([...ground, ...first]..shuffle(_random)).take(level.incidents)
-      else
+      if (level.hasBlackout) ...[
+        ...some(ground),
+        ...some(first),
+      ] else
         ...ground,
       RoomId.yard,
     ];
     _zone = null;
     _powerIn = 0;
+    _stairs = null;
     _smoke = level.hasBlackout
-        // From one of the staircases. The other one is the way round.
         ? SmokeSpread(
-            _random.nextBool() ? RoomId.westStairs : RoomId.eastStairs,
+            west ? RoomId.westStairs : RoomId.eastStairs,
             open: level.openRooms,
             startsAfter: 30,
             slowness: 1.4,
@@ -191,6 +210,14 @@ class GameRoom {
     if (!level.hasBlackout || zone == null || zone == _zone) return false;
     _zone = zone;
     _powerIn = powerDelay;
+    return true;
+  }
+
+  bool _chooseStairs(String? name) {
+    final stairs = RoomId.values.asNameMap()[name];
+    if (!level.hasBlackout || stairs == null || !stairs.isStairs) return false;
+    if (stairs == _stairs) return false;
+    _stairs = stairs;
     return true;
   }
 
@@ -348,6 +375,7 @@ class GameRoom {
       InputType.mark => warden && _mark(input.target),
       InputType.askHint => playing && _askHint(),
       InputType.power => warden && _switchPower(input.target),
+      InputType.stairs => warden && _chooseStairs(input.target),
       InputType.start => _start(),
       InputType.swapRoles => _swapRoles(),
       InputType.setLevel => _setLevel(input.target),
@@ -511,6 +539,19 @@ class GameRoom {
     return true;
   }
 
+  /// The doors that open besides the shortest way: the corridors of the ground
+  /// floor, and with them both staircases and everything upstairs once the next
+  /// incident is there. Which stairs to take is for the team to say.
+  List<DoorId> _passages(int floor) => [
+    for (final door in doors)
+      if (level.uses(door) &&
+          door.floor <= floor &&
+          (door.kind == DoorKind.fire ||
+              floor == 1 && door.kind == DoorKind.stairs ||
+              cleanRooms.contains(door.to)))
+        door.id,
+  ];
+
   void _secure() {
     final room = _mission.room;
     _marks.clear();
@@ -529,15 +570,7 @@ class GameRoom {
         usable: level.uses,
       )!)
         door.id,
-      // With two floors the team finds its own way round the smoke, so every
-      // corridor, staircase and classroom opens at once.
-      if (level.hasBlackout)
-        for (final door in doors)
-          if (level.uses(door) &&
-              (door.kind == DoorKind.fire ||
-                  door.kind == DoorKind.stairs ||
-                  cleanRooms.contains(door.to)))
-            door.id,
+      if (level.hasBlackout) ..._passages(roomById(_placeOf(_next)).floor),
     ]);
     if (room == RoomId.lab) _isolated = _mission.answer;
     _secured.add(room);
@@ -666,11 +699,6 @@ class GameRoom {
     final hints = _mission.hints(seat.role, _step);
     final limit = level.hintLimit;
 
-    // The cameras go dark with the lights, and only they show where somebody
-    // is.
-    final isSeen =
-        seat.role == PlayerRole.evacuee || !running || _hasPower(_evacueeRoom);
-
     EvacueePanel? evacuee;
     WardenPanel? warden;
     if (running && seat.role == PlayerRole.evacuee) {
@@ -711,10 +739,10 @@ class GameRoom {
             room.name: thickness,
       },
       openDoors: [for (final door in _openDoors) door.name],
-      evacueeX: isSeen ? _x : null,
-      evacueeZ: isSeen ? _z : null,
-      evacueeFloor: isSeen ? _floor : null,
-      evacueeYaw: isSeen ? _yaw : null,
+      evacueeX: _x,
+      evacueeZ: _z,
+      evacueeFloor: _floor,
+      evacueeYaw: _yaw,
       correctionId: _correctionId,
       mission: _mission.room.name,
       step: _step,
@@ -727,10 +755,11 @@ class GameRoom {
           ? ''
           : _step == MissionStep.secured
           ? _moveOn(seat.role, _next)
-          // In the dark, getting there is half of the work.
+          // With two floors, the way is worth saying until they are there.
           : level.hasBlackout &&
                 _step == MissionStep.investigate &&
-                _evacueeRoom != _placeOf(_mission.room)
+                _evacueeRoom != _placeOf(_mission.room) &&
+                _mission.room != RoomId.foyer
           ? _moveOn(seat.role, _mission.room)
           : _mission.objective(seat.role, _step),
       hint: running && _hintLevel > 0 && hints.isNotEmpty
@@ -746,6 +775,7 @@ class GameRoom {
       isolatedComputer: _isolated,
       poweredZone: _zone?.name,
       powerIn: _powerIn > 0 ? _powerIn : null,
+      stairs: _stairs?.name,
       notice: _notice,
       messages: [
         for (final message in _messages)
@@ -769,6 +799,21 @@ class GameRoom {
 
   String _moveOn(PlayerRole role, RoomId incident) {
     final evacuee = role == PlayerRole.evacuee;
+    final floor = roomById(_placeOf(incident)).floor;
+    if (floor != _floor) {
+      final way = floor == 1
+          ? 'up to the first floor'
+          : 'down to the main hall';
+      final stairs = _stairs?.label;
+      if (stairs == null) {
+        return evacuee
+            ? 'Go $way. Ask your warden which stairs are safe.'
+            : 'Choose the stairs without smoke for your partner.';
+      }
+      return evacuee
+          ? 'Take the $stairs $way.'
+          : 'Guide your partner to the $stairs, and $way.';
+    }
     if (incident == _plan.last) {
       return evacuee
           ? 'Run back to the front doors in the main hall.'
@@ -776,10 +821,9 @@ class GameRoom {
     }
     final place = _placeOf(incident);
     if (level.hasBlackout) {
-      final where = roomById(place).floor == 0 ? 'ground' : 'first';
       return evacuee
-          ? 'Get to the ${place.label} on the $where floor. Ask for the way.'
-          : 'Guide your partner to the ${place.label}. Keep them out of smoke.';
+          ? 'Go to the ${place.label}.'
+          : 'Your partner is on the way to the ${place.label}. Give it light.';
     }
     return evacuee
         ? 'The way is open. Go to the ${place.label}.'

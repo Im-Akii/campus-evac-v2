@@ -13,6 +13,8 @@ values:
   - askHint
   ### The warden gives another part of the school power.
   - power
+  ### The warden says which staircase to take.
+  - stairs
   - start
   - swapRoles
   - setLevel

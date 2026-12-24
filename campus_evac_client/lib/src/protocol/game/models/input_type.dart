@@ -30,6 +30,9 @@ enum InputType implements _isc.SerializableModel {
 
   /// The warden gives another part of the school power.
   power,
+
+  /// The warden says which staircase to take.
+  stairs,
   start,
   swapRoles,
   setLevel,
@@ -57,6 +60,8 @@ enum InputType implements _isc.SerializableModel {
         return InputType.askHint;
       case 'power':
         return InputType.power;
+      case 'stairs':
+        return InputType.stairs;
       case 'start':
         return InputType.start;
       case 'swapRoles':

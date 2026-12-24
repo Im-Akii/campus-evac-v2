@@ -14,7 +14,7 @@ enum Level {
   ),
   blackout(
     'Blackout',
-    incidents: 5,
+    incidents: 4,
     seconds: 540,
     smokeSpeed: 1,
     wrongChoiceSmoke: 30,

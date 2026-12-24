@@ -21,12 +21,11 @@ fields:
   ### Only the rooms that have any.
   smokeByRoom: Map<String, double>
   openDoors: List<String>
-  ### Where the evacuee is. The warden is not told while they are in the dark.
-  evacueeX: double?
-  evacueeZ: double?
+  evacueeX: double
+  evacueeZ: double
   ### 0 on the ground, 1 upstairs.
-  evacueeFloor: int?
-  evacueeYaw: double?
+  evacueeFloor: int
+  evacueeYaw: double
   ### Goes up when the server moves the evacuee, so the app knows to jump there.
   correctionId: int
   ### The place whose incident is active.
@@ -50,6 +49,8 @@ fields:
   poweredZone: String?
   ### Seconds until it has power.
   powerIn: double?
+  ### The staircase the warden sends the evacuee to, once they have chosen.
+  stairs: String?
   notice: Notice?
   ### The last things the players wrote to each other, oldest first.
   messages: List<ChatMessage>
