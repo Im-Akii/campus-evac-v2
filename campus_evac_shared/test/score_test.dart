@@ -4,11 +4,13 @@ import 'package:test/test.dart';
 void main() {
   Score play({
     bool escaped = true,
+    int incidents = 3,
     List<int> wrong = const [0, 0, 0],
     double left = 210,
     double air = 100,
   }) => Score.of(
     escaped: escaped,
+    incidents: incidents,
     wrongByRoom: wrong,
     secondsLeft: left,
     secondsAllowed: 420,
@@ -52,16 +54,32 @@ void main() {
     }
   });
 
-  test('each difficulty is harder than the one before', () {
-    for (var i = 1; i < Difficulty.values.length; i++) {
-      final easier = Difficulty.values[i - 1];
-      final harder = Difficulty.values[i];
-      expect(harder.seconds, lessThanOrEqualTo(easier.seconds));
-      expect(harder.smokeSpeed, greaterThan(easier.smokeSpeed));
+  test('is worth the same on a level with more incidents', () {
+    for (final many in [5, 6, 7]) {
+      final perfect = play(incidents: many, wrong: List.filled(many, 0));
+      expect(perfect.total, 1000);
+      final half = play(
+        escaped: false,
+        incidents: many,
+        wrong: List.filled(many ~/ 2, 0),
+      );
+      expect(half.rooms, inInclusiveRange(100, 150));
+    }
+  });
+
+  test('each level is harder than the one before, with more to do', () {
+    for (var i = 1; i < Level.values.length; i++) {
+      final easier = Level.values[i - 1];
+      final harder = Level.values[i];
+      expect(harder.openRooms, containsAll(easier.openRooms));
+      expect(harder.openRooms.length, greaterThan(easier.openRooms.length));
+      expect(harder.seconds, greaterThan(easier.seconds));
+      expect(harder.smokeSpeed, greaterThanOrEqualTo(easier.smokeSpeed));
       expect(harder.wrongChoiceSmoke, greaterThan(easier.wrongChoiceSmoke));
       expect(harder.extraDecoys, greaterThan(easier.extraDecoys));
       expect(harder.autoHintSeconds, isNull);
     }
-    expect(Difficulty.recruit.autoHintSeconds, isNotNull);
+    expect(Level.lockdown.autoHintSeconds, isNotNull);
+    expect(Level.playable, contains(Level.lockdown));
   });
 }
