@@ -27,9 +27,12 @@ enum InputType implements _is.SerializableModel {
   /// The warden marks a device for the evacuee, or takes the mark away.
   mark,
   askHint,
+
+  /// The warden gives another part of the school power.
+  power,
   start,
   swapRoles,
-  setDifficulty,
+  setLevel,
   playAgain,
 
   /// Writes something to the other player.
@@ -52,12 +55,14 @@ enum InputType implements _is.SerializableModel {
         return InputType.mark;
       case 'askHint':
         return InputType.askHint;
+      case 'power':
+        return InputType.power;
       case 'start':
         return InputType.start;
       case 'swapRoles':
         return InputType.swapRoles;
-      case 'setDifficulty':
-        return InputType.setDifficulty;
+      case 'setLevel':
+        return InputType.setLevel;
       case 'playAgain':
         return InputType.playAgain;
       case 'say':

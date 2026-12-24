@@ -6,8 +6,8 @@ fields:
   code: String
   role: PlayerRole
   phase: GamePhase
-  ### The name of the difficulty, set in the lobby.
-  difficulty: String
+  ### The name of the level, set in the lobby.
+  levelName: String
   partnerJoined: bool
   partnerConnected: bool
   rejoinSecondsLeft: double?
@@ -18,16 +18,22 @@ fields:
   clockRunning: bool
   secondsLeft: double
   air: double
+  ### Only the rooms that have any.
   smokeByRoom: Map<String, double>
   openDoors: List<String>
-  evacueeX: double
-  evacueeZ: double
-  evacueeYaw: double
+  ### Where the evacuee is. The warden is not told while they are in the dark.
+  evacueeX: double?
+  evacueeZ: double?
+  ### 0 on the ground, 1 upstairs.
+  evacueeFloor: int?
+  evacueeYaw: double?
   ### Goes up when the server moves the evacuee, so the app knows to jump there.
   correctionId: int
-  ### The room whose incident is active.
+  ### The place whose incident is active.
   mission: String
   step: MissionStep
+  ### The room the evacuee has to get to.
+  heading: String
   ### What this player should do next.
   objective: String
   hint: String?
@@ -40,6 +46,10 @@ fields:
   cardTaken: bool
   ### The computer that was cut off the network, once the lab is secured.
   isolatedComputer: String?
+  ### The part of the school with power, on levels with a blackout.
+  poweredZone: String?
+  ### Seconds until it has power.
+  powerIn: double?
   notice: Notice?
   ### The last things the players wrote to each other, oldest first.
   messages: List<ChatMessage>

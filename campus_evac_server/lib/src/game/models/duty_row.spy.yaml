@@ -1,0 +1,7 @@
+### A line of the duty board in the staff room, as the evacuee sees it.
+class: DutyRow
+fields:
+  person: String
+  job: String
+  ### What somebody needs for that job.
+  needs: List<String>

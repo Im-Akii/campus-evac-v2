@@ -1,0 +1,9 @@
+### An announcement that waits to go out, as the evacuee sees it.
+class: AnnouncementClue
+fields:
+  id: String
+  ### Who is said to have sent it.
+  person: String
+  ### The number it gives for calling back.
+  phone: String
+  text: String

@@ -11,9 +11,11 @@ values:
   ### The warden marks a device for the evacuee, or takes the mark away.
   - mark
   - askHint
+  ### The warden gives another part of the school power.
+  - power
   - start
   - swapRoles
-  - setDifficulty
+  - setLevel
   - playAgain
   ### Writes something to the other player.
   - say

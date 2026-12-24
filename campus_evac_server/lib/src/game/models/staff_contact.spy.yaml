@@ -1,0 +1,6 @@
+### A line of the staff list, as the warden sees it.
+class: StaffContact
+fields:
+  person: String
+  phone: String
+  isOnDuty: bool

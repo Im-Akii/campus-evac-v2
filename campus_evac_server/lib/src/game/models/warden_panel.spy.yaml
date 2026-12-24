@@ -8,3 +8,7 @@ fields:
   trustedDomains: List<String>?
   traffic: List<TrafficRow>?
   sightings: List<BadgeSighting>?
+  ### When the attack began, such as 14:05.
+  attackBegan: String?
+  accounts: List<AccountRow>?
+  contacts: List<StaffContact>?

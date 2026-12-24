@@ -1,0 +1,8 @@
+### A backup drive in the server room, as the evacuee sees it.
+class: DriveClue
+fields:
+  id: String
+  ### When the backup was made, such as 14:05.
+  made: String
+  ### Whether its light says that the backup is complete.
+  isComplete: bool
