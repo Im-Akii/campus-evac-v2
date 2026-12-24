@@ -1,7 +1,7 @@
 # Build plan
 
 What is done, what is left, and what was decided. Last updated on 24 December
-2026, at `626699e`. Update it when something here changes, in the same commit.
+2026, at `65f032f`. Update it when something here changes, in the same commit.
 
 Only write **done** for something that was seen working, and say how it was
 checked. Everything else goes under *Left to do* or *Not checked yet*.
@@ -25,7 +25,7 @@ than extra features.
 
 | | |
 | --- | --- |
-| Live | https://campus-evac.serverpod.space, version `626699e`, deployed on 23 December |
+| Live | https://campus-evac.serverpod.space, version `65f032f`, deployed on 24 December |
 | Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
 
@@ -45,21 +45,25 @@ than extra features.
 
 ## Checked on the live site
 
-Version `626699e`, on 24 December 2026, with real Chrome windows on one PC:
+Version `65f032f`, on 24 December 2026, with real Chrome windows on one PC:
 
 | Check | Result |
 | --- | --- |
-| Opening the game while the server sleeps | Menu after 3.3 s, lobby 3.9 s after pressing the button. The server took 6.8 s to wake up |
-| Whole game with two players and wrong choices | Escaped, 960 points |
+| The site sends the file that was built and tested | Yes, compared byte by byte |
+| Whole game with two players and wrong choices, on Recruit and on Specialist | Escaped both times, 960 points |
 | Neither browser received the other one's clues | Passed |
 | Whole game by one person at phone size, by touch | Escaped, 1000 points |
-| Link, messages, mouse and keyboard | Passed on the second try |
-| Dropping out and coming back | Passed on the second try |
+| Link, messages, mouse and keyboard | Passed |
+| Dropping out and coming back | Passed |
+| Letting go of the mouse 40 times, and 30 quick messages | The game never took it back, and always returned it |
 
-The first try of the last two stopped on waiting too long, while the PC was busy
-with other work. Both passed as soon as nothing else ran. If players report the
-same, look at `HeldMouse` in `browser_web.dart` for the mouse, and at the time it
-takes to get two seats for playing alone.
+With the version before it, opening the game while the server slept showed the
+menu after 3.3 s, and the lobby 3.9 s after pressing the button. The server itself
+took 6.8 s to wake up.
+
+Fixed in this version: about once in 40 times the game took the mouse back after
+the player let go of it, and about once in 12 it did not return it after a quick
+message. It asked the browser again before the browser had answered.
 
 ## Left to do
 
@@ -68,19 +72,13 @@ In this order. The first three matter most for the demo.
 1. **Play it with two real people**, each on their own device, with sound on.
 2. **Play it on a real phone**, Android and iPhone.
 3. **Record the demo and submit**, by 6 January.
-4. Small things seen on 23 December, none of which stop a game:
-   - On a phone, a new message covers the last line of the tutorial for a few
-     seconds.
-   - On a phone, the title "Locked front door" touches "0 / 3 secured".
-   - On a computer, the warden's messages cover part of "Start the escape" in the
-     lobby until they are closed.
 
 ## Not checked yet
 
 - A real phone, and any iPhone or iPad.
 - Safari and Firefox. The JavaScript version was only tried in Chrome.
-- A phone held sideways, and the two harder levels, since the messages and the
-  new controls came in.
+- A phone held sideways, and the Operator level, since the messages and the new
+  controls came in.
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 
