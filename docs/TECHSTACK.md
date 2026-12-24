@@ -53,13 +53,10 @@ Serverpod Cloud has an empty database attached to the project anyway.
 `lib/src/memory_only.dart` keeps the server from using it, because preparing it
 took 2 to 3 seconds of every start.
 
-## For the new campus
+## Drawing a whole school
 
-Planned, see [CAMPUS.md](CAMPUS.md). It needs **no new package**, no asset files and
-no database.
-
-What was looked up in the guides that come with `flutter_scene` 0.25.1, and not
-tried yet:
+It took **no new package**, no asset files and no database. What matters for its
+speed, with `flutter_scene` 0.25.1:
 
 - **Lamps do nothing on our surfaces.** They use `UnlitMaterial`, with the light
   worked out while loading. The engine has a `SpotLight`, but to use it
@@ -71,10 +68,9 @@ tried yet:
 - **What is outside the picture is skipped** by the engine (`frustumCulled`, on by
   default). What is behind a closed door is not, so `CampusScene` has to hide it
   itself, as it does today.
-- **Many copies of one shape** can be drawn at once with `InstancedMesh`. That
-  helps with chairs, lockers, windows and trees.
-- The view reaches 90 metres today (`fovFar` in `campus_scene.dart`). The grounds
-  need more.
+- **Everything in a room is one shape per material**, and so is everything outdoors.
+  More furniture hardly costs anything, more materials do.
+- The engine also has `InstancedMesh` for many copies of one shape. It is not used.
 
 ### Speed goals
 
@@ -83,9 +79,8 @@ tried yet:
 | The friend's faster laptop | 60 frames per second in every level |
 | The laptop it is built on, Intel Iris Xe | At least 30 in every level, and at least 50 in level 1 |
 
-Today it draws 54 to 60 there. The engine lowers the sharpness by itself when
-frames run late. Measure at the worst places: the sports field, the long corridor
-with its doors open, and the courtyard looking at the building.
+The engine lowers the sharpness by itself when frames run late. Measured values are
+in [BUILDPLAN.md](BUILDPLAN.md).
 
 ## Commands
 

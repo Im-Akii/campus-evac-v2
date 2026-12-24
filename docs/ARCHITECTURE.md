@@ -1,11 +1,10 @@
 # Architecture
 
 How the game works inside, and which file decides what. Checked against the code
-at `626699e` on 24 December 2026. If this file and the code disagree, the code is
-right: fix this file in the same commit.
+on the branch `campus` on 24 December 2026. If this file and the code disagree, the
+code is right: fix this file in the same commit.
 
-Everything up to and including *Loading and speed* describes the game as it is.
-The last section is about the bigger campus, which is planned and not built.
+The last section is about level 3, which is planned and not built.
 
 ## The packages
 
@@ -49,11 +48,11 @@ Inside a game, each room goes through its steps (`MissionStep`):
 
 | Step | Who acts |
 | --- | --- |
-| `takeCard` | The evacuee, in the foyer only |
+| `takeCard` | The evacuee, in the tutorial only |
 | `investigate` | Both compare what they see. The evacuee acts on a target |
 | `authorize` | The warden confirms a target |
-| `secured` | The door is open. The next room begins after 4 seconds, or when the evacuee walks in |
-| `evacuate` | The yard only: get to the assembly point |
+| `secured` | The way to the next place is open. It begins after 4 seconds, or when the evacuee walks in |
+| `evacuate` | After the front doors: get to the assembly point |
 
 ## The connection
 
@@ -85,9 +84,11 @@ did anything. There can be 300 rooms at once.
 
 | To change | Go to |
 | --- | --- |
-| The map, walls, doors, furniture | `campus_evac_shared/lib/src/layout.dart` |
+| The map, walls, doors, furniture, the way between rooms | `campus_evac_shared/lib/src/layout.dart` |
+| The stairs | `campus_evac_shared/lib/src/stairs.dart` |
+| The power zones | `campus_evac_shared/lib/src/power.dart` |
 | Things the evacuee can use, and the cameras | `campus_evac_shared/lib/src/devices.dart` |
-| Levels: time, smoke, decoys, hints | `campus_evac_shared/lib/src/difficulty.dart` |
+| Levels: what they open, time, smoke, decoys, hints | `campus_evac_shared/lib/src/level.dart` |
 | Smoke and air | `campus_evac_shared/lib/src/smoke.dart` |
 | Walking and bumping into things | `campus_evac_shared/lib/src/movement.dart` |
 | The score and grades | `campus_evac_shared/lib/src/score.dart` |
@@ -100,7 +101,7 @@ did anything. There can be 300 rooms at once.
 | Messages between the players | `lib/game/talk.dart` and `lib/ui/talk_panel.dart` in the app |
 | What the evacuee sees | `lib/screens/evacuee_view.dart`, `evacuee_hud.dart` and `terminal.dart` in the app |
 | What the warden sees | `lib/screens/warden_desk.dart` and `evidence.dart` in the app |
-| The 3D campus | `campus_evac_flutter/lib/world` |
+| The 3D campus | `campus_evac_flutter/lib/world`: `building.dart` inside, `outside.dart` outside, `stairwell.dart` |
 | Colours and lettering | `campus_evac_flutter/lib/ui/theme.dart` |
 | How much smaller everything is on a phone | `campus_evac_flutter/lib/ui/phone_size.dart` |
 
@@ -115,75 +116,41 @@ did anything. There can be 300 rooms at once.
   pixels, and the engine moves between 0.38 and 1.8 million to hold 60 frames
   per second. The warden's camera draws 12 per second.
 
-## Planned: what the new campus changes
+## How the campus works
 
-**Not built yet.** The design is in [CAMPUS.md](CAMPUS.md). The rules under *Rules
-that must not be broken* stay as they are. As parts get built, move them into the
-sections above.
+- **Two floors.** Every room, door, wall and piece of furniture has a floor: 0 on the
+  ground, 1 upstairs. A place is `x`, `z` and a floor (`Spot`). The staircases are on
+  both floors.
+- **Stairs.** Every spot in a staircase has one height, worked out from `x` and `z` in
+  `stairs.dart`. The floor somebody is on changes only on the landing, so the server
+  checks it like any other step. A report of another floor from anywhere else is
+  refused.
+- **Finding the way.** Rooms and doors form a graph. `routeBetween` finds the shortest
+  walk, and everything uses it: which doors open next, the markers, the plan.
+- **The order of play** is a list made at the start of each game
+  (`GameRoom._prepare`). An incident is named after its place. The way out goes by the
+  courtyard, although its release is in the main hall (`Device.incident`).
+- **Smoke** spreads from room to room through the doors (`SmokeSpread`). The server
+  moves it, and sends how thick it is in the rooms that have any.
+- **Power** (`power.dart`): which room is in which zone, and which doors its power
+  holds open. While the evacuee is in the dark, `GameRoom.viewFor` leaves their place
+  out of what the warden is sent.
+- **Drawing.** `CampusScene` builds only the rooms of its level. It draws the rooms that
+  can be seen through at most three open doors in a row, and the outside only when
+  something outdoors is among them. The windows show a painted view, so nobody indoors
+  pays for the grounds.
+- **The dark** is dark fog and a darker room, with a black layer over the view that is
+  clear in the middle (`torch.dart`).
 
-The code of today assumes three things that will no longer be true:
+## Planned: level 3
 
-1. **The rooms form one line.** `doorTowards`, the smoke timetable, the order of
-   play (`mission.room.index + 1`) and which rooms are drawn all count along
-   `RoomId.values`.
-2. **The campus is flat.** A place is only `x` and `z`, so two rooms cannot lie
-   above each other.
-3. **One incident is open at a time.** `GameRoom` holds one `_mission`, one
-   `_step` and one `_chosen`.
-
-### Step 1: the map
-
-| File | Change |
-| --- | --- |
-| `layout.dart` | A `floor` for every room, door, wall and piece of furniture. Doors get a kind: room, fire, stairs, front, gate. Rooms and doors form a graph, and the next door comes from a search through it |
-| New `stairs.dart`, shared | The height and the floor of a spot in a stairwell, from `x` and `z` |
-| `movement.dart` | Moving takes and returns `x`, `z` and `floor`, and only checks what is solid on that floor. Running speed |
-| `player_input.spy.yaml`, `game_view.spy.yaml` | The floor of the evacuee, reported and sent back |
-| `GameRoom._move` | The server walks its own copy on the right floor. The walking allowance grows to running speed, and no further |
-| `walker.dart`, `evacuee_view.dart` | Running, and eyes at the height of the floor or the stairs |
-| `campus_scene.dart` | Draws the rooms that can be reached through open doors, found by a search and not by counting. Builds only the rooms of the level |
-| `building.dart`, `furnishings.dart`, `light.dart` | Both floors, corridors, stairs, windows, the front of the building and the grounds. A coarser grid for the light outdoors |
-| `floor_plan.dart` | Two floors and the grounds |
-
-The floor changes only on the landing of a staircase, so the server can check it
-like any other step. A report of another floor from anywhere else is refused.
-
-### Step 2: the rules
-
-| File | Change |
-| --- | --- |
-| `difficulty.dart` | Becomes the three levels: what they open, how many incidents, and which rules are on |
-| `game_room.dart` | The order of play is a list made at the start of each game. Open incidents are a list too, with their own step, choice and marks, even while level 1 only ever has one. This comes now so that level 3 does not need a rewrite |
-| `player_input.spy.yaml` | Acting and authorizing name the incident they are about |
-| `game_view.spy.yaml` | A list of open incidents instead of one mission and one step |
-| `smoke.dart` | Spreads from room to room through the doors. The curve inside a room stays |
-| `score.dart` | 300 points for rooms and 300 for accuracy, shared over the incidents of the level. The total stays 1000 |
-
-### Step 3: the blackout
-
-| File | Change |
-| --- | --- |
-| `game_room.dart` | Which zone has power. What works, what is closed and what the warden sees follow from it |
-| `GameRoom.viewFor` | The warden is sent the evacuee's place only while they are in the zone with power. Leaving it out on the screen is not enough, it must not be sent |
-| `missions.dart` | Server room, staff room and broadcast room, each with its own clue models |
-| `campus_scene.dart`, `evacuee_view.dart` | The dark and the torch, see [TECHSTACK.md](TECHSTACK.md) |
-| `terminal.dart`, `evidence.dart` | The screens of the new puzzles, one for each player |
-
-### Step 4: the hacker
+**Not built yet.** The design is in [CAMPUS.md](CAMPUS.md). `GameRoom` holds one
+`_mission`, one `_step` and one `_chosen`. Two incidents at once need a list of them,
+and acting and authorizing have to name the incident they are about.
 
 | File | Change |
 | --- | --- |
 | New `hacker.dart`, server | What the hacker does and when. It takes its randomness from the caller, like the puzzles, so that tests can replay it |
 | `missions.dart` | The fake Wi-Fi and the finale |
 | `GameRoom.viewFor` | The notebook of each player. The facts of one seat must never reach the other |
-
-### Tests that come with it
-
-- From every room there is a way to every other room of the level.
-- The app and the server agree about every step on the stairs.
-- In every random game the open incidents and the exit can be reached in time.
-- Neither player alone can solve any of the new puzzles or the finale.
-- No field sent to one seat holds a clue of the other, or in the blackout the
-  place of the evacuee.
-- The browser tests (`e2e/players.mjs`) find their way on the new map and play
-  every level.
+| `outside.dart`, `furnishings.dart` | The gym from the inside. The sports field and the main gate are drawn already |

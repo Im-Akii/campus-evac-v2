@@ -1,7 +1,8 @@
 # The new campus and its three levels
 
-**Planned. Nothing in this file is built yet.** It is the design to build from,
-agreed on 24 December 2026. What the live game does today is in
+**The campus and levels 1 and 2 are built** on the branch `campus`. Level 3 and the
+inside of the gym are not. This is the design they were built from, agreed on
+24 December 2026. The rules and numbers as they are in the code are in
 [GAMERULES.md](GAMERULES.md), and the order of work is in
 [BUILDPLAN.md](BUILDPLAN.md).
 
@@ -39,7 +40,8 @@ name, the badge or the exact look of any school from a film or series.
 | Hints | By themselves after 25 s, and on request | On request | 3 in the game |
 | Way out | Front doors, courtyard | Front doors, courtyard | Front doors, field, main gate |
 
-The levels replace Recruit, Operator and Specialist. All three can be picked from
+The levels replace Recruit, Operator and Specialist, which only had other numbers.
+A level that is not finished has `isReady: false` and cannot be picked. All three can be picked from
 the start, because a judge may play only once.
 
 ## The map
@@ -142,7 +144,7 @@ spreads through the doors:
   reached this one: quickly through an open door, slowly through a closed one.
 - How it thickens inside a room stays as it is: the curve in `smoke.dart`.
 - Level 1: it starts at the west end, so it follows the team from the library to
-  the cafeteria, and the last run through the main hall gets tight.
+  the cafeteria.
 - Levels 2 and 3: it starts at the west or the east stairs, at random. One
   staircase gets blocked, and only the warden sees which one in time.
 - The grounds and the two classrooms stay clear.

@@ -1,39 +1,43 @@
 # Game rules
 
-What happens in the game, with the exact numbers. Checked against the code at
-`626699e` on 24 December 2026. If this file and the code disagree, the code is
-right: fix this file in the same commit.
-
-This is the game as it is live today. The bigger campus and the new levels are
-planned in [CAMPUS.md](CAMPUS.md). Move their rules here once they are built.
+What happens in the game, with the exact numbers. Checked against the code on the
+branch `campus` on 24 December 2026. If this file and the code disagree, the code
+is right: fix this file in the same commit.
 
 The [README](../README.md) has the controls, the levels at a glance and the score.
-This file has what is behind them.
+This file has what is behind them. Level 3 is still a plan, see
+[CAMPUS.md](CAMPUS.md). The version that is live is older and smaller, see
+[BUILDPLAN.md](BUILDPLAN.md).
 
 ## The idea
 
-Two players, one locked campus. The **evacuee** is inside, in first person. The
+Two players, one locked school. The **evacuee** is inside, in first person. The
 **warden** sits at the security desk. Each sees half of every clue. The evacuee
 acts on a target, and the warden authorizes the same one. No trivia: one player
 could look up the answer alone.
 
-The rooms are always in the same order: Foyer, Library, Computer Lab, Cafeteria,
-Assembly Yard.
+Every game starts at the front doors, which are locked. The tutorial opens the
+corridors, each incident brings the team closer, and the front doors are the way
+out.
 
-## The rooms
+## The incidents
 
 Every new game draws new names, numbers and answers. A wrong choice keeps the
 puzzle that is on screen.
 
-| Room | Evacuee sees | Warden sees | The answer | Tip afterwards |
+| Place | Evacuee sees | Warden sees | The answer | Tip afterwards |
 | --- | --- | --- | --- | --- |
-| Foyer | The number on the card they picked up | 3 trusted cards and who they are for | The card that was scanned | Check who is asking before you grant access |
+| Main Hall, tutorial | The number on the card they picked up | 3 trusted cards and who they are for | The card that was scanned | Check who is asking before you grant access |
 | Library | Messages with sender, address, subject and preview | Trusted domains, one of which nobody used | The message whose domain is not on the list | A familiar name does not prove who sent it |
 | Computer Lab | What each computer is doing, one at a time and up close | The traffic of all 4 computers | The busy computer with nothing on screen to explain it | Heavy traffic alone proves nothing |
 | Cafeteria | The badge list, and the shortest time for each route | Where and when each badge was seen | The badge that was quicker than its route allows | Impossible travel can mean a copied badge |
-| Assembly Yard | The gate release | The final approval | There is only one | None |
+| Server Room | Backup drives, when each was saved and whether it is complete | When the attack began | The newest complete backup from before the attack | A backup made after an attack may carry the problem with it |
+| Staff Room | Who has which job, and what that job needs | What each account may use | The account with access its job does not need | Give people only the access their job needs |
+| Broadcast Room | Announcements with a sender and a number to call back | The staff list with the real numbers, and who is on duty | The one with the right number from somebody on duty | Check an urgent request through a number you already know |
+| Main Hall, front doors | The front door release | The final approval | There is only one | None |
 
-The Foyer and the yard are not incidents. They cost nothing and score nothing.
+The tutorial and the front doors are not incidents. They cost nothing and score
+nothing.
 
 How the evidence stays split:
 
@@ -43,39 +47,64 @@ How the evidence stays split:
   third shows the same empty screen but is quiet.
 - **Cafeteria:** the impossible time can be the shortest, the longest or in
   between. One route in the directory was used by nobody.
+- **Server Room:** any of the three complete drives can be the last one before the
+  attack. The letters are in another order than the times.
+- **Staff Room:** the wrong account may use as many things as its job needs, but one
+  of them is a different one. Another account has too little, which is harmless.
+- **Broadcast Room:** one announcement has the right number of somebody who is off
+  duty.
 
 All mail domains end in `.test`, which can never belong to anybody. No real
 people, companies, malware or attacks. The puzzles teach how to spot and stop an
 attack, never how to make one.
 
-## The levels in numbers
+## The levels
 
-Only these numbers change between the levels of today. The rooms, the puzzles and
-the rules are the same in all three, which is what the new levels are meant to fix.
+| | Level 1: Lockdown | Level 2: Blackout |
+| --- | --- | --- |
+| Name in the code | `lockdown` | `blackout` |
+| Open | Ground floor and courtyard | Both floors and the courtyard |
+| Incidents | Library, lab, cafeteria, always in this order | 5 of the 6 in a new order every game, so at least 2 upstairs |
+| Power | On | One zone at a time |
+| Clock | 420 s | 540 s |
+| Smoke clock | 0.75 as fast as the real one | As fast as the real one |
+| Smoke added by a wrong choice | 20 s | 30 s |
+| Extra decoys | 0 | 1 |
+| Hints by themselves | After 25 s without progress, and after a failed try | No |
+| Hints to ask for | No limit | No limit |
+| The next place is marked in the view | Yes | Only its door, from the same corridor or hall |
 
-| | Recruit | Operator | Specialist |
-| --- | --- | --- | --- |
-| Name in the code | `recruit` | `standard` | `specialist` |
-| Clock | 420 s | 420 s | 300 s |
-| Smoke speed | 0.75 | 1 | 1.5 |
-| Smoke added by a wrong choice | 20 s | 30 s | 35 s |
-| Messages in the Library | 3 | 4 | 5 |
-| Busy computers in the lab, of 4 | 2 | 3 | 3 |
-| Badges in the Cafeteria | 3 | 4 | 5 |
-| Hints by themselves | after 25 s without progress, and after a failed try | no | no |
-| Hints to ask for | no limit | no limit | 2 in the game |
+From level 2 on, a badge was also used twice at one door, which is normal.
 
-Operator and Specialist also have a badge that was used twice at one door, which
-is normal.
+## The blackout
+
+- The warden can give power to **one of four zones**: Ground West, Ground East, First
+  West, First East. Switching takes 3 seconds, in which no zone has any.
+- The computer lab is in Ground East and the broadcast room in First West. The halls
+  and the stairs always have weak red light and belong to no zone.
+- **Without power** it is dark, screens and boards cannot be used, there is no camera
+  picture, and the warden is not told where the evacuee is.
+- **Fire doors** stand open in the zone with power. Elsewhere they fall shut and open
+  for the evacuee, like the doors of the stairs. That slows the smoke down.
+- After the tutorial all corridors, stairs and classrooms are open. The rooms with
+  incidents open one after the other.
+
+## Walking
+
+3.4 metres a second, and 5.4 when running. On a phone, the pad runs when it is
+pushed to its edge. Running costs nothing.
 
 ## Clock, smoke and air
 
 - In the tutorial there is no clock, no smoke and no loss of air. All three
-  start when the first door opens.
-- Smoke runs on a clock of its own, at the speed of the level. By that clock it
-  reaches the Foyer at 6 s, the Library at 110 s, the lab at 210 s and the
-  Cafeteria at 300 s, or 12 s after the team secured that room if that is
-  sooner. It is thickest 80 s later. The yard is always clear.
+  start when its door opens.
+- Smoke starts in one place and spreads through the doors, on a clock of its own.
+  It takes 55 s through an open door and 100 s through a closed one, and 1.4 times as
+  long in the blackout. It is thickest 80 s after it arrives.
+- Level 1: it breaks out in the west corridor after 100 s. It also follows the team
+  into a room 12 s after they secured it.
+- Level 2: it breaks out in the west or the east stairs after 30 s, at random.
+- The classrooms and everything outdoors stay clear.
 - The evacuee loses air only in smoke thicker than 0.25, up to 3.2 points a
   second, and gets 2 a second back in clean air. Air starts at 100.
 - The game is lost when the air or the clock runs out, or when a player who
@@ -87,14 +116,14 @@ is normal.
 | --- | --- | --- | --- |
 | Both pick the same target, and it is wrong | Jumps ahead | Yes | Stays the same |
 | They pick different targets | Nothing | No | Stays the same |
-| The warden picks another card in the Foyer | Nothing | No | The card stays on the reader |
+| The warden picks another card in the tutorial | Nothing | No | The card stays on the reader |
 
 After the first two, both have to act again. The message never says who was right.
 
 ## Hints and marks
 
 - Hints explain the method, never the answer.
-- The warden can mark up to 2 devices, only in the room being worked on. A mark
+- The warden can mark up to 2 devices, only of the incident being worked on. A mark
   shows the evacuee where something is, not whether it is right.
 
 ## Messages
