@@ -1,7 +1,8 @@
 # Build plan
 
 What is done, what is left, and what was decided. Last updated on 24 December
-2026, at `ba56751`. Update it when something here changes, in the same commit.
+2026. The live game is `ba56751`. Update it when something here changes, in the
+same commit.
 
 Only write **done** for something that was seen working, and say how it was
 checked. Everything else goes under *Left to do* or *Not checked yet*.
@@ -14,7 +15,7 @@ than extra features.
 
 | Date | What |
 | --- | --- |
-| 4 January 2027 | Polish and playtests finished |
+| 2 January 2027 | Last day for new features |
 | 6 January 2027 | Record the demo and submit |
 | 7 January 2027 | Submission deadline |
 | 8 January 2027 | Judging |
@@ -28,6 +29,7 @@ than extra features.
 | Live | https://campus-evac.serverpod.space, version `ba56751`, deployed on 24 December |
 | Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
+| Next | A bigger campus with three real levels: [CAMPUS.md](CAMPUS.md). **Planned, building has not started.** It starts when the owner says so |
 
 ## Done
 
@@ -69,10 +71,38 @@ message. It asked the browser again before the browser had answered.
 
 ## Left to do
 
-In this order.
+In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 
-1. **Play it with two real people**, each on their own device, with sound on.
-2. **Record the demo and submit**, by 6 January.
+| Step | Ready by | Finished when |
+| --- | --- | --- |
+| 1. The empty campus | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
+| 2. Level 1 in the new campus | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
+| 3. Level 2 | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
+| 4. Level 3 | 2 January | The same for level 3: the grounds, the hacker, two incidents at once, the finale |
+| 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
+
+How to work on them:
+
+- **On the branch `campus`**, in small commits. `main` and the live game stay as
+  they are until a step is better than what is live.
+- A step goes to `main` and live only when it is a complete game: format, analysis
+  and all tests pass, whole games were played in a real browser, and no player was
+  sent the other one's clues.
+- Each step ends with the owner playing it. What feels wrong is fixed before the
+  next step starts.
+- If a step is late, leave things out in the order given in CAMPUS.md. After
+  2 January nothing new goes in. If a level is not finished then, its button does
+  not go into the game.
+
+### Watch out for
+
+| Risk | What to do about it |
+| --- | --- |
+| The bigger campus draws too slowly | Step 1 measures it before anything is built on top. See the speed goals in [TECHSTACK.md](TECHSTACK.md) |
+| Loading takes too long, because the light of about 9 times the area is worked out at the start | Build only what the level opens, and use a coarser grid outdoors. Measure in step 1 |
+| A big map feels empty | Running, incidents close together, and smoke that decides the route |
+| The smoke closes the only way out | A test plays many random games and checks that there is a way |
+| The browser tests walk to fixed points on the old map | Update them within each step, not at the end |
 
 ## Not checked yet
 
@@ -83,6 +113,11 @@ In this order.
   messages came in.
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
+- Everything in CAMPUS.md. By calculation, no rooms overlap, every door sits on a
+  wall both rooms share, and the walking distances are right. Nothing has been
+  built or played.
+- How to try an unfinished step on the friend's laptop. It can only open the live
+  site so far.
 
 ## Open questions for the organisers
 
@@ -109,8 +144,14 @@ Ask on the AppStorm Discord. Nothing here has been confirmed.
 | One person can hold both seats | Judges may be alone |
 | Messages in the game | A team without a call can still play |
 | The server may sleep between games | Staying awake would use up the month's credits |
+| One big campus, and each level opens more of it | One map to build and test instead of three. It replaces the earlier decision to add no rooms (24 December) |
+| Each level adds a rule, not only numbers | The three levels of today feel the same |
+| All levels can be picked from the start | A judge may play only once |
+| The size of the campus is not cut for the slower laptop | The owner's decision on 24 December: about 30 frames per second is acceptable there, and a friend's faster laptop is available |
+| Level 1 stays light to draw | Nobody knows what computers the judges use, and it is the level they will most likely open first |
 
 ## Not in scope
 
-Extra rooms, AI features, accounts, a high score list, voice chat. Nothing from
-this list before everything under *Left to do* is finished.
+Rooms and puzzles that are not in [CAMPUS.md](CAMPUS.md), AI features, accounts, a
+high score list, voice chat. Nothing from this list before everything under *Left
+to do* is finished.
