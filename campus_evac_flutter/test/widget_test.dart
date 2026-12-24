@@ -171,6 +171,84 @@ void main() {
     });
   });
 
+  group('the screens upstairs', () {
+    Future<List<String>> open(
+      WidgetTester tester,
+      DeviceKind kind,
+      EvacueePanel panel,
+    ) async {
+      final chosen = <String>[];
+      final device = deviceOf(kind);
+      await show(
+        tester,
+        Terminal(
+          device: device,
+          view: gameView(
+            level: Level.blackout,
+            mission: device.incident,
+            evacuee: panel,
+          ),
+          onChoose: chosen.add,
+          onClose: () {},
+          onSwitch: null,
+        ),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      return chosen;
+    }
+
+    testWidgets('fit on a phone, and choose what is pressed', (tester) async {
+      var chosen = await open(
+        tester,
+        DeviceKind.backupRack,
+        EvacueePanel(
+          drives: [
+            DriveClue(id: 'Drive A', made: '12:10', isComplete: true),
+            DriveClue(id: 'Drive B', made: '13:25', isComplete: false),
+          ],
+        ),
+      );
+      expect(find.text('Failed'), findsOneWidget);
+      await tester.tap(find.text('Restore').last);
+      expect(chosen, ['Drive B']);
+
+      chosen = await open(
+        tester,
+        DeviceKind.dutyBoard,
+        EvacueePanel(
+          duties: [
+            DutyRow(
+              person: 'A. Brook',
+              job: 'Exams officer',
+              needs: ['Exam papers', 'Room bookings', 'Timetable'],
+            ),
+          ],
+        ),
+      );
+      await tester.tap(find.text('Remove access'));
+      expect(chosen, ['A. Brook']);
+
+      chosen = await open(
+        tester,
+        DeviceKind.broadcastConsole,
+        EvacueePanel(
+          announcements: [
+            AnnouncementClue(
+              id: 'Announcement 1',
+              person: 'Deputy Head',
+              phone: '418',
+              text: 'Close every door behind you.',
+            ),
+          ],
+        ),
+      );
+      expect(find.textContaining('call back on 418'), findsOneWidget);
+      await tester.tap(find.text('Play'));
+      expect(chosen, ['Announcement 1']);
+    });
+  });
+
   group('the desk', () {
     testWidgets('traffic marks each computer, and high traffic says so', (
       tester,
@@ -341,6 +419,95 @@ void main() {
       }
     });
 
+    testWidgets('the records upstairs show what only the warden knows', (
+      tester,
+    ) async {
+      Future<void> records(RoomId room, WardenPanel panel) => show(
+        tester,
+        Evidence(
+          view: gameView(
+            role: PlayerRole.warden,
+            level: Level.blackout,
+            mission: room,
+            warden: panel,
+          ),
+          onMark: (_) {},
+        ),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      await records(
+        RoomId.serverRoom,
+        WardenPanel(targets: ['Drive A'], attackBegan: '14:05'),
+      );
+      expect(find.text('14:05'), findsOneWidget);
+      expect(find.text('Mark the backup drives'), findsOneWidget);
+      await records(
+        RoomId.staffRoom,
+        WardenPanel(
+          targets: ['A. Brook'],
+          accounts: [
+            AccountRow(
+              person: 'A. Brook',
+              allowed: ['Door locks', 'Health files', 'Room bookings'],
+            ),
+          ],
+        ),
+      );
+      expect(
+        find.text('Door locks, Health files, Room bookings'),
+        findsOneWidget,
+      );
+      await records(
+        RoomId.broadcast,
+        WardenPanel(
+          targets: ['Announcement 1'],
+          contacts: [
+            StaffContact(
+              person: 'Head of Safety',
+              phone: '204',
+              isOnDuty: false,
+            ),
+          ],
+        ),
+      );
+      expect(find.text('Off duty'), findsOneWidget);
+    });
+
+    testWidgets('the plan has two floors, and shows nobody in the dark', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      for (final size in const [Size(1366, 768), Size(390, 844)]) {
+        await show(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: FloorPlan(
+              level: Level.blackout,
+              person: null,
+              smoke: const {RoomId.eastStairs: 0.7, RoomId.upperEast: 0.3},
+              openDoors: DoorId.values.toSet(),
+              dark: const {RoomId.library, RoomId.staffRoom},
+              focus: RoomId.staffRoom,
+              devices: devicesFor(RoomId.staffRoom).toList(),
+              onMark: (_) {},
+            ),
+          ),
+          size: size,
+        );
+        expect(
+          find.bySemanticsLabel(RegExp('somewhere in the dark')),
+          findsOneWidget,
+        );
+        // Upstairs is drawn above the ground floor.
+        final plan = PlanLayout.of(Level.blackout);
+        expect(plan.at(-18, -5, 1).dy, lessThan(plan.at(-18, -5).dy - 10));
+        expect(find.text('Duty board'), findsOneWidget);
+      }
+      semantics.dispose();
+    });
+
     testWidgets('the title keeps clear of the progress on a phone', (
       tester,
     ) async {
@@ -360,7 +527,7 @@ void main() {
         size: const Size(390, 844),
         touch: true,
       );
-      final title = tester.getRect(find.text('Locked front door'));
+      final title = tester.getRect(find.text('Locked corridor'));
       final progress = tester.getRect(find.text('0 / 3 secured'));
       expect(progress.left - title.right, greaterThanOrEqualTo(9));
     });
@@ -370,17 +537,17 @@ void main() {
       await show(
         tester,
         FloorPlan(
-          person: (x: 10, z: 0, yaw: 0),
+          person: (x: 0, z: -2, floor: 0, yaw: 0),
           smoke: const {RoomId.library: 0.6},
-          openDoors: const {DoorId.foyerLibrary},
+          openDoors: const {DoorId.hallWest, DoorId.library},
           focus: RoomId.lab,
           wayOut: wayOutFrom(RoomId.lab),
-          devices: devicesIn(RoomId.lab).toList(),
+          devices: devicesFor(RoomId.lab).toList(),
           marks: const {'PC-01'},
           onMark: marked.add,
         ),
       );
-      for (final device in devicesIn(RoomId.lab)) {
+      for (final device in devicesFor(RoomId.lab)) {
         await tester.tap(find.text(device.id));
       }
       expect(marked, ['PC-01', 'PC-02', 'PC-03', 'PC-04']);
@@ -416,10 +583,10 @@ void main() {
       tester,
     ) async {
       await show(tester, hud(mission: RoomId.foyer));
-      expect(find.text('to walk'), findsOneWidget);
+      expect(find.text('to walk, Shift to run'), findsOneWidget);
       expect(find.text('Security desk (Tab)'), findsOneWidget);
       await show(tester, hud(mission: RoomId.foyer), touch: true);
-      expect(find.text('Pad to walk'), findsOneWidget);
+      expect(find.text('Pad to walk, edge to run'), findsOneWidget);
       expect(find.text('Use'), findsOneWidget);
       expect(find.text('Security desk'), findsOneWidget);
       expect(find.textContaining('('), findsNothing);
@@ -718,7 +885,7 @@ void main() {
                   talk: talk,
                   onStart: () => started++,
                   onSwap: () {},
-                  onDifficulty: (_) {},
+                  onLevel: (_) {},
                   onLeave: () {},
                 ),
                 TalkLayer(talk, lift: WayOnBelow.height),
@@ -797,7 +964,7 @@ void main() {
           solo: false,
           onStart: () => done.add('start'),
           onSwap: () => done.add('swap'),
-          onDifficulty: done.add,
+          onLevel: done.add,
           onLeave: () => done.add('leave'),
         ),
       );
@@ -827,7 +994,7 @@ void main() {
           solo: false,
           onStart: () {},
           onSwap: () {},
-          onDifficulty: (_) {},
+          onLevel: (_) {},
           onLeave: () {},
         ),
         size: const Size(390, 844),
@@ -835,7 +1002,7 @@ void main() {
       );
       final bar = tester.getRect(find.text('Start the escape'));
       expect(
-        tester.getRect(find.text('Specialist')).bottom,
+        tester.getRect(find.text('Level 1: Lockdown')).bottom,
         lessThan(bar.top - 20),
       );
       // Only the player's own role is explained.
@@ -845,9 +1012,9 @@ void main() {
 
     testWidgets('picks a level and starts', (tester) async {
       final done = await lobby(tester, gameView(phase: GamePhase.lobby));
-      await tester.tap(find.text('Specialist'));
+      await tester.tap(find.text('Level 1: Lockdown'));
       await tester.tap(find.text('Start the escape'));
-      expect(done, ['specialist', 'start']);
+      expect(done, ['lockdown', 'start']);
     });
   });
 

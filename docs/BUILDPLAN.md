@@ -29,7 +29,7 @@ than extra features.
 | Live | https://campus-evac.serverpod.space, version `ba56751`, deployed on 24 December |
 | Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
-| Next | A bigger campus with three real levels: [CAMPUS.md](CAMPUS.md). **Planned, building has not started.** It starts when the owner says so |
+| New on `main` | The school with two floors and levels 1 and 2, see [CAMPUS.md](CAMPUS.md). Built and tested on one PC. **Not live yet** |
 
 ## Done
 
@@ -44,6 +44,25 @@ than extra features.
 | Phone layout and touch | Whole games in Chrome at 390 x 844, imitating a phone, and the controls at 844 x 390. Also seen on a real phone, where the size was found right |
 | 54 to 60 frames per second | Measured in games on a laptop with Intel Iris Xe. It fell to 49 with the PC busy |
 | Live on Serverpod Cloud | See *Checked on the live site* |
+
+## Checked on the new school
+
+On 24 December 2026, with real Chrome windows on the laptop it is built on (Intel
+Iris Xe), against a server on the same PC:
+
+| Check | Result |
+| --- | --- |
+| Tests | 37 for the rules, 107 for the server, 75 for the app, all passed. Format and analysis clean |
+| Level 1, two players, wrong choices | Escaped, 960 points |
+| Level 1, one person, phone size, by touch | Escaped, 1000 points, 59 to 60 frames per second |
+| Level 1, staying in the smoke | Lost, out of air after 233 s |
+| Level 2, two players | Escaped, 1000 points in 190 s, 58 to 59 frames per second. The warden lost sight of the evacuee in the dark |
+| Level 2, one person | Escaped, 993 points |
+| Level 2, one person, phone size, by touch | Escaped, 1000 points, 59 to 60 frames per second |
+| Neither browser received the other one's clues | Passed on both levels |
+| Dropping out and coming back, messages, mouse, keys and thumbs | Passed |
+| Speed of level 1, one window | 53 to 60 frames per second. 54 to 60 with two windows on the same PC, and once 18 to 51 when the PC was busy |
+| Longest pause in the lobby | 1.7 s, when the browser prepares the 3D engine. The live game had 1.7 s in the same test |
 
 ## Checked on the live site
 
@@ -75,16 +94,16 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 
 | Step | Ready by | Finished when |
 | --- | --- | --- |
-| 1. The empty campus | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
-| 2. Level 1 in the new campus | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
-| 3. Level 2 | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
+| 1. The empty campus. **Done on 24 December** | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
+| 2. Level 1 in the new campus. **Done on 24 December**, the owner has not played it yet | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
+| 3. Level 2. **Done on 24 December**, the owner has not played it yet | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
 | 4. Level 3 | 2 January | The same for level 3: the grounds, the hacker, two incidents at once, the finale |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
 
-- **On the branch `campus`**, in small commits. `main` and the live game stay as
-  they are until a step is better than what is live.
+- In small commits. The live game stays as it is until a step is better than what
+  is live.
 - A step goes to `main` and live only when it is a complete game: format, analysis
   and all tests pass, whole games were played in a real browser, and no player was
   sent the other one's clues.
@@ -98,8 +117,7 @@ How to work on them:
 
 | Risk | What to do about it |
 | --- | --- |
-| The bigger campus draws too slowly | Step 1 measures it before anything is built on top. See the speed goals in [TECHSTACK.md](TECHSTACK.md) |
-| Loading takes too long, because the light of about 9 times the area is worked out at the start | Build only what the level opens, and use a coarser grid outdoors. Measure in step 1 |
+| The sports field draws too slowly once people walk on it | Measure it first in step 4. See the speed goals in [TECHSTACK.md](TECHSTACK.md) |
 | A big map feels empty | Running, incidents close together, and smoke that decides the route |
 | The smoke closes the only way out | A test plays many random games and checks that there is a way |
 | The browser tests walk to fixed points on the old map | Update them within each step, not at the end |
@@ -113,9 +131,10 @@ How to work on them:
   messages came in.
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
-- Everything in CAMPUS.md. By calculation, no rooms overlap, every door sits on a
-  wall both rooms share, and the walking distances are right. Nothing has been
-  built or played.
+- The new school on a real phone, on any other computer, and online.
+- Whether levels 1 and 2 are fun, and how hard they are for people. Only tests have
+  played them, and those never get lost or stop to think. In random games that wait
+  35 seconds at every puzzle, level 2 could always be won.
 - How to try an unfinished step on the friend's laptop. It can only open the live
   site so far.
 

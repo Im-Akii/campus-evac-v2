@@ -20,13 +20,11 @@ void main() {
     expect(heard([view, view]), isEmpty);
   });
 
-  test('each room has its own sound when its door opens', () {
+  test('each room has its own sound when it is secured', () {
     Cue opened(RoomId room) => heard([
       gameView(mission: room),
       gameView(mission: room).copyWith(
-        openDoors: [
-          for (final door in doors.take(room.index + 1)) door.id.name,
-        ],
+        notice: Notice(id: 3, good: true, title: 'Secured', text: 'Well done.'),
       ),
     ]).single;
     expect(opened(RoomId.foyer), Cue.secured);

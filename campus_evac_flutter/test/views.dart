@@ -9,6 +9,24 @@ import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// The incidents of the first level, in order.
+const firstLevel = [
+  RoomId.foyer,
+  RoomId.library,
+  RoomId.lab,
+  RoomId.cafeteria,
+  RoomId.yard,
+];
+
+/// Where the evacuee works on an incident.
+RoomId placeOf(RoomId incident) => devicesFor(incident).first.room;
+
+/// The doors that are open once the team works on [incident].
+Set<DoorId> openOnTheWayTo(RoomId incident) => {
+  for (final room in firstLevel.take(firstLevel.indexOf(incident) + 1))
+    for (final door in routeBetween(RoomId.foyer, placeOf(room))!) door.id,
+};
+
 /// A game in the middle of a room, as one player's app receives it.
 GameView gameView({
   PlayerRole role = PlayerRole.evacuee,
@@ -17,6 +35,9 @@ GameView gameView({
   MissionStep step = MissionStep.investigate,
   double x = spawnX,
   double z = spawnZ,
+  int floor = 0,
+  Level level = Level.lockdown,
+  PowerZone? zone,
   List<String> marks = const [],
   bool cardTaken = true,
   EvacueePanel? evacuee,
@@ -26,21 +47,34 @@ GameView gameView({
   code: 'TEST',
   role: role,
   phase: phase,
-  difficulty: 'recruit',
+  levelName: level.name,
+  poweredZone: zone?.name,
   partnerJoined: true,
   partnerConnected: true,
   lastAction: 0,
   clockRunning: mission != RoomId.foyer,
   secondsLeft: 300,
   air: 90,
-  smokeByRoom: {for (final room in RoomId.values) room.name: 0.0},
-  openDoors: [for (final door in doors.take(mission.index)) door.id.name],
+  smokeByRoom: {},
+  openDoors: [
+    if (firstLevel.contains(mission))
+      for (final id in openOnTheWayTo(mission)) id.name,
+    if (step == MissionStep.evacuate) DoorId.front.name,
+  ],
   evacueeX: x,
   evacueeZ: z,
+  evacueeFloor: floor,
   evacueeYaw: 0,
   correctionId: 1,
   mission: mission.name,
   step: step,
+  heading: switch (step) {
+    MissionStep.secured when firstLevel.contains(mission) => placeOf(
+      firstLevel[firstLevel.indexOf(mission) + 1],
+    ),
+    MissionStep.evacuate => RoomId.yard,
+    _ => placeOf(mission),
+  }.name,
   objective: 'Do the next thing.',
   roomsSecured: 0,
   wrongChoices: 0,

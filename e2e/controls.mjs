@@ -100,8 +100,8 @@ async function keyboard(first, second) {
 
   // Drags still work, and so does E.
   await takeCard(first, evacuee, () => first.press('KeyE'));
-  await evacuee.walk([[1.3, 7.4]]);
-  await evacuee.face(1.5, 6.25);
+  await evacuee.walk([[-0.6, 9.6], [-3.4, 3.8], [-4.4, 3.7]]);
+  await evacuee.face(-5.75, 3.7);
   await first.press('KeyE');
   const { warden } = await reach(second, 'warden', (v) => v.step === 'authorize', 'the scan');
   const { evacuee: panel } = await first.view('evacuee');
@@ -110,7 +110,7 @@ async function keyboard(first, second) {
   await second.press(`Digit${warden.targets.indexOf(panel.cardId) + 1}`);
   await sleep(200);
   await second.press('Enter');
-  await reach(second, 'warden', (v) => v.openDoors.length === 1, 'the door');
+  await reach(second, 'warden', (v) => v.openDoors.includes('library'), 'the door');
   check('the warden can decide with the keyboard alone', true);
 }
 

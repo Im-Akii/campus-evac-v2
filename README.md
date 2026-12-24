@@ -1,7 +1,7 @@
 # Campus Evac 2.0
 
 A two-player co-op escape game about responding to a security incident. A
-hacker has locked the campus down and smoke is spreading.
+hacker has locked a school down and smoke is spreading through its corridors.
 
 - The **evacuee** is inside, in first person. They find things, read screens and
   work the switches.
@@ -17,11 +17,14 @@ the 3D view, and [Serverpod](https://serverpod.dev) for the live game server.
 
 | Room | The evacuee has | The warden has | Together they |
 | --- | --- | --- | --- |
-| Foyer (tutorial, no clock) | An access card | The records of trusted cards | Scan and authorize the card |
+| Main Hall (tutorial, no clock) | An access card | The records of trusted cards | Scan and authorize the card |
 | Library | Three messages | The trusted mail domains | Quarantine the fake message |
 | Computer Lab | Four computers and what each is doing | How much traffic each one sends | Cut off the compromised computer |
 | Cafeteria | Walking times between places, and the badge list | Where and when each badge was seen | Revoke the copied badge |
-| Assembly Yard | The gate release | The final approval | Open the gate and get out |
+| Server Room, level 2 | Backup drives with their times | When the attack began | Restore the newest clean backup |
+| Staff Room, level 2 | What each job needs | What each account may use | Remove access that nobody needs |
+| Broadcast Room, level 2 | Announcements and their call-back numbers | The staff list with the real numbers | Play the genuine one |
+| Main Hall, again | The front door release | The final approval | Open the front doors and get out |
 
 The evacuee picks a target and acts on it, then the warden confirms the same
 one. Both see the clues for their own seat only. A wrong choice brings the smoke
@@ -53,6 +56,7 @@ of the room code works too.
 | | Keyboard and mouse | Phone or tablet |
 | --- | --- | --- |
 | Walk | W A S D | Left thumb, anywhere in the lower left |
+| Run | Shift | Push the pad to its edge |
 | Look | Click, then move the mouse. Dragging and the left and right arrow keys work too | Swipe anywhere else |
 | Use what is in front of you | E, or click while the mouse is held | The Use button, or tap the prompt |
 | Pick on a screen | 1 to 5 | Tap |
@@ -66,14 +70,13 @@ On a phone the security desk has tabs for the incident, the plan and the camera.
 The lobby has a full screen button where the browser allows it, and the screen
 stays lit during a game.
 
-| Level | Clock | Smoke | Decoys | Hints |
+| Level | Where | What is different | Incidents | Clock |
 | --- | --- | --- | --- | --- |
-| Recruit | 7 min | Slow | None extra | On request, and by themselves after 25 s without progress |
-| Operator | 7 min | Normal | 1 extra | On request |
-| Specialist | 5 min | Fast | 2 extra | Two in the whole game |
+| 1: Lockdown | Ground floor | Learn to work together. Hints appear by themselves | 3 | 7 min |
+| 2: Blackout | Both floors | The power is out. The evacuee has a torch, and the warden can light one part of the school at a time. In the dark, the warden cannot see the evacuee. Smoke blocks one of the staircases | 5 of 6, in a new order | 9 min |
 
-**Score out of 1000:** 200 for getting out, 100 for each incident room, 100 for
-accuracy in each of those rooms less 40 per wrong choice, up to 120 for speed
+**Score out of 1000:** 200 for getting out, 300 for the incidents, 300 for accuracy
+(every wrong choice costs 40% of what its incident is worth), up to 120 for speed
 (full marks with half the clock left) and up to 80 for the air left. Speed and
 air only count for a team that gets out. Grades: S from 900, A from 800, B from
 650, C from 450, then D. The rules are in `campus_evac_shared/lib/src/score.dart`.
@@ -87,6 +90,7 @@ for people who need to get out.
 - [Architecture](docs/ARCHITECTURE.md): how it works inside, and where to change what
 - [Tech stack](docs/TECHSTACK.md): versions, commands, and what is not used
 - [Build plan](docs/BUILDPLAN.md): what is done, what is left, what was decided
+- [Campus](docs/CAMPUS.md): the design of the school and its levels
 
 ## Packages
 
@@ -146,13 +150,14 @@ adjusts it from there. The Overpass font loads from Google Fonts.
     cd campus_evac_server && dart test
     cd campus_evac_flutter && flutter test
 
-`e2e/playthrough.mjs` plays a whole game in real Chrome windows, from the menu
+`e2e/playthrough.mjs` plays the first level in real Chrome windows, from the menu
 to the results. It walks, reads the screens, finds the answers and checks what
 each player was sent. It needs Node 22 or newer, Chrome and a running server:
 
     node e2e/playthrough.mjs                     two players in two windows
     node e2e/playthrough.mjs --solo --mistakes   one player, some wrong choices
     node e2e/playthrough.mjs --lose              out of air
+    node e2e/blackout.mjs                        the second level
     node e2e/rejoin.mjs                          dropping out and coming back
     node e2e/controls.mjs                        links, messages, keys and mouse
     node e2e/controls.mjs --phone                the same with thumbs
