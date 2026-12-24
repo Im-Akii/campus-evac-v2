@@ -420,7 +420,7 @@ class Phone extends Page {
   async key(type) {
     if (type === 'keyUp') return this.mouse('mouseReleased');
     const { x, y } = await this.until(() => this.box('flt-semantics', 'Walk'), 'the pad');
-    await this.mouse('mousePressed', x, y - 50);
+    await this.mouse('mousePressed', x, y - 10);
     await this.mouse('mouseMoved', x, y - 60, true);
   }
 
