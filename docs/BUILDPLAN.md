@@ -97,8 +97,20 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 1. The empty campus. **Done on 24 December** | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
 | 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
-| 4. Level 3, after a simpler plan for it | 2 January | The same for level 3: the grounds, the hacker, two incidents at once, the finale |
+| 4. Level 3, in the parts below. **Waits for the owner's go** | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
+
+The parts of step 4. Each one is tested and pushed before the next begins, and the level
+stays hidden (`isReady: false`) until the last one is done.
+
+| Part | What gets built | Finished when |
+| --- | --- | --- |
+| 4.1 The field | The grounds can be walked on, up to the main gate. Goals and the stand block the way | The speed on the field is measured. **Below 50 frames per second on the building laptop, the scenery gets simpler before anything else is built** |
+| 4.2 The way forward | The level's plan: two rooms, front doors, gym, main gate, with the arrow, the plan of the grounds and the second assembly point | A game can be walked from start to finish, with the finale left empty |
+| 4.3 The gym | The hall from the inside, and the fake Wi-Fi with both screens | Tests show that neither player alone can do better than a guess |
+| 4.4 The finale | Four suspects, cleared on one screen each, and the main gate | The same tests, and no player is sent whom the other one cleared |
+| 4.5 The hacker | The fake message and the gate that locks again | Tests for both tricks, and that they never give an answer away |
+| 4.6 The whole level | Browser games with two players, alone and on a phone, and levels 1 and 2 once more | Everything passes. Then the owner plays it |
 
 How to work on them:
 
@@ -117,7 +129,8 @@ How to work on them:
 
 | Risk | What to do about it |
 | --- | --- |
-| The sports field draws too slowly once people walk on it | Measure it first in step 4. See the speed goals in [TECHSTACK.md](TECHSTACK.md) |
+| The sports field draws too slowly once people walk on it | Part 4.1 measures it before anything is built on top. See the speed goals in [TECHSTACK.md](TECHSTACK.md) |
+| The fake message confuses people instead of surprising them | It comes once, costs only time, and the results explain it |
 | A big map feels empty | Running, incidents close together, and smoke that decides the route |
 | The smoke closes the only way out | A test plays many random games and checks that there is a way |
 | The browser tests walk to fixed points on the old map | Update them within each step, not at the end |
@@ -167,6 +180,7 @@ Ask on the AppStorm Discord. Nothing here has been confirmed.
 | Each level adds a rule, not only numbers | The three levels of today feel the same |
 | All levels can be picked from the start | A judge may play only once |
 | Level 2 has two incidents per floor and one trip up the stairs | The owner found five in random order too much up and down (24 December) |
+| Level 3 only goes forward and has two tricks | The first plan had six incidents, both floors and darkness. That would have been worse than the first level 2 (24 December) |
 | No third player for now | Judges may be alone or two, and everything is built for two seats. It can become an option after level 3 |
 | The size of the campus is not cut for the slower laptop | The owner's decision on 24 December: about 30 frames per second is acceptable there, and a friend's faster laptop is available |
 | Level 1 stays light to draw | Nobody knows what computers the judges use, and it is the level they will most likely open first |

@@ -145,13 +145,28 @@ did anything. There can be 300 rooms at once.
 
 ## Planned: level 3
 
-**Not built yet.** The design is in [CAMPUS.md](CAMPUS.md). `GameRoom` holds one
-`_mission`, one `_step` and one `_chosen`. Two incidents at once need a list of them,
-and acting and authorizing have to name the incident they are about.
+**Not built yet.** The design is in [CAMPUS.md](CAMPUS.md), and the order of work in
+[BUILDPLAN.md](BUILDPLAN.md). There is still one incident at a time, so `GameRoom`
+keeps its one `_mission`, `_step` and `_chosen`.
+
+The code of today assumes three things that will no longer be true:
+
+1. **Every level after the first is dark.** `Level.hasBlackout` is true for level 3 as
+   well, and has to hold for level 2 only.
+2. **The front doors are the end.** `GameRoom` opens them for the last incident, and the
+   assembly point is always the one in the courtyard.
+3. **A higher level opens at least what the one before it opens.** Level 3 leaves out the
+   first floor. A test checks this rule and has to change.
 
 | File | Change |
 | --- | --- |
-| New `hacker.dart`, server | What the hacker does and when. It takes its randomness from the caller, like the puzzles, so that tests can replay it |
+| `level.dart` | Level 3 opens the ground floor and the grounds, without the blackout. Whether a level has the hacker |
+| `layout.dart` | An assembly point for each level. What stands on the field and in the gym |
+| `devices.dart` | The Wi-Fi scanner in the gym, the panel at the field gate, the terminal at the main gate |
 | `missions.dart` | The fake Wi-Fi and the finale |
-| `GameRoom.viewFor` | The notebook of each player. The facts of one seat must never reach the other |
-| `outside.dart`, `furnishings.dart` | The gym from the inside. The sports field and the main gate are drawn already |
+| New `hacker.dart`, server | The two tricks and when they come. It takes its randomness from the caller, like the puzzles, so that tests can replay it |
+| `game_room.dart` | The plan of the level, what a wrong choice costs outdoors, and which suspect is cleared for whom. `viewFor` sends each seat only its own cleared suspects |
+| `building.dart`, `furnishings.dart`, `light.dart` | The gym from the inside. The field and the main gate are drawn already, in `outside.dart` |
+| `floor_plan.dart` | The grounds on the plan of level 3 |
+| `terminal.dart`, `evidence.dart` | The screens of the Wi-Fi and the finale, and the fake message on the desk |
+| New `e2e/hacker.mjs` | Plays level 3 in the browser |

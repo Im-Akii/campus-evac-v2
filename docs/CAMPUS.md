@@ -31,18 +31,18 @@ name, the badge or the exact look of any school from a film or series.
 | | Level 1: Lockdown | Level 2: Blackout | Level 3: The hacker fights back |
 | --- | --- | --- | --- |
 | Name in the code | `lockdown` | `blackout` | `fightBack` |
-| Opens | Ground floor and courtyard | Both floors and courtyard | Both floors and all the grounds |
-| New rule | Learn to work together | The power is out: a torch, and power for one zone at a time | Frozen cameras, doors that lock again, fake requests |
-| Incidents | 3, always in the same order | 2 on the ground floor, then 2 upstairs | 6, two of them open at once, then a finale |
-| Clock, *to tune* | 420 s | 540 s | 720 s |
+| Opens | Ground floor and courtyard | Both floors and courtyard | Ground floor and all the grounds |
+| New rule | Learn to work together | The power is out: a torch, and power for one zone at a time | Do not trust your own screens: a fake message, and a gate that locks again |
+| Incidents | 3, always in the same order | 2 on the ground floor, then 2 upstairs | 2 on the ground floor, 1 in the gym, and the finale |
+| Clock, *to tune* | 420 s | 540 s | 600 s |
 | Extra decoys | 0 | 1 | 2 |
 | Smoke for a wrong choice, *to tune* | 20 s | 30 s | 35 s |
 | Hints | By themselves after 25 s, and on request | On request | 3 in the game |
 | Way out | Front doors, courtyard | Front doors, courtyard | Front doors, field, main gate |
 
 The levels replace Recruit, Operator and Specialist, which only had other numbers.
-A level that is not finished has `isReady: false` and cannot be picked. All three can be picked from
-the start, because a judge may play only once.
+A level that is not finished has `isReady: false` and cannot be picked. All three can
+be picked from the start, because a judge may play only once.
 
 ## The map
 
@@ -84,7 +84,7 @@ today. Every rectangle is `minX, minZ, maxX, maxZ`.
 | --- | --- | --- |
 | Courtyard | -16, 14, 16, 30 | Assembly point of levels 1 and 2, at 0, 24 |
 | Gym | -36, 10, -16, 30 | Fake Wi-Fi |
-| Sports field | -36, 30, 36, 74 | Fake Wi-Fi |
+| Sports field | -36, 30, 36, 74 | The run to the main gate |
 | Main gate | -8, 74, 8, 84 | Finale. Assembly point of level 3, at 0, 80 |
 
 ### Doors
@@ -145,8 +145,9 @@ spreads through the doors:
 - How it thickens inside a room stays as it is: the curve in `smoke.dart`.
 - Level 1: it starts at the west end, so it follows the team from the library to
   the cafeteria.
-- Levels 2 and 3: it starts at the west or the east stairs, at random. One
-  staircase gets blocked, and only the warden sees which one in time.
+- Level 2: it starts at the west or the east stairs, at random. One staircase gets
+  blocked, and only the warden sees which one in time.
+- Level 3: it starts at the west end, as in level 1, but at full speed.
 - The grounds and the two classrooms stay clear.
 - **There must always be a way out.** A test plays many random games and checks
   that every open incident and the exit can be reached with air to spare.
@@ -191,27 +192,49 @@ a warden who could not see the evacuee in the dark. The owner played it on
 
 ## Level 3: The hacker fights back
 
-**To be made simpler before it is built.** What follows has the same problem that the
-first version of level 2 had. The owner gets a shorter plan first.
+**Not built yet.** This simpler version was written on 24 December 2026 and waits for
+the owner's go. It replaces an earlier plan with both floors, darkness, six incidents
+and two of them open at once, which had the same problem as the first level 2.
 
-Everything from level 2, and:
+**The one new thing: do not trust your own screens.** The power is back, so there is no
+torch, no switching of lights and no stairs. The team only ever moves forward.
 
-- **Two incidents are open at once** indoors. The team decides which goes first.
-- Five indoor incidents open the front doors. The sixth, the fake Wi-Fi, is out in
-  the grounds. The finale is at the main gate.
-- **The hacker acts**, one thing at a time, never in the first minute, and always
-  with a sign that can be noticed and a way to undo it:
-
-| The hacker | How to notice | What to do |
+| Step | Where | What happens |
 | --- | --- | --- |
-| Freezes a camera | The clock in the picture stands still | The warden restarts it |
-| Locks a door again | A red door on the plan | The evacuee reads the code on the door, the warden enters it |
-| Sends the warden a fake request to approve another target | The evacuee never said so | Ask your partner before you approve |
+| 1 | Main hall | The access card, as in every level |
+| 2 | Ground floor | Two of library, computer lab and cafeteria. The one nearer to the smoke comes first |
+| 3 | Front doors | Open them together, as in the other levels, and go on into the courtyard |
+| 4 | Gym | The fake Wi-Fi |
+| 5 | Sports field | Its gate locks again. Then a run across the field |
+| 6 | Main gate | The finale. The gate opens, and the assembly point is behind it |
 
-- A door never locks the evacuee into smoke.
-- A fake request says it comes from the evacuee, so it must never look like a real
-  message from the partner once somebody checks: the evacuee's own screen always
-  shows what they really chose. Following it costs time and nothing else.
+At most about 225 metres of walking by the map, against about 300 in level 2.
+
+### What the hacker does
+
+Two tricks, each once in a game, and never both at the same time.
+
+| Trick | When | How to notice | What to do |
+| --- | --- | --- | --- |
+| A message on the warden's desk says that the partner changed their choice | Once, after the evacuee has acted in one of the three puzzles, at random | The partner never said so. The evacuee's screen always shows what they really chose | Ask before approving. Whoever follows it only loses time: both act again |
+| A door locks again | At the gate to the sports field, always. Outdoors the air is clear, so nobody is locked into smoke | It is red on the plan, and the evacuee stands in front of it | The evacuee reads four digits on the gate, the warden types them in |
+
+The message never names what the evacuee chose. What it names is drawn from all the
+other targets, whether they are right or wrong, so it gives nothing away.
+
+### The finale: whose account was stolen?
+
+Both players see the same four suspects. Each of the three puzzles clears one of them,
+but on one player's screen only: two on one screen and one on the other, at random. At
+the gate the evacuee names somebody, and the warden approves the same name.
+
+One player alone is left with two or three names, both together with one. A test checks
+that over many games.
+
+### What a wrong choice costs
+
+Indoors the smoke comes closer, as in the other levels. In the gym and at the main gate
+there is no smoke, so there it costs 30 seconds *(to tune)*.
 
 ## The new puzzles
 
@@ -225,7 +248,7 @@ the puzzles of today.
 | **Server room**: clean backup | The backup drives with their time and a status light | When the attack began | The newest good backup from before the attack | A backup made after the attack may carry the problem with it |
 | **Staff room**: too much access | The duty board: who has which job, and what that job needs | What each account is allowed to do | The account with access its job does not need | Give people only the access their job needs |
 | **Broadcast room**: genuine announcement | Announcements waiting to go out, each with a name and a number to call back | The staff list with the real numbers, and who is on duty | The one with the right number from somebody on duty | Check an urgent request through a number you already know |
-| **Grounds**: fake Wi-Fi | A meter that shows the code of the nearest access point, in four places | Where each access point is installed | The place whose code belongs somewhere else | A familiar network name does not prove whose it is |
+| **Gym**: fake Wi-Fi, not built yet | A scanner with four networks of the same name, each with its code | Which code belongs to which place in the school | The one whose code does not belong in the gym | A familiar network name does not prove whose it is |
 
 Decoys that keep the evidence split:
 
@@ -234,17 +257,8 @@ Decoys that keep the evidence split:
 - **Staff room:** an account with less access than its job needs, and a job that
   really needs a lot of access.
 - **Broadcast room:** a right number from somebody who is off duty.
-- **Wi-Fi:** the list has one access point that is heard nowhere.
-
-### The finale: whose account was stolen?
-
-There is a list of suspects. Every solved incident gives each player one fact in
-their notebook, and the two facts are different, for example *worked upstairs* and
-*signed in after 18:00*. At the main gate the evacuee names an account and the
-warden approves the same one.
-
-The facts of one player alone must leave at least two suspects. Together they
-leave exactly one. A test checks both over many games.
+- **Wi-Fi:** the wrong code is on the warden's list too, but for another place. So a
+  code that is known is not enough, and one code of the gym is heard nowhere.
 
 ## Playing alone, and on a phone
 
@@ -256,7 +270,6 @@ switch on a phone.
 
 If time runs short, in this order. The game stays whole at every point.
 
-1. Two incidents at once.
-2. Doors that lock again.
-3. The fake Wi-Fi. Level 3 then has five incidents.
-4. All of level 3. Two finished levels are better than three broken ones.
+1. The gate that locks again.
+2. The fake Wi-Fi. The gym then stays closed.
+3. All of level 3. Two finished levels are better than three broken ones.
