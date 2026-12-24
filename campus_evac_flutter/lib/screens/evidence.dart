@@ -8,11 +8,15 @@ import '../ui/theme.dart';
 import '../ui/touch.dart';
 
 String incidentTitle(RoomId room) => switch (room) {
-  RoomId.foyer => 'Locked front door',
+  RoomId.foyer => 'Locked corridor',
   RoomId.library => 'Fake message in the mail',
   RoomId.lab => 'Suspicious network activity',
   RoomId.cafeteria => 'Copied badge in use',
-  RoomId.yard => 'Emergency gate',
+  RoomId.yard => 'Front doors',
+  RoomId.serverRoom => 'Files damaged',
+  RoomId.staffRoom => 'Account with too much access',
+  RoomId.broadcast => 'Fake announcements',
+  _ => room.label,
 };
 
 /// The room's incident: what it is, the evidence, and the decision.
@@ -58,7 +62,7 @@ class Incident extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              '${view.roomsSecured} / 3 secured',
+              '${view.roomsSecured} / ${view.level.incidents} secured',
               style: strong(16, Sign.muted),
             ),
           ],
@@ -122,6 +126,9 @@ class Evidence extends StatelessWidget {
     final domains = panel?.trustedDomains;
     final traffic = panel?.traffic;
     final sightings = panel?.sightings;
+    final attackBegan = panel?.attackBegan;
+    final accounts = panel?.accounts;
+    final contacts = panel?.contacts;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -135,6 +142,9 @@ class Evidence extends StatelessWidget {
             onMark: onMark,
           ),
         if (sightings != null) _Sightings(sightings),
+        if (attackBegan != null) _Attack(attackBegan),
+        if (accounts != null) _Accounts(accounts),
+        if (contacts != null) _Contacts(contacts),
         // The lab has its mark buttons in the table. Once the evacuee has
         // acted, there is nothing left to find.
         if (traffic == null &&
@@ -145,7 +155,7 @@ class Evidence extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final device in devicesIn(view.missionRoom))
+              for (final device in devicesFor(view.missionRoom))
                 if (device.kind != DeviceKind.accessCard || !view.cardTaken)
                   _MarkButton(
                     ' the ${device.id[0].toLowerCase()}'
@@ -416,6 +426,105 @@ class _Sightings extends StatelessWidget {
   );
 }
 
+/// When the attack began, which no drive can tell.
+class _Attack extends StatelessWidget {
+  const _Attack(this.time);
+  final String time;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('From the security log'),
+      Container(
+        decoration: _rule,
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
+          children: [
+            const Icon(Icons.history, color: Sign.amber, size: 24),
+            const SizedBox(width: 12),
+            Text('The attack began at ', style: plain(18)),
+            Text(time, style: strong(24, Sign.amber)),
+          ],
+        ),
+      ),
+      Text(
+        'Anything saved after that may be damaged too.',
+        style: plain(15, Sign.muted),
+      ),
+    ],
+  );
+}
+
+class _Accounts extends StatelessWidget {
+  const _Accounts(this.accounts);
+  final List<AccountRow> accounts;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('What each account may use'),
+      for (final account in accounts)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 92,
+                child: Text(account.person, style: strong(17)),
+              ),
+              Expanded(
+                child: Text(account.allowed.join(', '), style: plain(16)),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+class _Contacts extends StatelessWidget {
+  const _Contacts(this.contacts);
+  final List<StaffContact> contacts;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('Staff list, with the real numbers'),
+      for (final contact in contacts)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Expanded(child: Text(contact.person, style: strong(17))),
+              SizedBox(
+                width: 58,
+                child: Text(contact.phone, style: strong(18)),
+              ),
+              Icon(
+                contact.isOnDuty ? Icons.check_circle : Icons.do_not_disturb_on,
+                color: contact.isOnDuty ? Sign.bright : Sign.muted,
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 66,
+                child: Text(
+                  contact.isOnDuty ? 'On duty' : 'Off duty',
+                  style: plain(15, contact.isOnDuty ? Sign.text : Sign.muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
 /// The warden's half of the action. It opens once the evacuee has done theirs,
 /// and asks which target that was: only talking tells.
 class Decision extends StatelessWidget {
@@ -456,9 +565,30 @@ class Decision extends StatelessWidget {
       button: 'Approve revocation',
     ),
     RoomId.yard => (
-      waiting: 'When your partner requests the gate, you approve it here.',
-      ask: 'Your partner is at the gate.',
+      waiting:
+          'When your partner is at the front doors, you release them here.',
+      ask: 'Your partner is at the front doors.',
       button: 'Approve release',
+    ),
+    RoomId.serverRoom => (
+      waiting: 'When your partner picks a drive, you approve it here.',
+      ask: 'Which drive did your partner pick?',
+      button: 'Approve restore',
+    ),
+    RoomId.staffRoom => (
+      waiting: 'When your partner removes access, you approve it here.',
+      ask: 'Whose access did your partner remove?',
+      button: 'Approve removal',
+    ),
+    RoomId.broadcast => (
+      waiting: 'When your partner picks an announcement, you approve it here.',
+      ask: 'Which announcement did your partner pick?',
+      button: 'Approve broadcast',
+    ),
+    _ => (
+      waiting: 'When your partner has chosen, you approve it here.',
+      ask: 'What did your partner choose?',
+      button: 'Approve',
     ),
   };
 
@@ -475,7 +605,7 @@ class Decision extends StatelessWidget {
       MissionStep.evacuate => (
         Icons.directions_run,
         Sign.bright,
-        'The gate is open',
+        'The front doors are open',
       ),
       MissionStep.authorize => (
         Icons.notification_important,

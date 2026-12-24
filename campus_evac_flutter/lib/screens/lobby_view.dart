@@ -20,7 +20,7 @@ class LobbyView extends StatelessWidget {
     required this.solo,
     required this.onStart,
     required this.onSwap,
-    required this.onDifficulty,
+    required this.onLevel,
     required this.onLeave,
     this.talk,
     this.onInvite,
@@ -30,7 +30,7 @@ class LobbyView extends StatelessWidget {
   final bool solo;
   final VoidCallback onStart;
   final VoidCallback onSwap;
-  final ValueChanged<String> onDifficulty;
+  final ValueChanged<String> onLevel;
   final VoidCallback onLeave;
 
   /// Null for somebody playing alone.
@@ -109,11 +109,11 @@ class LobbyView extends StatelessWidget {
               Text('Level', style: strong(18)),
               const SizedBox(height: 10),
               side([
-                for (final level in Difficulty.values)
+                for (final level in Level.playable)
                   _LevelCard(
                     level,
                     chosen: level == view.level,
-                    onPressed: () => onDifficulty(level.name),
+                    onPressed: () => onLevel(level.name),
                   ),
               ]),
             ],
@@ -392,7 +392,7 @@ String _controls(PlayerRole role) => switch ((role, usesTouch.value)) {
   (PlayerRole.evacuee, true) =>
     'Left thumb walks, right thumb looks around. Use appears next to things.',
   (PlayerRole.evacuee, false) =>
-    'W A S D to walk. Click, then move the mouse to look. E or click to use '
+    'W A S D to walk, Shift to run. Click, then move the mouse to look. E or click to use '
         'things. Escape frees the mouse.',
   (PlayerRole.warden, true) =>
     'Tap to mark and approve. The tabs switch between incident, plan and '
@@ -408,7 +408,7 @@ class _LevelCard extends StatelessWidget {
     required this.onPressed,
   });
 
-  final Difficulty level;
+  final Level level;
   final bool chosen;
   final VoidCallback onPressed;
 
@@ -416,9 +416,10 @@ class _LevelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final time = clock(level.seconds);
     final about = switch (level) {
-      Difficulty.recruit => '$time, slow smoke. Hints appear by themselves.',
-      Difficulty.standard => '$time, faster smoke. Hints when you ask.',
-      Difficulty.specialist => '$time, fast smoke. Two hints in all.',
+      Level.lockdown =>
+        '$time on the ground floor. Hints appear by themselves.',
+      Level.blackout => '$time on both floors, with the power out.',
+      Level.fightBack => '$time on the whole campus. Nothing stays safe.',
     };
     return Semantics(
       selected: chosen,
@@ -452,7 +453,10 @@ class _LevelCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(level.label, style: strong(18)),
+                      Text(
+                        'Level ${level.number}: ${level.label}',
+                        style: strong(18),
+                      ),
                       const SizedBox(height: 2),
                       Text(about, style: plain(15, Sign.muted)),
                     ],

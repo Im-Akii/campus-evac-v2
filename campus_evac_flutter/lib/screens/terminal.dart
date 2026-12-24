@@ -41,6 +41,16 @@ class Terminal extends StatelessWidget {
         DeviceKind.badgeTerminal => [
           for (final badge in panel?.badges ?? const <BadgeClue>[]) badge.id,
         ],
+        DeviceKind.backupRack => [
+          for (final drive in panel?.drives ?? const <DriveClue>[]) drive.id,
+        ],
+        DeviceKind.dutyBoard => [
+          for (final row in panel?.duties ?? const <DutyRow>[]) row.person,
+        ],
+        DeviceKind.broadcastConsole => [
+          for (final item in panel?.announcements ?? const <AnnouncementClue>[])
+            item.id,
+        ],
         _ => const [],
       };
 
@@ -69,6 +79,21 @@ class Terminal extends StatelessWidget {
         Icons.map_outlined,
         'Campus directory',
         _Routes(panel?.routes),
+      ),
+      DeviceKind.backupRack => (
+        Icons.storage,
+        'Backup drives',
+        _Drives(panel?.drives, panel?.chosen, onChoose),
+      ),
+      DeviceKind.dutyBoard => (
+        Icons.assignment_ind_outlined,
+        'Duty board',
+        _Duties(panel?.duties, panel?.chosen, onChoose),
+      ),
+      DeviceKind.broadcastConsole => (
+        Icons.campaign_outlined,
+        'Broadcast console',
+        _Announcements(panel?.announcements, panel?.chosen, onChoose),
       ),
       _ => (
         Icons.badge_outlined,
@@ -210,6 +235,15 @@ class _Status extends StatelessWidget {
                           DeviceKind.directory =>
                             'Your warden saw where each badge was used. '
                                 'Say how long each route takes.',
+                          DeviceKind.backupRack =>
+                            'Your warden knows when the attack began. Later '
+                                'backups may be damaged too.',
+                          DeviceKind.dutyBoard =>
+                            'Your warden sees what each account may use. '
+                                'Read out what each job needs.',
+                          DeviceKind.broadcastConsole =>
+                            'Your warden has the staff list with the real '
+                                'numbers. Read yours out.',
                           _ =>
                             'Your warden saw where each badge was used. '
                                 'Compare with the directory.',
@@ -503,6 +537,137 @@ class _Badges extends StatelessWidget {
                   '${badge.holder}, ${badge.job.toLowerCase()}',
                   style: plain(16, Sign.faded),
                 ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Drives extends StatelessWidget {
+  const _Drives(this.drives, this.chosen, this.onChoose);
+
+  final List<DriveClue>? drives;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final drives = this.drives;
+    if (drives == null) return const _Loading();
+    return Column(
+      children: [
+        for (final (i, drive) in drives.indexed)
+          _Card(
+            number: i + 1,
+            of: drives.length,
+            chosen: chosen == drive.id,
+            action: 'Restore',
+            done: 'Restoring',
+            onPressed: () => onChoose(drive.id),
+            child: Wrap(
+              spacing: 18,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(drive.id, style: strong(20, Sign.ink)),
+                Text(
+                  'Saved at ${drive.made}',
+                  style: strong(17, const Color(0xFF1B6646)),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    Icon(
+                      drive.isComplete ? Icons.check_circle : Icons.cancel,
+                      size: 18,
+                      color: drive.isComplete
+                          ? const Color(0xFF1B6646)
+                          : const Color(0xFFA83A2E),
+                    ),
+                    Text(
+                      drive.isComplete ? 'Complete' : 'Failed',
+                      style: plain(16, Sign.faded),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Duties extends StatelessWidget {
+  const _Duties(this.duties, this.chosen, this.onChoose);
+
+  final List<DutyRow>? duties;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final duties = this.duties;
+    if (duties == null) return const _Loading();
+    return Column(
+      children: [
+        for (final (i, row) in duties.indexed)
+          _Card(
+            number: i + 1,
+            of: duties.length,
+            chosen: chosen == row.person,
+            action: 'Remove access',
+            done: 'Removing',
+            onPressed: () => onChoose(row.person),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${row.person}, ${row.job}', style: strong(17, Sign.ink)),
+                const SizedBox(height: 2),
+                Text(
+                  'The job needs: ${row.needs.join(', ')}',
+                  style: plain(15.5, Sign.faded),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Announcements extends StatelessWidget {
+  const _Announcements(this.items, this.chosen, this.onChoose);
+
+  final List<AnnouncementClue>? items;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = this.items;
+    if (items == null) return const _Loading();
+    return Column(
+      children: [
+        for (final (i, item) in items.indexed)
+          _Card(
+            number: i + 1,
+            of: items.length,
+            chosen: chosen == item.id,
+            action: 'Play',
+            done: 'Playing',
+            onPressed: () => onChoose(item.id),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${item.person}, call back on ${item.phone}',
+                  style: strong(17, Sign.ink),
+                ),
+                const SizedBox(height: 2),
+                Text('"${item.text}"', style: plain(15.5, Sign.faded)),
               ],
             ),
           ),

@@ -286,14 +286,37 @@ class _EscapeDrill extends StatefulWidget {
 
 class _EscapeDrillState extends State<_EscapeDrill>
     with SingleTickerProviderStateMixin {
-  static final List<Offset> _route = [
-    const Offset(spawnX, spawnZ),
-    ...wayOutFrom(RoomId.foyer),
+  /// Library, computer lab, cafeteria, and back to the front doors.
+  static const List<Offset> _route = [
+    Offset(spawnX, spawnZ),
+    Offset(0, 2),
+    Offset(-16, 2),
+    Offset(-16, -5),
+    Offset(-16, 2),
+    Offset(0, 2),
+    Offset(-1, -5),
+    Offset(0, 2),
+    Offset(15, 2),
+    Offset(14, -5),
+    Offset(15, 2),
+    Offset(0, 2),
+    Offset(0, 14),
+    Offset(assemblyX, assemblyZ),
   ];
+
+  final _smoke = SmokeSpread(
+    RoomId.westCorridor,
+    open: Level.lockdown.openRooms,
+    startsAfter: 70,
+  );
+  double _smokeAt = 0;
+
+  /// How long the smoke has been spreading when the runner arrives.
+  static const _smokeSeconds = 230.0;
 
   late final _run = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 9),
+    duration: const Duration(seconds: 14),
   );
   bool _started = false;
 
@@ -325,25 +348,40 @@ class _EscapeDrillState extends State<_EscapeDrill>
         leg++;
       }
       final here = _route[leg] + legs[leg] * (left / legs[leg].distance);
-      final room = roomAt(here.dx, here.dy) ?? RoomId.foyer;
-      final ahead = _route.sublist(leg + 1);
+      // Only the last stretch, as the way crosses itself before that.
+      final ahead = [
+        if (leg >= _route.length - 4)
+          for (final at in _route.skip(leg + 1)) (x: at.dx, z: at.dy, floor: 0),
+      ];
+      final free = here.dy > 12 && leg > 5;
+      final open = {
+        for (final door in doors)
+          if (Level.lockdown.uses(door))
+            // Each door opens as the runner gets close to it for the first time.
+            if (door.id == DoorId.front
+                ? free
+                : _route
+                          .take(leg + 1)
+                          .any(
+                            (at) => (at - Offset(door.x, door.z)).distance < 3,
+                          ) ||
+                      (here - Offset(door.x, door.z)).distance < 3)
+              door.id,
+      };
+      final now = _run.value * _smokeSeconds;
+      _smoke.tick(now - _smokeAt, open);
+      _smokeAt = now;
       return FloorPlan(
         person: (
           x: here.dx,
           z: here.dy,
+          floor: 0,
           yaw: Offset(-legs[leg].dy, legs[leg].dx).direction,
         ),
         smoke: {
-          for (final id in RoomId.values) id: smokeIn(id, _run.value * 330),
+          for (final id in RoomId.values) id: _smoke.thicknessIn(id),
         },
-        // Each door opens as the runner gets close to it.
-        openDoors: {
-          for (final door in doors)
-            if (door.from.index < room.index ||
-                (here - Offset(door.x, door.z)).distance < 3 ||
-                here.dx < door.x && room == RoomId.yard)
-              door.id,
-        },
+        openDoors: open,
         wayOut: ahead,
         legend: false,
         glide: Duration.zero,
