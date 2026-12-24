@@ -4,16 +4,36 @@ import 'package:test/test.dart';
 import 'floor.dart';
 
 void main() {
-  test('rooms do not overlap', () {
-    for (final a in rooms) {
-      for (final b in rooms) {
-        if (a.id == b.id) continue;
-        final overlap =
-            a.bounds.minX < b.bounds.maxX &&
-            b.bounds.minX < a.bounds.maxX &&
-            a.bounds.minZ < b.bounds.maxZ &&
-            b.bounds.minZ < a.bounds.maxZ;
-        expect(overlap, isFalse, reason: '${a.id} and ${b.id}');
+  test('rooms on the same floor do not overlap', () {
+    for (final floor in const [0, 1]) {
+      final here = rooms.where((room) => room.isOn(floor)).toList();
+      for (final a in here) {
+        for (final b in here) {
+          if (a.id == b.id) continue;
+          final overlap =
+              a.bounds.minX < b.bounds.maxX &&
+              b.bounds.minX < a.bounds.maxX &&
+              a.bounds.minZ < b.bounds.maxZ &&
+              b.bounds.minZ < a.bounds.maxZ;
+          expect(overlap, isFalse, reason: '${a.id} and ${b.id}');
+        }
+      }
+    }
+  });
+
+  test('every room is on the map once, with its doors in its own walls', () {
+    expect({for (final room in rooms) room.id}, RoomId.values.toSet());
+    expect({for (final door in doors) door.id}, DoorId.values.toSet());
+    for (final door in doors) {
+      for (final id in [door.from, door.to]) {
+        final room = roomById(id);
+        final area = room.bounds;
+        expect(room.isOn(door.floor), isTrue, reason: '${door.id} and $id');
+        final onEdge = door.alongX
+            ? door.z == area.minZ || door.z == area.maxZ
+            : door.x == area.minX || door.x == area.maxX;
+        expect(onEdge, isTrue, reason: '${door.id} and $id');
+        expect(area.contains(door.x, door.z), isTrue);
       }
     }
   });
@@ -23,28 +43,85 @@ void main() {
     expect(canStand(assemblyX, assemblyZ, {}), isTrue);
   });
 
-  test('each door opens exactly the next room, and the gate the way out', () {
-    final open = <DoorId>{};
-    for (final (i, room) in RoomId.values.indexed) {
-      expect(reachable(open), RoomId.values.sublist(0, i + 1).toSet());
-      open.add(exitOf(room).id);
+  test('a door is the only way from one room to the next', () {
+    final all = DoorId.values.toSet();
+    expect(reachable({}), {RoomId.foyer});
+    expect(reachable(all), RoomId.values.toSet());
+    for (final (shut, behind) in const [
+      (DoorId.library, RoomId.library),
+      (DoorId.lab, RoomId.lab),
+      (DoorId.cafeteria, RoomId.cafeteria),
+      (DoorId.staffRoom, RoomId.staffRoom),
+      (DoorId.broadcast, RoomId.broadcast),
+      (DoorId.serverRoom, RoomId.serverRoom),
+      (DoorId.gym, RoomId.gym),
+      (DoorId.mainGate, RoomId.gate),
+    ]) {
+      expect(reachable({...all}..remove(shut)), isNot(contains(behind)));
     }
-    bool escapes(Set<DoorId> open) =>
-        spotsReachable(open).any((spot) => isAtAssemblyPoint(spot.$1, spot.$2));
-    expect(escapes(DoorId.values.toSet()), isTrue);
-    expect(escapes(DoorId.values.toSet()..remove(DoorId.yardGate)), isFalse);
+    // Nobody gets outside before the front doors open.
+    expect(
+      reachable({...all}..remove(DoorId.front)).where((id) => id.isOutdoors),
+      isEmpty,
+    );
   });
 
-  test('there is always a next door on the way to another room', () {
-    expect(doorTowards(RoomId.lab, RoomId.lab), isNull);
+  test('either staircase leads upstairs, and only a staircase does', () {
+    final all = DoorId.values.toSet();
+    for (final shut in const [DoorId.westStairs, DoorId.eastStairs]) {
+      expect(reachable({...all}..remove(shut)), contains(RoomId.serverRoom));
+    }
     expect(
-      doorTowards(RoomId.foyer, RoomId.cafeteria)!.id,
-      DoorId.foyerLibrary,
+      reachable({...all}..removeAll([DoorId.westStairs, DoorId.eastStairs])),
+      isNot(contains(RoomId.upperHall)),
     );
-    expect(doorTowards(RoomId.library, RoomId.lab)!.id, DoorId.libraryLab);
+  });
+
+  test('the way to another room takes the shortest walk', () {
+    List<DoorId>? way(RoomId from, RoomId to) => [
+      ...?routeBetween(from, to)?.map((door) => door.id),
+    ];
+    expect(way(RoomId.lab, RoomId.lab), isEmpty);
+    expect(way(RoomId.foyer, RoomId.library), [
+      DoorId.hallWest,
+      DoorId.library,
+    ]);
+    expect(way(RoomId.library, RoomId.cafeteria), [
+      DoorId.library,
+      DoorId.hallWest,
+      DoorId.hallEast,
+      DoorId.cafeteria,
+    ]);
+    expect(way(RoomId.library, RoomId.staffRoom), [
+      DoorId.library,
+      DoorId.westStairs,
+      DoorId.upperWestStairs,
+      DoorId.staffRoom,
+    ]);
+    expect(way(RoomId.cafeteria, RoomId.serverRoom), [
+      DoorId.cafeteria,
+      DoorId.eastStairs,
+      DoorId.upperEastStairs,
+      DoorId.serverRoom,
+    ]);
     expect(
-      doorTowards(RoomId.cafeteria, RoomId.library)!.id,
-      DoorId.labCafeteria,
+      routeBetween(RoomId.foyer, RoomId.staffRoom, usable: Level.lockdown.uses),
+      isNull,
     );
+  });
+
+  test('every room of a level can be reached without leaving the level', () {
+    for (final level in Level.values) {
+      for (final room in level.openRooms) {
+        expect(
+          routeBetween(RoomId.foyer, room, usable: level.uses),
+          isNotNull,
+          reason: '${level.label}: ${room.label}',
+        );
+      }
+    }
+    expect(Level.lockdown.openRooms, hasLength(7));
+    expect(Level.blackout.openRooms, isNot(contains(RoomId.gym)));
+    expect(Level.fightBack.openRooms, RoomId.values.toSet());
   });
 }

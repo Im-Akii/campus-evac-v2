@@ -1,27 +1,32 @@
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
-/// Flood-fills the floor on a grid and returns every spot that can be reached.
-List<(double, double)> spotsReachable(Set<DoorId> open, {double step = 0.2}) {
-  final seen = <(int, int)>{(0, 0)};
-  final queue = <(int, int)>[(0, 0)];
-  final found = <(double, double)>[];
+const double gridStep = 0.25;
+
+/// Flood-fills the campus on a grid, up the stairs too, and returns every spot
+/// that can be reached.
+List<Spot> spotsReachable(Set<DoorId> open) {
+  final seen = <(int, int, int)>{(0, 0, 0)};
+  final queue = <(int, int, int)>[(0, 0, 0)];
+  final found = <Spot>[];
   while (queue.isNotEmpty) {
-    final (i, j) = queue.removeLast();
-    final x = spawnX + i * step;
-    final z = spawnZ + j * step;
-    found.add((x, z));
-    for (final next in [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)]) {
-      if (seen.contains(next)) continue;
-      final nx = spawnX + next.$1 * step;
-      final nz = spawnZ + next.$2 * step;
-      if (!isPathClear(x, z, nx, nz, open)) continue;
-      seen.add(next);
-      queue.add(next);
+    final (i, j, floor) = queue.removeLast();
+    final x = spawnX + i * gridStep;
+    final z = spawnZ + j * gridStep;
+    found.add((x: x, z: z, floor: floor));
+    for (final (di, dj) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+      final nx = x + di * gridStep;
+      final nz = z + dj * gridStep;
+      // Look before walking: most neighbours were there already.
+      final guess = (i + di, j + dj, floorAfter(nx, nz, floor));
+      if (seen.contains(guess)) continue;
+      final on = floorAlongPath(x, z, nx, nz, open, floor: floor);
+      if (on == null) continue;
+      if (seen.add((i + di, j + dj, on))) queue.add((i + di, j + dj, on));
     }
   }
   return found;
 }
 
 Set<RoomId> reachable(Set<DoorId> open) => {
-  for (final (x, z) in spotsReachable(open)) roomAt(x, z)!,
+  for (final spot in spotsReachable(open)) roomAt(spot.x, spot.z, spot.floor)!,
 };
