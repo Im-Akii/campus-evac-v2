@@ -139,7 +139,8 @@ await test(options, async (arrive) => {
     const wrong = [first, second].flatMap((page) => page.problems);
     check(`${mission} is secured`, !wrong.length, wrong.join() || `${Math.round(view.air)}% air, ${Math.round(view.secondsLeft)} s left`);
     await sit('evacuee');
-    await first.press('Escape');
+    // The screen closes by itself. This only frees a mouse.
+    if (!options.phone) await first.press('Escape');
     // Back to the door.
     await evacuee.walk([...spots].reverse().slice(1), { run: true });
   }
