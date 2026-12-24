@@ -30,7 +30,7 @@ abstract class GameView
     required this.code,
     required this.role,
     required this.phase,
-    required this.difficulty,
+    required this.levelName,
     required this.partnerJoined,
     required this.partnerConnected,
     this.rejoinSecondsLeft,
@@ -40,12 +40,14 @@ abstract class GameView
     required this.air,
     required this.smokeByRoom,
     required this.openDoors,
-    required this.evacueeX,
-    required this.evacueeZ,
-    required this.evacueeYaw,
+    this.evacueeX,
+    this.evacueeZ,
+    this.evacueeFloor,
+    this.evacueeYaw,
     required this.correctionId,
     required this.mission,
     required this.step,
+    required this.heading,
     required this.objective,
     this.hint,
     this.hintsLeft,
@@ -54,6 +56,8 @@ abstract class GameView
     required this.marks,
     required this.cardTaken,
     this.isolatedComputer,
+    this.poweredZone,
+    this.powerIn,
     this.notice,
     required this.messages,
     this.result,
@@ -65,7 +69,7 @@ abstract class GameView
     required String code,
     required _iszs66pu.PlayerRole role,
     required _imfzrg85.GamePhase phase,
-    required String difficulty,
+    required String levelName,
     required bool partnerJoined,
     required bool partnerConnected,
     double? rejoinSecondsLeft,
@@ -75,12 +79,14 @@ abstract class GameView
     required double air,
     required Map<String, double> smokeByRoom,
     required List<String> openDoors,
-    required double evacueeX,
-    required double evacueeZ,
-    required double evacueeYaw,
+    double? evacueeX,
+    double? evacueeZ,
+    int? evacueeFloor,
+    double? evacueeYaw,
     required int correctionId,
     required String mission,
     required _ijsz7s2r.MissionStep step,
+    required String heading,
     required String objective,
     String? hint,
     int? hintsLeft,
@@ -89,6 +95,8 @@ abstract class GameView
     required List<String> marks,
     required bool cardTaken,
     String? isolatedComputer,
+    String? poweredZone,
+    double? powerIn,
     _i2i602nm.Notice? notice,
     required List<_iueeey10.ChatMessage> messages,
     _idq4jgwe.GameResult? result,
@@ -105,7 +113,7 @@ abstract class GameView
       phase: _imfzrg85.GamePhase.fromJson(
         (jsonSerialization['phase'] as String),
       ),
-      difficulty: jsonSerialization['difficulty'] as String,
+      levelName: jsonSerialization['levelName'] as String,
       partnerJoined: _isc.BoolJsonExtension.fromJson(
         jsonSerialization['partnerJoined'],
       ),
@@ -126,14 +134,16 @@ abstract class GameView
       openDoors: _iec0wnde.Protocol().deserialize<List<String>>(
         jsonSerialization['openDoors'],
       ),
-      evacueeX: (jsonSerialization['evacueeX'] as num).toDouble(),
-      evacueeZ: (jsonSerialization['evacueeZ'] as num).toDouble(),
-      evacueeYaw: (jsonSerialization['evacueeYaw'] as num).toDouble(),
+      evacueeX: (jsonSerialization['evacueeX'] as num?)?.toDouble(),
+      evacueeZ: (jsonSerialization['evacueeZ'] as num?)?.toDouble(),
+      evacueeFloor: jsonSerialization['evacueeFloor'] as int?,
+      evacueeYaw: (jsonSerialization['evacueeYaw'] as num?)?.toDouble(),
       correctionId: jsonSerialization['correctionId'] as int,
       mission: jsonSerialization['mission'] as String,
       step: _ijsz7s2r.MissionStep.fromJson(
         (jsonSerialization['step'] as String),
       ),
+      heading: jsonSerialization['heading'] as String,
       objective: jsonSerialization['objective'] as String,
       hint: jsonSerialization['hint'] as String?,
       hintsLeft: jsonSerialization['hintsLeft'] as int?,
@@ -146,6 +156,8 @@ abstract class GameView
         jsonSerialization['cardTaken'],
       ),
       isolatedComputer: jsonSerialization['isolatedComputer'] as String?,
+      poweredZone: jsonSerialization['poweredZone'] as String?,
+      powerIn: (jsonSerialization['powerIn'] as num?)?.toDouble(),
       notice: jsonSerialization['notice'] == null
           ? null
           : _iec0wnde.Protocol().deserialize<_i2i602nm.Notice>(
@@ -178,8 +190,8 @@ abstract class GameView
 
   _imfzrg85.GamePhase phase;
 
-  /// The name of the difficulty, set in the lobby.
-  String difficulty;
+  /// The name of the level, set in the lobby.
+  String levelName;
 
   bool partnerJoined;
 
@@ -198,23 +210,31 @@ abstract class GameView
 
   double air;
 
+  /// Only the rooms that have any.
   Map<String, double> smokeByRoom;
 
   List<String> openDoors;
 
-  double evacueeX;
+  /// Where the evacuee is. The warden is not told while they are in the dark.
+  double? evacueeX;
 
-  double evacueeZ;
+  double? evacueeZ;
 
-  double evacueeYaw;
+  /// 0 on the ground, 1 upstairs.
+  int? evacueeFloor;
+
+  double? evacueeYaw;
 
   /// Goes up when the server moves the evacuee, so the app knows to jump there.
   int correctionId;
 
-  /// The room whose incident is active.
+  /// The place whose incident is active.
   String mission;
 
   _ijsz7s2r.MissionStep step;
+
+  /// The room the evacuee has to get to.
+  String heading;
 
   /// What this player should do next.
   String objective;
@@ -236,6 +256,12 @@ abstract class GameView
   /// The computer that was cut off the network, once the lab is secured.
   String? isolatedComputer;
 
+  /// The part of the school with power, on levels with a blackout.
+  String? poweredZone;
+
+  /// Seconds until it has power.
+  double? powerIn;
+
   _i2i602nm.Notice? notice;
 
   /// The last things the players wrote to each other, oldest first.
@@ -254,7 +280,7 @@ abstract class GameView
     String? code,
     _iszs66pu.PlayerRole? role,
     _imfzrg85.GamePhase? phase,
-    String? difficulty,
+    String? levelName,
     bool? partnerJoined,
     bool? partnerConnected,
     double? rejoinSecondsLeft,
@@ -266,10 +292,12 @@ abstract class GameView
     List<String>? openDoors,
     double? evacueeX,
     double? evacueeZ,
+    int? evacueeFloor,
     double? evacueeYaw,
     int? correctionId,
     String? mission,
     _ijsz7s2r.MissionStep? step,
+    String? heading,
     String? objective,
     String? hint,
     int? hintsLeft,
@@ -278,6 +306,8 @@ abstract class GameView
     List<String>? marks,
     bool? cardTaken,
     String? isolatedComputer,
+    String? poweredZone,
+    double? powerIn,
     _i2i602nm.Notice? notice = const _UndefinedGameView$notice(),
     List<_iueeey10.ChatMessage>? messages,
     _idq4jgwe.GameResult? result = const _UndefinedGameView$result(),
@@ -291,7 +321,7 @@ abstract class GameView
       'code': code,
       'role': role.toJson(),
       'phase': phase.toJson(),
-      'difficulty': difficulty,
+      'levelName': levelName,
       'partnerJoined': partnerJoined,
       'partnerConnected': partnerConnected,
       if (rejoinSecondsLeft != null) 'rejoinSecondsLeft': rejoinSecondsLeft,
@@ -301,12 +331,14 @@ abstract class GameView
       'air': air,
       'smokeByRoom': smokeByRoom.toJson(),
       'openDoors': openDoors.toJson(),
-      'evacueeX': evacueeX,
-      'evacueeZ': evacueeZ,
-      'evacueeYaw': evacueeYaw,
+      if (evacueeX != null) 'evacueeX': evacueeX,
+      if (evacueeZ != null) 'evacueeZ': evacueeZ,
+      if (evacueeFloor != null) 'evacueeFloor': evacueeFloor,
+      if (evacueeYaw != null) 'evacueeYaw': evacueeYaw,
       'correctionId': correctionId,
       'mission': mission,
       'step': step.toJson(),
+      'heading': heading,
       'objective': objective,
       if (hint != null) 'hint': hint,
       if (hintsLeft != null) 'hintsLeft': hintsLeft,
@@ -315,6 +347,8 @@ abstract class GameView
       'marks': marks.toJson(),
       'cardTaken': cardTaken,
       if (isolatedComputer != null) 'isolatedComputer': isolatedComputer,
+      if (poweredZone != null) 'poweredZone': poweredZone,
+      if (powerIn != null) 'powerIn': powerIn,
       if (notice != null) 'notice': notice?.toJson(),
       'messages': messages.toJson(valueToJson: (v) => v.toJson()),
       if (result != null) 'result': result?.toJson(),
@@ -330,7 +364,7 @@ abstract class GameView
       'code': code,
       'role': role.toJson(),
       'phase': phase.toJson(),
-      'difficulty': difficulty,
+      'levelName': levelName,
       'partnerJoined': partnerJoined,
       'partnerConnected': partnerConnected,
       if (rejoinSecondsLeft != null) 'rejoinSecondsLeft': rejoinSecondsLeft,
@@ -340,12 +374,14 @@ abstract class GameView
       'air': air,
       'smokeByRoom': smokeByRoom.toJson(),
       'openDoors': openDoors.toJson(),
-      'evacueeX': evacueeX,
-      'evacueeZ': evacueeZ,
-      'evacueeYaw': evacueeYaw,
+      if (evacueeX != null) 'evacueeX': evacueeX,
+      if (evacueeZ != null) 'evacueeZ': evacueeZ,
+      if (evacueeFloor != null) 'evacueeFloor': evacueeFloor,
+      if (evacueeYaw != null) 'evacueeYaw': evacueeYaw,
       'correctionId': correctionId,
       'mission': mission,
       'step': step.toJson(),
+      'heading': heading,
       'objective': objective,
       if (hint != null) 'hint': hint,
       if (hintsLeft != null) 'hintsLeft': hintsLeft,
@@ -354,6 +390,8 @@ abstract class GameView
       'marks': marks.toJson(),
       'cardTaken': cardTaken,
       if (isolatedComputer != null) 'isolatedComputer': isolatedComputer,
+      if (poweredZone != null) 'poweredZone': poweredZone,
+      if (powerIn != null) 'powerIn': powerIn,
       if (notice != null) 'notice': notice?.toJsonForProtocol(),
       'messages': messages.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (result != null) 'result': result?.toJsonForProtocol(),
@@ -395,7 +433,7 @@ class _GameViewImpl extends GameView {
     required String code,
     required _iszs66pu.PlayerRole role,
     required _imfzrg85.GamePhase phase,
-    required String difficulty,
+    required String levelName,
     required bool partnerJoined,
     required bool partnerConnected,
     double? rejoinSecondsLeft,
@@ -405,12 +443,14 @@ class _GameViewImpl extends GameView {
     required double air,
     required Map<String, double> smokeByRoom,
     required List<String> openDoors,
-    required double evacueeX,
-    required double evacueeZ,
-    required double evacueeYaw,
+    double? evacueeX,
+    double? evacueeZ,
+    int? evacueeFloor,
+    double? evacueeYaw,
     required int correctionId,
     required String mission,
     required _ijsz7s2r.MissionStep step,
+    required String heading,
     required String objective,
     String? hint,
     int? hintsLeft,
@@ -419,6 +459,8 @@ class _GameViewImpl extends GameView {
     required List<String> marks,
     required bool cardTaken,
     String? isolatedComputer,
+    String? poweredZone,
+    double? powerIn,
     _i2i602nm.Notice? notice,
     required List<_iueeey10.ChatMessage> messages,
     _idq4jgwe.GameResult? result,
@@ -428,7 +470,7 @@ class _GameViewImpl extends GameView {
          code: code,
          role: role,
          phase: phase,
-         difficulty: difficulty,
+         levelName: levelName,
          partnerJoined: partnerJoined,
          partnerConnected: partnerConnected,
          rejoinSecondsLeft: rejoinSecondsLeft,
@@ -440,10 +482,12 @@ class _GameViewImpl extends GameView {
          openDoors: openDoors,
          evacueeX: evacueeX,
          evacueeZ: evacueeZ,
+         evacueeFloor: evacueeFloor,
          evacueeYaw: evacueeYaw,
          correctionId: correctionId,
          mission: mission,
          step: step,
+         heading: heading,
          objective: objective,
          hint: hint,
          hintsLeft: hintsLeft,
@@ -452,6 +496,8 @@ class _GameViewImpl extends GameView {
          marks: marks,
          cardTaken: cardTaken,
          isolatedComputer: isolatedComputer,
+         poweredZone: poweredZone,
+         powerIn: powerIn,
          notice: notice,
          messages: messages,
          result: result,
@@ -467,7 +513,7 @@ class _GameViewImpl extends GameView {
     String? code,
     _iszs66pu.PlayerRole? role,
     _imfzrg85.GamePhase? phase,
-    String? difficulty,
+    String? levelName,
     bool? partnerJoined,
     bool? partnerConnected,
     Object? rejoinSecondsLeft = _Undefined,
@@ -477,12 +523,14 @@ class _GameViewImpl extends GameView {
     double? air,
     Map<String, double>? smokeByRoom,
     List<String>? openDoors,
-    double? evacueeX,
-    double? evacueeZ,
-    double? evacueeYaw,
+    Object? evacueeX = _Undefined,
+    Object? evacueeZ = _Undefined,
+    Object? evacueeFloor = _Undefined,
+    Object? evacueeYaw = _Undefined,
     int? correctionId,
     String? mission,
     _ijsz7s2r.MissionStep? step,
+    String? heading,
     String? objective,
     Object? hint = _Undefined,
     Object? hintsLeft = _Undefined,
@@ -491,6 +539,8 @@ class _GameViewImpl extends GameView {
     List<String>? marks,
     bool? cardTaken,
     Object? isolatedComputer = _Undefined,
+    Object? poweredZone = _Undefined,
+    Object? powerIn = _Undefined,
     _i2i602nm.Notice? notice = const _UndefinedGameView$notice(),
     List<_iueeey10.ChatMessage>? messages,
     _idq4jgwe.GameResult? result = const _UndefinedGameView$result(),
@@ -501,7 +551,7 @@ class _GameViewImpl extends GameView {
       code: code ?? this.code,
       role: role ?? this.role,
       phase: phase ?? this.phase,
-      difficulty: difficulty ?? this.difficulty,
+      levelName: levelName ?? this.levelName,
       partnerJoined: partnerJoined ?? this.partnerJoined,
       partnerConnected: partnerConnected ?? this.partnerConnected,
       rejoinSecondsLeft: rejoinSecondsLeft is double?
@@ -523,12 +573,14 @@ class _GameViewImpl extends GameView {
             ),
           ),
       openDoors: openDoors ?? this.openDoors.map((e0) => e0).toList(),
-      evacueeX: evacueeX ?? this.evacueeX,
-      evacueeZ: evacueeZ ?? this.evacueeZ,
-      evacueeYaw: evacueeYaw ?? this.evacueeYaw,
+      evacueeX: evacueeX is double? ? evacueeX : this.evacueeX,
+      evacueeZ: evacueeZ is double? ? evacueeZ : this.evacueeZ,
+      evacueeFloor: evacueeFloor is int? ? evacueeFloor : this.evacueeFloor,
+      evacueeYaw: evacueeYaw is double? ? evacueeYaw : this.evacueeYaw,
       correctionId: correctionId ?? this.correctionId,
       mission: mission ?? this.mission,
       step: step ?? this.step,
+      heading: heading ?? this.heading,
       objective: objective ?? this.objective,
       hint: hint is String? ? hint : this.hint,
       hintsLeft: hintsLeft is int? ? hintsLeft : this.hintsLeft,
@@ -539,6 +591,8 @@ class _GameViewImpl extends GameView {
       isolatedComputer: isolatedComputer is String?
           ? isolatedComputer
           : this.isolatedComputer,
+      poweredZone: poweredZone is String? ? poweredZone : this.poweredZone,
+      powerIn: powerIn is double? ? powerIn : this.powerIn,
       notice: notice is _isc.UndefinedSentinel
           ? this.notice?.copyWith()
           : notice,

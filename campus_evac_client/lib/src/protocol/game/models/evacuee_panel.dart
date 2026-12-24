@@ -12,8 +12,11 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:campus_evac_client/src/protocol/protocol.dart' as _iec0wnde;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import '../../game/models/announcement_clue.dart' as _iegxtbdc;
 import '../../game/models/badge_clue.dart' as _ibvceds4;
 import '../../game/models/computer_clue.dart' as _ihdaye47;
+import '../../game/models/drive_clue.dart' as _i6upxswh;
+import '../../game/models/duty_row.dart' as _ivfmbjqe;
 import '../../game/models/email_clue.dart' as _ivrqznpt;
 import '../../game/models/route_time.dart' as _i3a7qrum;
 
@@ -28,6 +31,9 @@ abstract class EvacueePanel
     this.computers,
     this.badges,
     this.routes,
+    this.drives,
+    this.duties,
+    this.announcements,
   });
 
   factory EvacueePanel({
@@ -37,6 +43,9 @@ abstract class EvacueePanel
     List<_ihdaye47.ComputerClue>? computers,
     List<_ibvceds4.BadgeClue>? badges,
     List<_i3a7qrum.RouteTime>? routes,
+    List<_i6upxswh.DriveClue>? drives,
+    List<_ivfmbjqe.DutyRow>? duties,
+    List<_iegxtbdc.AnnouncementClue>? announcements,
   }) = _EvacueePanelImpl;
 
   factory EvacueePanel.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -63,6 +72,21 @@ abstract class EvacueePanel
           : _iec0wnde.Protocol().deserialize<List<_i3a7qrum.RouteTime>>(
               jsonSerialization['routes'],
             ),
+      drives: jsonSerialization['drives'] == null
+          ? null
+          : _iec0wnde.Protocol().deserialize<List<_i6upxswh.DriveClue>>(
+              jsonSerialization['drives'],
+            ),
+      duties: jsonSerialization['duties'] == null
+          ? null
+          : _iec0wnde.Protocol().deserialize<List<_ivfmbjqe.DutyRow>>(
+              jsonSerialization['duties'],
+            ),
+      announcements: jsonSerialization['announcements'] == null
+          ? null
+          : _iec0wnde.Protocol().deserialize<List<_iegxtbdc.AnnouncementClue>>(
+              jsonSerialization['announcements'],
+            ),
     );
   }
 
@@ -80,6 +104,12 @@ abstract class EvacueePanel
 
   List<_i3a7qrum.RouteTime>? routes;
 
+  List<_i6upxswh.DriveClue>? drives;
+
+  List<_ivfmbjqe.DutyRow>? duties;
+
+  List<_iegxtbdc.AnnouncementClue>? announcements;
+
   /// Returns a shallow copy of this [EvacueePanel]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -94,6 +124,12 @@ abstract class EvacueePanel
         const _isc.$UndefinedList<_ibvceds4.BadgeClue>(),
     List<_i3a7qrum.RouteTime>? routes =
         const _isc.$UndefinedList<_i3a7qrum.RouteTime>(),
+    List<_i6upxswh.DriveClue>? drives =
+        const _isc.$UndefinedList<_i6upxswh.DriveClue>(),
+    List<_ivfmbjqe.DutyRow>? duties =
+        const _isc.$UndefinedList<_ivfmbjqe.DutyRow>(),
+    List<_iegxtbdc.AnnouncementClue>? announcements =
+        const _isc.$UndefinedList<_iegxtbdc.AnnouncementClue>(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -109,6 +145,12 @@ abstract class EvacueePanel
         'badges': badges?.toJson(valueToJson: (v) => v.toJson()),
       if (routes != null)
         'routes': routes?.toJson(valueToJson: (v) => v.toJson()),
+      if (drives != null)
+        'drives': drives?.toJson(valueToJson: (v) => v.toJson()),
+      if (duties != null)
+        'duties': duties?.toJson(valueToJson: (v) => v.toJson()),
+      if (announcements != null)
+        'announcements': announcements?.toJson(valueToJson: (v) => v.toJson()),
     };
   }
 
@@ -128,6 +170,14 @@ abstract class EvacueePanel
         'badges': badges?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (routes != null)
         'routes': routes?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (drives != null)
+        'drives': drives?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (duties != null)
+        'duties': duties?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (announcements != null)
+        'announcements': announcements?.toJson(
+          valueToJson: (v) => v.toJsonForProtocol(),
+        ),
     };
   }
 
@@ -147,6 +197,9 @@ class _EvacueePanelImpl extends EvacueePanel {
     List<_ihdaye47.ComputerClue>? computers,
     List<_ibvceds4.BadgeClue>? badges,
     List<_i3a7qrum.RouteTime>? routes,
+    List<_i6upxswh.DriveClue>? drives,
+    List<_ivfmbjqe.DutyRow>? duties,
+    List<_iegxtbdc.AnnouncementClue>? announcements,
   }) : super._(
          cardId: cardId,
          chosen: chosen,
@@ -154,6 +207,9 @@ class _EvacueePanelImpl extends EvacueePanel {
          computers: computers,
          badges: badges,
          routes: routes,
+         drives: drives,
+         duties: duties,
+         announcements: announcements,
        );
 
   /// Returns a shallow copy of this [EvacueePanel]
@@ -171,6 +227,12 @@ class _EvacueePanelImpl extends EvacueePanel {
         const _isc.$UndefinedList<_ibvceds4.BadgeClue>(),
     List<_i3a7qrum.RouteTime>? routes =
         const _isc.$UndefinedList<_i3a7qrum.RouteTime>(),
+    List<_i6upxswh.DriveClue>? drives =
+        const _isc.$UndefinedList<_i6upxswh.DriveClue>(),
+    List<_ivfmbjqe.DutyRow>? duties =
+        const _isc.$UndefinedList<_ivfmbjqe.DutyRow>(),
+    List<_iegxtbdc.AnnouncementClue>? announcements =
+        const _isc.$UndefinedList<_iegxtbdc.AnnouncementClue>(),
   }) {
     return EvacueePanel(
       cardId: cardId is String? ? cardId : this.cardId,
@@ -187,6 +249,15 @@ class _EvacueePanelImpl extends EvacueePanel {
       routes: routes is _isc.UndefinedSentinel
           ? this.routes?.map((e0) => e0.copyWith()).toList()
           : routes,
+      drives: drives is _isc.UndefinedSentinel
+          ? this.drives?.map((e0) => e0.copyWith()).toList()
+          : drives,
+      duties: duties is _isc.UndefinedSentinel
+          ? this.duties?.map((e0) => e0.copyWith()).toList()
+          : duties,
+      announcements: announcements is _isc.UndefinedSentinel
+          ? this.announcements?.map((e0) => e0.copyWith()).toList()
+          : announcements,
     );
   }
 }
