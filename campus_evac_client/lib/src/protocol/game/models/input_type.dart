@@ -29,7 +29,7 @@ enum InputType implements _isc.SerializableModel {
   askHint,
   start,
   swapRoles,
-  setDifficulty,
+  setLevel,
   playAgain,
 
   /// Writes something to the other player.
@@ -56,8 +56,8 @@ enum InputType implements _isc.SerializableModel {
         return InputType.start;
       case 'swapRoles':
         return InputType.swapRoles;
-      case 'setDifficulty':
-        return InputType.setDifficulty;
+      case 'setLevel':
+        return InputType.setLevel;
       case 'playAgain':
         return InputType.playAgain;
       case 'say':

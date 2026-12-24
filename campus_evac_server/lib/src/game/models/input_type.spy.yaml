@@ -13,7 +13,7 @@ values:
   - askHint
   - start
   - swapRoles
-  - setDifficulty
+  - setLevel
   - playAgain
   ### Writes something to the other player.
   - say

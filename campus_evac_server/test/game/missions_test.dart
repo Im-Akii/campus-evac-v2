@@ -51,10 +51,10 @@ Map<String, ({int gap, String from, String to})> trips(WardenPanel warden) {
 }
 
 void main() {
-  for (final difficulty in Difficulty.values) {
-    final decoys = difficulty.extraDecoys;
+  for (final level in Level.values) {
+    final decoys = level.extraDecoys;
 
-    group('${difficulty.label}: both players together', () {
+    group('${level.label}: both players together', () {
       void solves(
         RoomId room,
         List<String> Function(EvacueePanel, WardenPanel) solve,
@@ -270,11 +270,11 @@ void main() {
     }
   });
 
-  test('every device the missions send the evacuee to is in their room', () {
-    for (final room in RoomId.values) {
+  test('every device the missions send the evacuee to belongs to them', () {
+    for (final room in [RoomId.foyer, ...incidents, RoomId.yard]) {
       final mission = Mission.of(room, Random(1), decoys: 2);
       for (final target in mission.targets) {
-        expect(mission.deviceFor(target).room, room);
+        expect(mission.deviceFor(target).incident, room);
       }
     }
   });

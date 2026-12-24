@@ -6,8 +6,8 @@ fields:
   code: String
   role: PlayerRole
   phase: GamePhase
-  ### The name of the difficulty, set in the lobby.
-  difficulty: String
+  ### The name of the level, set in the lobby.
+  levelName: String
   partnerJoined: bool
   partnerConnected: bool
   rejoinSecondsLeft: double?
@@ -18,14 +18,17 @@ fields:
   clockRunning: bool
   secondsLeft: double
   air: double
+  ### Only the rooms that have any.
   smokeByRoom: Map<String, double>
   openDoors: List<String>
   evacueeX: double
   evacueeZ: double
+  ### 0 on the ground, 1 upstairs.
+  evacueeFloor: int
   evacueeYaw: double
   ### Goes up when the server moves the evacuee, so the app knows to jump there.
   correctionId: int
-  ### The room whose incident is active.
+  ### The place whose incident is active.
   mission: String
   step: MissionStep
   ### What this player should do next.

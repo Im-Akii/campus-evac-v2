@@ -5,9 +5,11 @@ fields:
   ### Goes up with every action a player takes, so that a repeated or replayed
   ### one is ignored. Not used for movement.
   action: int?
-  ### What the action is about: a target, a device, a difficulty or
+  ### What the action is about: a target, a device, a level or
   ### the words of a message.
   target: String?
   x: double?
   z: double?
+  ### 0 on the ground, 1 upstairs.
+  floor: int?
   yaw: double?

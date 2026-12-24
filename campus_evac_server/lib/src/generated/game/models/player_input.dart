@@ -22,6 +22,7 @@ abstract class PlayerInput
     this.target,
     this.x,
     this.z,
+    this.floor,
     this.yaw,
   });
 
@@ -31,6 +32,7 @@ abstract class PlayerInput
     String? target,
     double? x,
     double? z,
+    int? floor,
     double? yaw,
   }) = _PlayerInputImpl;
 
@@ -41,6 +43,7 @@ abstract class PlayerInput
       target: jsonSerialization['target'] as String?,
       x: (jsonSerialization['x'] as num?)?.toDouble(),
       z: (jsonSerialization['z'] as num?)?.toDouble(),
+      floor: jsonSerialization['floor'] as int?,
       yaw: (jsonSerialization['yaw'] as num?)?.toDouble(),
     );
   }
@@ -51,13 +54,16 @@ abstract class PlayerInput
   /// one is ignored. Not used for movement.
   int? action;
 
-  /// What the action is about: a target, a device, a difficulty or
+  /// What the action is about: a target, a device, a level or
   /// the words of a message.
   String? target;
 
   double? x;
 
   double? z;
+
+  /// 0 on the ground, 1 upstairs.
+  int? floor;
 
   double? yaw;
 
@@ -70,6 +76,7 @@ abstract class PlayerInput
     String? target,
     double? x,
     double? z,
+    int? floor,
     double? yaw,
   });
   @override
@@ -81,6 +88,7 @@ abstract class PlayerInput
       if (target != null) 'target': target,
       if (x != null) 'x': x,
       if (z != null) 'z': z,
+      if (floor != null) 'floor': floor,
       if (yaw != null) 'yaw': yaw,
     };
   }
@@ -94,6 +102,7 @@ abstract class PlayerInput
       if (target != null) 'target': target,
       if (x != null) 'x': x,
       if (z != null) 'z': z,
+      if (floor != null) 'floor': floor,
       if (yaw != null) 'yaw': yaw,
     };
   }
@@ -113,6 +122,7 @@ class _PlayerInputImpl extends PlayerInput {
     String? target,
     double? x,
     double? z,
+    int? floor,
     double? yaw,
   }) : super._(
          type: type,
@@ -120,6 +130,7 @@ class _PlayerInputImpl extends PlayerInput {
          target: target,
          x: x,
          z: z,
+         floor: floor,
          yaw: yaw,
        );
 
@@ -133,6 +144,7 @@ class _PlayerInputImpl extends PlayerInput {
     Object? target = _Undefined,
     Object? x = _Undefined,
     Object? z = _Undefined,
+    Object? floor = _Undefined,
     Object? yaw = _Undefined,
   }) {
     return PlayerInput(
@@ -141,6 +153,7 @@ class _PlayerInputImpl extends PlayerInput {
       target: target is String? ? target : this.target,
       x: x is double? ? x : this.x,
       z: z is double? ? z : this.z,
+      floor: floor is int? ? floor : this.floor,
       yaw: yaw is double? ? yaw : this.yaw,
     );
   }

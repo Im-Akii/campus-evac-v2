@@ -16,15 +16,19 @@ import '../generated/protocol.dart';
 abstract class Mission {
   Mission();
 
+  /// The puzzle of one place. The way out through the front doors goes by the
+  /// courtyard it leads to.
   factory Mission.of(RoomId room, Random random, {int decoys = 0}) =>
       switch (room) {
         RoomId.foyer => AccessMission(random),
         RoomId.library => PhishingMission(random, decoys: decoys),
         RoomId.lab => NetworkMission(random, decoys: decoys),
         RoomId.cafeteria => BadgeMission(random, decoys: decoys),
-        RoomId.yard => GateMission(),
+        RoomId.yard => FrontDoorMission(),
+        _ => throw ArgumentError.value(room, 'room', 'Has no incident'),
       };
 
+  /// The place the incident is named after.
   RoomId get room;
 
   /// Everything the players can choose from. Both see the same names, so they
@@ -53,7 +57,7 @@ abstract class Mission {
           threat: 'Copied badge',
           skill: 'Spotting impossible travel',
         ),
-        RoomId.foyer || RoomId.yard => null,
+        _ => null,
       };
 
   /// Adds what the evacuee can read from where they stand.
@@ -127,7 +131,7 @@ class AccessMission extends Mission {
       'Your partner has the card. Mark the door reader.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Ask for the card number, then authorize that card.',
-    _ => _moveOn(role, room),
+    _ => '',
   };
 
   @override
@@ -140,7 +144,7 @@ class AccessMission extends Mission {
       'Walk up to the desk with W, then press E.',
     ],
     (PlayerRole.evacuee, MissionStep.investigate) => const [
-      'The reader is on the wall, to the right of the door.',
+      'The reader is on the wall to the right of the red doors on the left.',
       'Stand in front of the reader and press E.',
     ],
     (PlayerRole.evacuee, _) => const [
@@ -301,7 +305,7 @@ class PhishingMission extends Mission {
       'Find out which message has a fake sender.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Approve quarantine for the message your partner reported.',
-    _ => _moveOn(role, room),
+    _ => '',
   };
 
   @override
@@ -343,7 +347,7 @@ class PhishingMission extends Mission {
 class NetworkMission extends Mission {
   NetworkMission(Random random, {int decoys = 0}) {
     final ids = [
-      for (final device in devicesIn(RoomId.lab)) device.id,
+      for (final device in devicesFor(RoomId.lab)) device.id,
     ]..shuffle(random);
     final idle = _idle[random.nextInt(_idle.length)];
     final light = _light[random.nextInt(_light.length)];
@@ -428,7 +432,7 @@ class NetworkMission extends Mission {
       'Find the computer that is busy for no good reason.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Authorize isolation for the computer your partner chose.',
-    _ => _moveOn(role, room),
+    _ => '',
   };
 
   @override
@@ -601,7 +605,7 @@ class BadgeMission extends Mission {
       'Find the badge that moved faster than anyone can walk.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Approve revocation for the badge your partner chose.',
-    _ => _moveOn(role, room),
+    _ => '',
   };
 
   @override
@@ -642,12 +646,12 @@ class BadgeMission extends Mission {
 
 /// The way out. There is nothing to work out here, only a last thing to do
 /// together.
-class GateMission extends Mission {
+class FrontDoorMission extends Mission {
   @override
   RoomId get room => RoomId.yard;
 
   @override
-  String get answer => 'Emergency gate';
+  String get answer => 'Front doors';
 
   @override
   List<String> get targets => [answer];
@@ -660,12 +664,14 @@ class GateMission extends Mission {
     (PlayerRole.evacuee, MissionStep.evacuate) =>
       'Get to the green assembly point.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
-      'Ask your warden to release the gate.',
-    (PlayerRole.evacuee, _) => 'Request the emergency gate.',
+      'Ask your warden to release the front doors.',
+    (PlayerRole.evacuee, _) =>
+      'Get back to the front doors and request release.',
     (PlayerRole.warden, MissionStep.evacuate) =>
       'Guide your partner to the assembly point.',
     (PlayerRole.warden, MissionStep.authorize) => 'Approve the final release.',
-    (PlayerRole.warden, _) => 'Your partner must request the emergency gate.',
+    (PlayerRole.warden, _) =>
+      'Guide your partner back to the front doors in the main hall.',
   };
 
   @override
@@ -674,41 +680,33 @@ class GateMission extends Mission {
     step,
   )) {
     (PlayerRole.evacuee, MissionStep.evacuate) => const [
-      'Go through the gate. The assembly point is straight ahead.',
+      'Run through the front doors. The assembly point is straight ahead.',
     ],
     (PlayerRole.evacuee, MissionStep.authorize) => const [
-      'The gate opens as soon as your warden approves it.',
+      'The doors open as soon as your warden approves it.',
     ],
     (PlayerRole.evacuee, _) => const [
-      'The gate release is on the post to the right of the gate.',
+      'The release is on the wall next to the front doors.',
     ],
     (PlayerRole.warden, MissionStep.evacuate) => const [
-      'The assembly point is on the far side of the yard.',
+      'The assembly point is in the courtyard, straight out of the doors.',
     ],
     (PlayerRole.warden, MissionStep.authorize) => const [
       'Press Approve release.',
     ],
     (PlayerRole.warden, _) => const [
-      'Mark the gate release so your partner can find it.',
+      'Mark the front door release so your partner can find it.',
     ],
   };
 
   @override
   ({String title, String text}) get success => (
-    title: 'Gate open',
-    text: 'The alarm is clearing. Go to the assembly point.',
+    title: 'Front doors open',
+    text: 'The way out is clear. Get to the assembly point.',
   );
 
   @override
   ({String title, String text}) get failure => success;
-}
-
-/// What to do once a room is secured.
-String _moveOn(PlayerRole role, RoomId room) {
-  final next = RoomId.values[room.index + 1].label;
-  return role == PlayerRole.evacuee
-      ? 'Go through the open door to the $next.'
-      : 'Door open. Your partner can go to the $next.';
 }
 
 /// [count] different whole numbers, each at least [from] and below [to].
