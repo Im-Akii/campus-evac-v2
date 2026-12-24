@@ -58,10 +58,11 @@ Iris Xe), against a server on the same PC:
 | Level 1, staying in the smoke | Lost, out of air after 233 s |
 | Level 2, two players | Escaped, 1000 points in 190 s, 58 to 59 frames per second. The warden lost sight of the evacuee in the dark |
 | Level 2, one person | Escaped, 993 points |
+| Level 2, one person, phone size, by touch | Escaped, 1000 points, 59 to 60 frames per second |
 | Neither browser received the other one's clues | Passed on both levels |
 | Dropping out and coming back, messages, mouse, keys and thumbs | Passed |
 | Speed of level 1, one window | 53 to 60 frames per second. 54 to 60 with two windows on the same PC, and once 18 to 51 when the PC was busy |
-| Longest pause in the lobby | 1.3 s, when the browser prepares the 3D engine. The live game had 1.7 s in the same test |
+| Longest pause in the lobby | 1.7 s, when the browser prepares the 3D engine. The live game had 1.7 s in the same test |
 
 ## Checked on the live site
 
