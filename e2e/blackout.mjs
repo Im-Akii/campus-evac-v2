@@ -1,5 +1,5 @@
-// Plays the second level in real Chrome windows: in the dark, up and down the
-// stairs, with the warden switching the power from part to part.
+// Plays the second level in real Chrome windows: in the dark, up the stairs once
+// and down again, with the warden switching the power and choosing the stairs.
 //
 //   node blackout.mjs                   two players in two windows
 //   node blackout.mjs --solo            one person in both seats
@@ -64,6 +64,25 @@ await test(options, async (arrive) => {
     await second.click(button);
     await sleep(200);
   };
+  const upstairs = ['staffRoom', 'broadcast', 'serverRoom'];
+  let trips = 0;
+  /// The warden sends the evacuee to the staircase with less smoke. Returns the
+  /// other one, which is to be avoided.
+  const chooseStairs = async (shot) => {
+    const { smokeByRoom, stairs } = await reach(second, 'warden', (v) => v.step !== 'secured', 'the way');
+    const smoky = (smokeByRoom.westStairs ?? 0) > (smokeByRoom.eastStairs ?? 0) ? 'westStairs' : 'eastStairs';
+    const safe = smoky === 'westStairs' ? 'eastStairs' : 'westStairs';
+    trips++;
+    if (stairs === safe) return smoky;
+    await sit('warden');
+    await second.shot(options.shots, `${shot}-stairs-desk`);
+    await second.click(`Send them to the ${safe === 'eastStairs' ? 'East' : 'West'} Stairs`);
+    await reach(second, 'warden', (v) => v.stairs === safe, safe);
+    await sit('evacuee');
+    await sleep(400);
+    await first.shot(options.shots, `${shot}-stairs-arrow`);
+    return smoky;
+  };
   /// Switches on one part of the school and waits for the light.
   const power = async (zone) => {
     const id = zone[0].toLowerCase() + zone.slice(1).replace(' ', '');
@@ -86,7 +105,7 @@ await test(options, async (arrive) => {
   await sit('evacuee');
 
   let here = 'foyer';
-  let hidden = true;
+  let seen = true;
   const speeds = [];
   for (let done = 0; ; done++) {
     let view = await reach(first, 'evacuee', (v) => v.step === 'investigate' && v.roomsSecured === done, 'the next incident');
@@ -96,6 +115,7 @@ await test(options, async (arrive) => {
     // The warden sees where the smoke is, and keeps the evacuee out of it.
     const thick = Object.entries((await desk()).smokeByRoom).filter(([, t]) => t > 0.3).map(([room]) => room);
     console.log(`     to ${mission}, round ${thick.join(', ') || 'nothing'}`);
+    if (upstairs.includes(mission) !== upstairs.includes(here)) thick.push(await chooseStairs(`0${done}`));
     const way = route(here, mission, thick);
     if (here === 'foyer') way.unshift([-0.4, 3.2]);
     const half = Math.max(1, Math.floor(way.length / 2));
@@ -105,11 +125,8 @@ await test(options, async (arrive) => {
     await evacuee.walk([...way.slice(half), ...spots], { run: true });
     await evacuee.face(...look);
     if ((await desk()).poweredZone !== zone[0].toLowerCase() + zone.slice(1).replace(' ', '')) {
-      const { evacueeX } = await desk();
-      if (evacueeX != null) {
-        hidden = false;
-        console.log(`     the warden still sees them at ${evacueeX}, near ${mission}`);
-      }
+      const [mine, theirs] = [await inside(), await desk()];
+      seen &&= Math.hypot(mine.evacueeX - theirs.evacueeX, mine.evacueeZ - theirs.evacueeZ) < 2;
       await first.shot(options.shots, `2${done}-${mission}-dark`);
       if (options.solo) await sit('warden');
       await sleep(300);
@@ -144,11 +161,13 @@ await test(options, async (arrive) => {
     // Back to the door.
     await evacuee.walk([...spots].reverse().slice(1), { run: true });
   }
-  check('the warden loses sight of the evacuee in the dark', hidden);
+  check('the warden sees where the evacuee is, also in the dark', seen);
   check('it runs smoothly in the dark', Math.min(...speeds) >= 30, speeds.join(', '));
 
   // Out through the front doors.
   const smoky = Object.entries((await desk()).smokeByRoom).filter(([, t]) => t > 0.3).map(([room]) => room);
+  smoky.push(await chooseStairs('08'));
+  check('the stairs are needed only twice', trips === 2, `${trips} times`);
   await evacuee.walk([...route(here, 'foyer', smoky), [1.8, 6], [1.8, 12.2]], { run: true });
   await evacuee.face(2, 13.8);
   await first.press('KeyE');
@@ -159,7 +178,7 @@ await test(options, async (arrive) => {
   const { result } = await reach(first, 'evacuee', (v) => v.phase === 'escaped', 'the escape');
   await sleep(700);
   await first.shot(options.shots, '90-result');
-  check('both escape', result.escaped && result.roomsSecured === 5,
+  check('both escape', result.escaped && result.roomsSecured === 4,
     `${result.score}, grade ${result.grade}, ${result.secondsUsed} s, ${result.air}% air`);
   if (!options.solo) {
     const inEvacuee = await first.js('watcher.received()');

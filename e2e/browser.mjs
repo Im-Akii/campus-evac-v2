@@ -443,7 +443,7 @@ class Phone extends Page {
   async press(code) {
     const names = {
       Tab: ['Security desk', 'Evacuee'],
-      KeyE: ['Close', 'Pick up', 'Scan', 'Open', 'Inspect', 'Read', 'Request'],
+      KeyE: ['Close', 'Pick up', 'Scan', 'Open', 'Inspect', 'Read', 'Check', 'Request'],
       KeyM: ['Sound', 'Muted'],
     }[code];
     const at = await this.until(async () => {
