@@ -1,0 +1,5 @@
+### What one account may use, as the warden sees it.
+class: AccountRow
+fields:
+  person: String
+  allowed: List<String>

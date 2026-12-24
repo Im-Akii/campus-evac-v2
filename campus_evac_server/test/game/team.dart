@@ -41,6 +41,10 @@ class Team {
     return team;
   }
 
+  /// A team that has just finished the tutorial.
+  factory Team.second({int seed = 1, Level level = Level.lockdown}) =>
+      Team.started(seed: seed, level: level)..solve();
+
   static const evacuee = 'evacuee-token';
   static const warden = 'warden-token';
 
@@ -104,9 +108,20 @@ class Team {
     expect(mission, plan[plan.indexOf(before) + 1]);
   }
 
+  /// The warden gives [place] power, if it needs any.
+  void light(RoomId place) {
+    final zone = zoneOf(place);
+    if (!room.level.hasBlackout || zone == null) return;
+    if (desk.poweredZone == zone.name) return;
+    expect(act(warden, InputType.power, zone.name), isTrue);
+    wait(powerDelay + 0.1);
+  }
+
   /// The evacuee walks to the right device and acts on [target].
   void choose(String target) {
-    goTo(room.missionForTesting.deviceFor(target));
+    final device = room.missionForTesting.deviceFor(target);
+    goTo(device);
+    light(device.room);
     expect(act(evacuee, InputType.choose, target), isTrue);
   }
 
@@ -115,7 +130,7 @@ class Team {
       for (final name in inside.openDoors) DoorId.values.byName(name),
     };
     for (final (:x, :z, :floor) in _findPath(
-      (x: inside.evacueeX, z: inside.evacueeZ, floor: inside.evacueeFloor),
+      (x: inside.evacueeX!, z: inside.evacueeZ!, floor: inside.evacueeFloor!),
       arrived,
       open,
       goal,

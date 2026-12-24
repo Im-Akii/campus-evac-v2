@@ -27,6 +27,9 @@ enum InputType implements _isc.SerializableModel {
   /// The warden marks a device for the evacuee, or takes the mark away.
   mark,
   askHint,
+
+  /// The warden gives another part of the school power.
+  power,
   start,
   swapRoles,
   setLevel,
@@ -52,6 +55,8 @@ enum InputType implements _isc.SerializableModel {
         return InputType.mark;
       case 'askHint':
         return InputType.askHint;
+      case 'power':
+        return InputType.power;
       case 'start':
         return InputType.start;
       case 'swapRoles':

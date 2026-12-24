@@ -24,6 +24,9 @@ abstract class Mission {
         RoomId.library => PhishingMission(random, decoys: decoys),
         RoomId.lab => NetworkMission(random, decoys: decoys),
         RoomId.cafeteria => BadgeMission(random, decoys: decoys),
+        RoomId.serverRoom => BackupMission(random, decoys: decoys),
+        RoomId.staffRoom => PrivilegeMission(random, decoys: decoys),
+        RoomId.broadcast => AnnouncementMission(random, decoys: decoys),
         RoomId.yard => FrontDoorMission(),
         _ => throw ArgumentError.value(room, 'room', 'Has no incident'),
       };
@@ -56,6 +59,18 @@ abstract class Mission {
         RoomId.cafeteria => (
           threat: 'Copied badge',
           skill: 'Spotting impossible travel',
+        ),
+        RoomId.serverRoom => (
+          threat: 'Damaged files',
+          skill: 'Choosing a clean backup',
+        ),
+        RoomId.staffRoom => (
+          threat: 'Too much access',
+          skill: 'Giving only what a job needs',
+        ),
+        RoomId.broadcast => (
+          threat: 'Fake announcement',
+          skill: 'Calling back on a known number',
         ),
         _ => null,
       };
@@ -640,6 +655,388 @@ class BadgeMission extends Mission {
   @override
   ({String title, String text}) get failure => (
     title: 'Wrong badge',
+    text: _again,
+  );
+}
+
+/// Backup drives, one of which can be trusted. Only the evacuee can read the
+/// drives, and only the warden knows when the attack began.
+class BackupMission extends Mission {
+  BackupMission(Random random, {int decoys = 0}) {
+    const good = 3;
+    final failed = max(1, decoys);
+    final count = good + failed;
+    // Minutes since midnight, a quarter of an hour or more apart.
+    var minute = 9 * 60 + random.nextInt(60);
+    final times = [
+      for (var i = 0; i < count; i++) minute += 25 + random.nextInt(50),
+    ];
+    final order = [for (var i = 0; i < count; i++) i]..shuffle(random);
+    final broken = order.take(failed).toSet();
+    final whole = [
+      for (var i = 0; i < count; i++)
+        if (!broken.contains(i)) i,
+    ];
+    // Any of the good ones can be the last before the attack, so the times
+    // alone say nothing.
+    final pick = random.nextInt(whole.length);
+    final from = whole[pick];
+    final to = pick + 1 < whole.length ? whole[pick + 1] : count;
+    final last = from + random.nextInt(to - from);
+    final after = last + 1 < count ? times[last + 1] : times[last] + 40;
+    final gap = after - times[last];
+    attackBegan = _time(times[last] + 5 + random.nextInt(max(1, gap - 10)));
+
+    // The names are in another order than the times.
+    final places = [for (var i = 0; i < count; i++) i]..shuffle(random);
+    drives = [
+      for (final (i, place) in places.indexed)
+        DriveClue(
+          id: 'Drive ${String.fromCharCode(65 + i)}',
+          made: _time(times[place]),
+          isComplete: !broken.contains(place),
+        ),
+    ];
+    answer = drives[places.indexOf(from)].id;
+  }
+
+  late final List<DriveClue> drives;
+  late final String attackBegan;
+
+  static String _time(int minutes) => [
+    minutes ~/ 60,
+    minutes % 60,
+  ].map((part) => '$part'.padLeft(2, '0')).join(':');
+
+  @override
+  RoomId get room => RoomId.serverRoom;
+
+  @override
+  late final String answer;
+
+  @override
+  List<String> get targets => [for (final drive in drives) drive.id];
+
+  @override
+  Device deviceFor(String target) => deviceOf(DeviceKind.backupRack);
+
+  @override
+  void addEvacueeClues(
+    EvacueePanel panel,
+    bool Function(Device device) isNear,
+  ) {
+    if (isNear(deviceOf(DeviceKind.backupRack))) panel.drives = drives;
+  }
+
+  @override
+  void addWardenClues(WardenPanel panel) => panel.attackBegan = attackBegan;
+
+  @override
+  String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
+    (PlayerRole.evacuee, MissionStep.investigate) =>
+      'Restore the newest good backup from before the attack.',
+    (PlayerRole.evacuee, MissionStep.authorize) =>
+      'Tell your warden which drive you chose.',
+    (PlayerRole.warden, MissionStep.investigate) =>
+      'Tell your partner when the attack began.',
+    (PlayerRole.warden, MissionStep.authorize) =>
+      'Approve the drive your partner chose.',
+    _ => '',
+  };
+
+  @override
+  List<String> hints(PlayerRole role, MissionStep step) => switch ((
+    role,
+    step,
+  )) {
+    (PlayerRole.evacuee, MissionStep.investigate) => const [
+      'Ask when the attack began. A later backup may hold the problem too.',
+      'Leave out the drives that failed. Take the last one before the attack.',
+    ],
+    (PlayerRole.evacuee, _) => const ['Say the letter of the drive.'],
+    (PlayerRole.warden, MissionStep.investigate) => const [
+      'Your screen shows when the attack began. Read it out.',
+      'Ask for the drives with a good light, and when each was made.',
+    ],
+    (PlayerRole.warden, _) => const [
+      'Ask which drive they chose, then choose the same one.',
+    ],
+  };
+
+  @override
+  ({String title, String text}) get success => (
+    title: '$answer restored',
+    text:
+        'Tip: a backup made after an attack may carry the problem with it. '
+        'Keep older ones.',
+  );
+
+  @override
+  ({String title, String text}) get failure => (
+    title: 'Wrong drive',
+    text: _again,
+  );
+}
+
+/// Accounts and jobs. One account may use something its job does not need.
+class PrivilegeMission extends Mission {
+  PrivilegeMission(Random random, {int decoys = 0}) {
+    final fakes = max(1, decoys);
+    final count = 3 + fakes;
+    final people = [..._people]..shuffle(random);
+    final jobs = [..._jobs]..shuffle(random);
+    final wrong = random.nextInt(count);
+    // Somebody with less than they need is odd, but harmless.
+    final short = (wrong + 1 + random.nextInt(count - 1)) % count;
+    for (var i = 0; i < count; i++) {
+      final areas = [..._areas]..shuffle(random);
+      final size = 2 + random.nextInt(2);
+      final needs = areas.take(size).toList();
+      final allowed = [...needs];
+      if (i == wrong) allowed[random.nextInt(size)] = areas[size];
+      if (i == short) allowed.removeAt(random.nextInt(size));
+      duties.add(
+        DutyRow(person: people[i], job: jobs[i], needs: needs..sort()),
+      );
+      accounts.add(
+        AccountRow(person: people[i], allowed: allowed..sort()),
+      );
+    }
+    answer = people[wrong];
+    accounts.sort((a, b) => a.person.compareTo(b.person));
+  }
+
+  static const _people = [
+    'A. Brook',
+    'C. Dune',
+    'E. Frost',
+    'G. Hale',
+    'I. Lark',
+    'M. Moss',
+    'P. Reed',
+    'T. Vale',
+  ];
+
+  static const _jobs = [
+    'Librarian',
+    'Cook',
+    'Caretaker',
+    'Exams officer',
+    'Sports coach',
+    'School nurse',
+    'Office clerk',
+  ];
+
+  static const _areas = [
+    'Cameras',
+    'Door locks',
+    'Exam papers',
+    'Health files',
+    'Pay records',
+    'Room bookings',
+    'Stock lists',
+    'Timetable',
+  ];
+
+  final List<DutyRow> duties = [];
+  final List<AccountRow> accounts = [];
+
+  @override
+  RoomId get room => RoomId.staffRoom;
+
+  @override
+  late final String answer;
+
+  @override
+  List<String> get targets => [for (final row in accounts) row.person];
+
+  @override
+  Device deviceFor(String target) => deviceOf(DeviceKind.dutyBoard);
+
+  @override
+  void addEvacueeClues(
+    EvacueePanel panel,
+    bool Function(Device device) isNear,
+  ) {
+    if (isNear(deviceOf(DeviceKind.dutyBoard))) panel.duties = duties;
+  }
+
+  @override
+  void addWardenClues(WardenPanel panel) => panel.accounts = accounts;
+
+  @override
+  String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
+    (PlayerRole.evacuee, MissionStep.investigate) =>
+      'Find the account with access its job does not need.',
+    (PlayerRole.evacuee, MissionStep.authorize) =>
+      'Tell your warden whose access you removed.',
+    (PlayerRole.warden, MissionStep.investigate) =>
+      'Compare what each account may use with what its job needs.',
+    (PlayerRole.warden, MissionStep.authorize) =>
+      'Approve the account your partner chose.',
+    _ => '',
+  };
+
+  @override
+  List<String> hints(PlayerRole role, MissionStep step) => switch ((
+    role,
+    step,
+  )) {
+    (PlayerRole.evacuee, MissionStep.investigate) => const [
+      'Read out one person at a time, with what their job needs.',
+      'Look for something extra. Too little access is not the problem.',
+    ],
+    (PlayerRole.evacuee, _) => const ['Say the name you chose.'],
+    (PlayerRole.warden, MissionStep.investigate) => const [
+      'Go through the names one by one. Ask what each job needs.',
+      'One account may use something that its job does not need.',
+    ],
+    (PlayerRole.warden, _) => const [
+      'Ask whose access they removed, then choose the same name.',
+    ],
+  };
+
+  @override
+  ({String title, String text}) get success => (
+    title: 'Access of $answer removed',
+    text: 'Tip: give people only the access their job needs.',
+  );
+
+  @override
+  ({String title, String text}) get failure => (
+    title: 'Wrong account',
+    text: _again,
+  );
+}
+
+/// Announcements that wait to go out. Only one comes from the person it names,
+/// and only the staff list can tell.
+class AnnouncementMission extends Mission {
+  AnnouncementMission(Random random, {int decoys = 0}) {
+    final fakes = max(1, decoys);
+    final count = 3 + fakes;
+    final people = [..._people]..shuffle(random);
+    final texts = [..._texts]..shuffle(random);
+    final numbers = _distinct(random, count * 2 + 1, from: 201, to: 899);
+    final real = random.nextInt(count);
+    // One gives the right number of somebody who is not there today.
+    final away = (real + 1 + random.nextInt(count - 1)) % count;
+    announcements = [
+      for (var i = 0; i < count; i++)
+        AnnouncementClue(
+          id: 'Announcement ${i + 1}',
+          person: people[i],
+          phone: '${i == real || i == away ? numbers[i] : numbers[count + i]}',
+          text: texts[i],
+        ),
+    ];
+    contacts = [
+      for (var i = 0; i < count; i++)
+        StaffContact(
+          person: people[i],
+          phone: '${numbers[i]}',
+          isOnDuty: i != away,
+        ),
+      // Somebody who sent nothing.
+      StaffContact(
+        person: people[count],
+        phone: '${numbers.last}',
+        isOnDuty: random.nextBool(),
+      ),
+    ]..sort((a, b) => a.person.compareTo(b.person));
+    answer = announcements[real].id;
+  }
+
+  static const _people = [
+    'Head of Safety',
+    'Head Teacher',
+    'Night Manager',
+    'Duty Nurse',
+    'Site Manager',
+    'Deputy Head',
+    'Fire Officer',
+  ];
+
+  static const _texts = [
+    'Everyone leave through the main hall.',
+    'Stay away from the stairs until it is clear.',
+    'Meet at the assembly point in the courtyard.',
+    'Close every door behind you.',
+    'Walk, do not use the lift.',
+    'Leave your bags where they are.',
+  ];
+
+  late final List<AnnouncementClue> announcements;
+  late final List<StaffContact> contacts;
+
+  @override
+  RoomId get room => RoomId.broadcast;
+
+  @override
+  late final String answer;
+
+  @override
+  List<String> get targets => [for (final item in announcements) item.id];
+
+  @override
+  Device deviceFor(String target) => deviceOf(DeviceKind.broadcastConsole);
+
+  @override
+  void addEvacueeClues(
+    EvacueePanel panel,
+    bool Function(Device device) isNear,
+  ) {
+    if (isNear(deviceOf(DeviceKind.broadcastConsole))) {
+      panel.announcements = announcements;
+    }
+  }
+
+  @override
+  void addWardenClues(WardenPanel panel) => panel.contacts = contacts;
+
+  @override
+  String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
+    (PlayerRole.evacuee, MissionStep.investigate) =>
+      'Find the genuine announcement and play it.',
+    (PlayerRole.evacuee, MissionStep.authorize) =>
+      'Tell your warden which announcement you chose.',
+    (PlayerRole.warden, MissionStep.investigate) =>
+      'Check who really sent an announcement.',
+    (PlayerRole.warden, MissionStep.authorize) =>
+      'Approve the announcement your partner chose.',
+    _ => '',
+  };
+
+  @override
+  List<String> hints(PlayerRole role, MissionStep step) => switch ((
+    role,
+    step,
+  )) {
+    (PlayerRole.evacuee, MissionStep.investigate) => const [
+      'Read out the sender and the number of each announcement.',
+      'The genuine one has the right number, from somebody who is on duty.',
+    ],
+    (PlayerRole.evacuee, _) => const ['Say the number of the announcement.'],
+    (PlayerRole.warden, MissionStep.investigate) => const [
+      'Compare each number with your staff list.',
+      'A right number is not enough. The person has to be on duty.',
+    ],
+    (PlayerRole.warden, _) => const [
+      'Ask which announcement they chose, then choose the same one.',
+    ],
+  };
+
+  @override
+  ({String title, String text}) get success => (
+    title: '$answer is on the air',
+    text:
+        'Tip: check an urgent request through a number you already know, not '
+        'the one it gives you.',
+  );
+
+  @override
+  ({String title, String text}) get failure => (
+    title: 'Not a genuine one',
     text: _again,
   );
 }

@@ -9,6 +9,9 @@ import 'team.dart';
 
 const incidents = [RoomId.library, RoomId.lab, RoomId.cafeteria];
 
+/// What the evacuee has to use in the room being worked on.
+Device room(Team team) => team.room.missionForTesting.deviceFor(team.answer);
+
 void main() {
   group('a full game', () {
     for (final level in Level.values) {
@@ -25,7 +28,7 @@ void main() {
 
           final result = team.desk.result!;
           expect(result.escaped, isTrue);
-          expect(result.roomsSecured, 3);
+          expect(result.roomsSecured, level.incidents);
           expect(result.wrongChoices, 0);
           expect(result.incidents.every((i) => i.contained), isTrue);
           expect(result.score, inInclusiveRange(900, 1000));
@@ -304,8 +307,14 @@ void main() {
   group('each player only gets their own evidence', () {
     // Everything that may ever be sent, so that a new field has to be added
     // here on purpose.
-    const common = {
-      '__className__', 'code', 'role', 'phase', 'levelName', 'partnerJoined',
+    final common = {
+      '__className__',
+      'code',
+      'heading',
+      'role',
+      'phase',
+      'levelName',
+      'partnerJoined',
       'partnerConnected', 'rejoinSecondsLeft', 'lastAction', 'clockRunning',
       'secondsLeft',
       'air',
@@ -316,10 +325,10 @@ void main() {
       'evacueeFloor',
       'evacueeYaw', 'correctionId', 'mission', 'step', 'objective', 'hint',
       'hintsLeft', 'roomsSecured', 'wrongChoices', 'marks', 'cardTaken',
-      'isolatedComputer', 'notice', 'result',
+      'isolatedComputer', 'notice', 'result', 'poweredZone', 'powerIn',
       // Inside a notice, and the rooms smoke is listed for.
       'id', 'good', 'title', 'text',
-      'foyer', 'library', 'lab', 'cafeteria', 'yard',
+      for (final room in RoomId.values) room.name,
       // What the players wrote themselves. The server adds nothing to it.
       'messages', 'mine',
     };
@@ -341,6 +350,14 @@ void main() {
       'from',
       'to',
       'seconds',
+      'drives',
+      'made',
+      'isComplete',
+      'duties',
+      'person',
+      'needs',
+      'announcements',
+      'phone',
     };
     const forWarden = {
       'warden',
@@ -355,6 +372,13 @@ void main() {
       'place',
       'time',
       'second',
+      'attackBegan',
+      'accounts',
+      'person',
+      'allowed',
+      'contacts',
+      'phone',
+      'isOnDuty',
     };
 
     /// Every key and every piece of text in a message.
@@ -406,7 +430,9 @@ void main() {
             }
             // Every device in the room, one after the other.
             for (final device in devicesFor(room)) {
-              team.goTo(device);
+              team
+                ..goTo(device)
+                ..light(device.room);
               check();
             }
             team.act(Team.evacuee, InputType.askHint);
@@ -547,7 +573,7 @@ void main() {
     });
 
     test('have to be asked for on the harder levels', () {
-      final team = Team.at(RoomId.library, level: Level.blackout)..wait(40);
+      final team = Team.second(level: Level.blackout)..wait(40);
       expect(team.inside.hint, isNull);
       expect(team.inside.hintsLeft, isNull);
       expect(team.act(Team.evacuee, InputType.askHint), isTrue);
@@ -555,7 +581,7 @@ void main() {
     });
 
     test('are limited on the last level', () {
-      final team = Team.at(RoomId.library, level: Level.fightBack);
+      final team = Team.second(level: Level.fightBack);
       final limit = Level.fightBack.hintLimit!;
       for (var i = 0; i < limit; i++) {
         expect(team.inside.hintsLeft, limit - i);
@@ -600,7 +626,7 @@ void main() {
 
       final end = Team.at(RoomId.yard)..goTo(deviceOf(DeviceKind.gateRelease));
       end.wait(2);
-      expectRefused(end.room, moveTo(end.inside.evacueeX, 14.8));
+      expectRefused(end.room, moveTo(end.inside.evacueeX!, 14.8));
     });
 
     test('the assembly point does not end the game before the doors open', () {
@@ -623,7 +649,7 @@ void main() {
         final open = {
           for (final name in started.openDoors) DoorId.values.byName(name),
         };
-        var (x, z) = (started.evacueeX, started.evacueeZ);
+        var (x, z) = (started.evacueeX!, started.evacueeZ!);
         var angle = 0.0;
         for (var report = 0; report < 300; report++) {
           if (random.nextInt(8) == 0) angle = random.nextInt(16) * pi / 8;
@@ -659,7 +685,7 @@ void main() {
       for (var i = 0; i < 200; i++) {
         team.room.handle(
           Team.evacuee,
-          moveTo(0, team.inside.evacueeZ - 0.25),
+          moveTo(0, team.inside.evacueeZ! - 0.25),
         );
       }
       expect(team.inside.evacueeZ, greaterThan(spawnZ - 3));
@@ -689,6 +715,118 @@ void main() {
         ..goToRoom(RoomId.lab)
         ..wait(5);
       expect(team.inside.air, greaterThan(low));
+    });
+  });
+
+  group('the blackout', () {
+    test('comes with five incidents in a new order, some upstairs', () {
+      final plans = <String>{};
+      for (var seed = 0; seed < 40; seed++) {
+        final plan = Team.started(seed: seed, level: Level.blackout).plan;
+        plans.add('$plan');
+        expect(plan.first, RoomId.foyer);
+        expect(plan.last, RoomId.yard);
+        expect(plan.toSet().length, 7);
+        final upstairs = plan.where((room) => roomById(room).floor == 1);
+        expect(upstairs.length, greaterThanOrEqualTo(2));
+      }
+      expect(plans.length, greaterThan(30));
+    });
+
+    test('turns off what has no power, until the warden switches it on', () {
+      final team = Team.second(level: Level.blackout);
+      final device = room(team);
+      team.goTo(device);
+      expect(team.act(Team.evacuee, InputType.choose, team.answer), isFalse);
+      final zone = zoneOf(device.room)!;
+      expect(team.act(Team.evacuee, InputType.power, zone.name), isFalse);
+      expect(team.act(Team.warden, InputType.power, 'everything'), isFalse);
+      expect(team.act(Team.warden, InputType.power, zone.name), isTrue);
+      expect(team.act(Team.warden, InputType.power, zone.name), isFalse);
+      // It takes a moment.
+      expect(team.act(Team.evacuee, InputType.choose, team.answer), isFalse);
+      expect(team.desk.powerIn, greaterThan(0));
+      team.wait(powerDelay + 0.1);
+      expect(team.desk.powerIn, isNull);
+      expect(team.act(Team.evacuee, InputType.choose, team.answer), isTrue);
+    });
+
+    test('hides the evacuee from the warden, but never from themselves', () {
+      for (var seed = 0; seed < 6; seed++) {
+        final team = Team.second(seed: seed, level: Level.blackout);
+        final device = room(team);
+        expect(team.desk.evacueeX, isNotNull, reason: 'the hall has light');
+        team.goTo(device);
+        final dark = team.desk;
+        expect(
+          [dark.evacueeX, dark.evacueeZ, dark.evacueeYaw, dark.evacueeFloor],
+          everyElement(isNull),
+        );
+        expect(team.inside.evacueeX, isNotNull);
+        team.light(device.room);
+        expect(team.desk.evacueeX, team.inside.evacueeX);
+        // Another zone, and they are gone again.
+        final other = PowerZone.values.firstWhere(
+          (zone) => zone != zoneOf(device.room),
+        );
+        team.act(Team.warden, InputType.power, other.name);
+        expect(team.desk.evacueeX, isNull);
+      }
+    });
+
+    test('has no power switch on the first level', () {
+      final team = Team.at(RoomId.library);
+      expect(team.act(Team.warden, InputType.power, 'groundWest'), isFalse);
+      expect(team.desk.poweredZone, isNull);
+    });
+
+    test('lets smoke through faster where the power holds the doors open', () {
+      double hallSmoke({required bool power}) {
+        final team = Team.second(seed: 3, level: Level.blackout);
+        final west = team.room.smokeSourceForTesting == RoomId.westStairs;
+        if (power) {
+          team.act(
+            Team.warden,
+            InputType.power,
+            (west ? PowerZone.groundWest : PowerZone.groundEast).name,
+          );
+        }
+        team.wait(360);
+        return team.desk.smokeByRoom['foyer'] ?? 0;
+      }
+
+      expect(hallSmoke(power: true), greaterThan(hallSmoke(power: false)));
+    });
+
+    test('can be won at a normal pace, with air to spare', () {
+      final left = <double>[];
+      for (var seed = 0; seed < 30; seed++) {
+        final team = Team.started(seed: seed, level: Level.blackout);
+        while (team.mission != team.plan.last) {
+          final incident = team.mission != RoomId.foyer;
+          if (incident) {
+            final device = room(team);
+            team
+              ..goTo(device)
+              ..light(device.room)
+              // Comparing screens takes a while.
+              ..wait(35);
+          }
+          if (team.room.phase != GamePhase.playing) break;
+          team.solve();
+        }
+        if (team.room.phase == GamePhase.playing) {
+          team
+            ..solve()
+            ..goToAssemblyPoint();
+        }
+        expect(team.room.phase, GamePhase.escaped, reason: 'seed $seed');
+        left.add(team.inside.air);
+      }
+      left.sort();
+      expect(left.first, greaterThan(10));
+      // But the smoke is felt.
+      expect(left.first, lessThan(95));
     });
   });
 

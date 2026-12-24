@@ -10,3 +10,6 @@ fields:
   computers: List<ComputerClue>?
   badges: List<BadgeClue>?
   routes: List<RouteTime>?
+  drives: List<DriveClue>?
+  duties: List<DutyRow>?
+  announcements: List<AnnouncementClue>?
