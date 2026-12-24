@@ -225,7 +225,25 @@ class _WardenDeskState extends State<WardenDesk> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                       child: _Parts(_part, {
-                        _Part.incident: incident,
+                        // The switches belong to every step in the dark, and
+                        // here is space for them.
+                        _Part.incident: view.level.hasBlackout
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 8,
+                                children: [
+                                  Flexible(child: incident),
+                                  _Panel(
+                                    padding: const EdgeInsets.all(10),
+                                    child: _Power(
+                                      view,
+                                      onSwitch: _switchPower,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : incident,
                         _Part.plan: plan,
                         _Part.camera: camera,
                       }),
