@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:campus_evac_shared/campus_evac_shared.dart' show RoomId;
 import 'package:flutter_scene/scene.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:vector_math/vector_math.dart' as vm;
@@ -20,10 +21,35 @@ enum SignArt {
   exitAhead(288, 104),
   exitLeft(288, 104),
   exitRight(288, 104),
-  toFoyer(288, 104),
-  toLibrary(288, 104),
-  toLab(288, 104),
-  toCafeteria(288, 104),
+  // Over the doors, in the order of [RoomId].
+  hall(288, 76),
+  library(288, 76),
+  lab(288, 76),
+  cafeteria(288, 76),
+  courtyard(288, 76),
+  westCorridor(288, 76),
+  eastCorridor(288, 76),
+  westStairs(288, 76),
+  eastStairs(288, 76),
+  upperHall(288, 76),
+  upperWest(288, 76),
+  upperEast(288, 76),
+  staffRoom(288, 76),
+  classroomA(288, 76),
+  broadcast(288, 76),
+  classroomB(288, 76),
+  serverRoom(288, 76),
+  gym(288, 76),
+  field(288, 76),
+  mainGate(288, 76),
+  toFirst(384, 112),
+  toGround(384, 112),
+  schoolName(768, 128),
+  view(380, 300),
+  duty(448, 312),
+  drives(448, 264),
+  onAir(256, 160),
+  blackboard(512, 180),
   assembly(256, 256),
   pc1(256, 160),
   pc2(256, 160),
@@ -51,13 +77,16 @@ enum SignArt {
   double get aspect => width / height;
 
   static const computers = [pc1, pc2, pc3, pc4];
+
+  /// The sign with the name of [room].
+  static SignArt nameOf(RoomId room) => values[hall.index + room.index];
 }
 
 /// Holds all the signs in one picture, so that every sign in a room is drawn
 /// in a single step.
 class SignSheet {
   static const _width = 2048.0;
-  static const _height = 1024.0;
+  static const _height = 1536.0;
   static const _gap = 8.0;
 
   /// Where each sign is in the picture.
@@ -203,11 +232,11 @@ class _SignPainter {
       case SignArt.crest:
         _crest();
       case SignArt.libraryName:
-        _name(Icons.menu_book, 'University\nLibrary');
+        _name(Icons.menu_book, 'School\nLibrary');
       case SignArt.labName:
-        _name(Icons.school, 'University\nComputer Lab');
+        _name(Icons.school, 'School\nComputer Lab');
       case SignArt.cafeteriaName:
-        _name(Icons.restaurant, 'University\nCafeteria');
+        _name(Icons.restaurant, 'School\nCafeteria');
       case SignArt.exit:
         _board(Sign.green, Icons.directions_run, 'Exit');
       case SignArt.locked:
@@ -218,14 +247,22 @@ class _SignPainter {
         _arrow(Icons.arrow_back);
       case SignArt.exitRight:
         _arrow(Icons.arrow_forward);
-      case SignArt.toFoyer:
-        _board(Sign.raised, null, 'Foyer');
-      case SignArt.toLibrary:
-        _board(Sign.raised, null, 'Library');
-      case SignArt.toLab:
-        _board(Sign.raised, null, 'Computer Lab');
-      case SignArt.toCafeteria:
-        _board(Sign.raised, null, 'Cafeteria');
+      case SignArt.toFirst:
+        _floor(Icons.arrow_upward, 'First floor');
+      case SignArt.toGround:
+        _floor(Icons.arrow_downward, 'Ground floor');
+      case SignArt.schoolName:
+        _text('NORTHGATE CAMPUS', _all.deflate(10), const Color(0xFFF1E9D2));
+      case SignArt.view:
+        _view();
+      case SignArt.duty:
+        _dutyBoard();
+      case SignArt.drives:
+        _drives();
+      case SignArt.onAir:
+        _monitor(Icons.campaign_outlined, 'Broadcast');
+      case SignArt.blackboard:
+        _blackboard();
       case SignArt.assembly:
         _assembly();
       case SignArt.pc1 || SignArt.pc2 || SignArt.pc3 || SignArt.pc4:
@@ -241,9 +278,9 @@ class _SignPainter {
       case SignArt.badge:
         _panel(Icons.badge_outlined, 'Badge\nterminal');
       case SignArt.gate:
-        _panel(Icons.meeting_room_outlined, 'Gate\nrelease');
+        _panel(Icons.meeting_room_outlined, 'Front\ndoors');
       case SignArt.gateOpen:
-        _panel(Icons.check_circle_outline, 'Gate\nopen');
+        _panel(Icons.check_circle_outline, 'Doors\nopen');
       case SignArt.readerLocked:
         _reader(const Color(0xFFFF6A5C), Icons.contactless_outlined);
       case SignArt.readerOpen:
@@ -262,6 +299,12 @@ class _SignPainter {
         _icon(Icons.dns_outlined, _all.deflate(14), _lit);
       case SignArt.padlock:
         _icon(Icons.lock, _all, const Color(0xFFFFB9AF));
+      default:
+        _board(
+          Sign.raised,
+          null,
+          RoomId.values[art.index - SignArt.hall.index].label,
+        );
     }
   }
 
@@ -378,6 +421,147 @@ class _SignPainter {
         Colors.white,
       );
     }
+  }
+
+  /// Which floor the stairs lead to, painted on the wall.
+  void _floor(IconData arrow, String text) {
+    final square = size.height;
+    _icon(
+      arrow,
+      Rect.fromLTWH(0, 0, square, square).deflate(12),
+      _wallInk,
+    );
+    _text(
+      text,
+      Rect.fromLTRB(square, 14, size.width, size.height - 14),
+      _wallInk,
+      align: TextAlign.left,
+    );
+  }
+
+  /// The evening outside a window: sky, trees, and smoke drifting past.
+  void _view() {
+    final w = size.width;
+    final h = size.height;
+    canvas.drawRect(
+      _all,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF2F4A52), Color(0xFF6E857B), Color(0xFFB9A982)],
+          stops: [0, 0.55, 1],
+        ).createShader(_all),
+    );
+    final random = math.Random(5);
+    final far = Paint()..color = const Color(0xFF4C5F58);
+    final near = Paint()..color = const Color(0xFF26382F);
+    for (final (paint, base, tall) in [(far, 0.74, 0.2), (near, 0.84, 0.3)]) {
+      canvas.drawRect(Rect.fromLTRB(0, h * base, w, h), paint);
+      for (var x = 0.0; x < w; x += 26 + random.nextInt(40)) {
+        final height = h * tall * (0.4 + random.nextDouble() * 0.6);
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(x, h * base - height * 0.3),
+            width: 34 + random.nextDouble() * 34,
+            height: height,
+          ),
+          paint,
+        );
+      }
+    }
+    final haze = Paint()..color = const Color(0x1ECFD6CF);
+    for (var i = 0; i < 14; i++) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(
+            random.nextDouble() * w,
+            h * (0.2 + random.nextDouble() * 0.7),
+          ),
+          width: 120 + random.nextDouble() * 160,
+          height: 30 + random.nextDouble() * 50,
+        ),
+        haze,
+      );
+    }
+  }
+
+  /// Slips of paper on a board, for show. The names are on the screen.
+  void _dutyBoard() {
+    _fill(const Color(0xFF8A6B47));
+    _outline(const Color(0xFF5C452C), width: 10);
+    _text(
+      'Duty board',
+      Rect.fromLTWH(24, 18, size.width - 48, 42),
+      Colors.white,
+    );
+    final random = math.Random(4);
+    for (var i = 0; i < 8; i++) {
+      final area = Rect.fromLTWH(
+        28 + (i % 4) * 100.0 + random.nextDouble() * 6,
+        76 + (i ~/ 4) * 112.0 + random.nextDouble() * 6,
+        88,
+        96,
+      );
+      canvas.drawRect(
+        area,
+        Paint()
+          ..color = [
+            const Color(0xFFF3EFE2),
+            const Color(0xFFDDEFE2),
+            const Color(0xFFF6E3B4),
+          ][random.nextInt(3)],
+      );
+      for (var line = 0; line < 4; line++) {
+        canvas.drawRect(
+          Rect.fromLTWH(
+            area.left + 10,
+            area.top + 16 + line * 18,
+            line == 0 ? 44 : 50 + random.nextInt(20).toDouble(),
+            line == 0 ? 8 : 4,
+          ),
+          Paint()..color = const Color(0xFF5E6A62),
+        );
+      }
+    }
+  }
+
+  void _drives() {
+    _fill(const Color(0xFF1B2421));
+    for (var i = 0; i < 5; i++) {
+      final area = Rect.fromLTWH(14 + i * 85.0, 14, 78, size.height - 28);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(area, const Radius.circular(5)),
+        Paint()..color = const Color(0xFF2F3B37),
+      );
+      _text(
+        String.fromCharCode(65 + i),
+        Rect.fromLTWH(area.left + 18, area.top + 12, 42, 52),
+        Sign.pale,
+      );
+      for (var slot = 0; slot < 6; slot++) {
+        canvas.drawRect(
+          Rect.fromLTWH(area.left + 12, area.top + 84 + slot * 14, 54, 6),
+          Paint()..color = const Color(0xFF141A18),
+        );
+      }
+      canvas.drawCircle(
+        Offset(area.center.dx, area.bottom - 28),
+        8,
+        Paint()..color = _lit,
+      );
+    }
+  }
+
+  void _blackboard() {
+    _fill(const Color(0xFF1E3B30));
+    _outline(const Color(0xFF7A5C3A), inset: 4, width: 8);
+    _text(
+      'In an emergency: walk, stay low,\nmeet at the assembly point',
+      _all.deflate(30),
+      const Color(0xFFD9E5DC),
+      weight: FontWeight.w700,
+    );
   }
 
   void _name(IconData icon, String text) {

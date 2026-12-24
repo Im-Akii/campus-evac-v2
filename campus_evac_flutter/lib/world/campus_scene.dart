@@ -11,7 +11,9 @@ import 'baked_mesh.dart';
 import 'building.dart';
 import 'fixtures.dart';
 import 'furnishings.dart';
+import 'outside.dart';
 import 'signs.dart';
+import 'stairwell.dart';
 
 const double _eyeHeight = 1.62;
 
@@ -36,19 +38,40 @@ class CampusScene {
     for (final room in _rooms.values) {
       scene.add(room.node);
     }
-    _build();
     _signs.paint();
   }
 
   static const _clearAir = 0.006;
 
+  /// Far enough for the houses beyond the sports field.
+  static const double _farthest = 175;
+
+  /// Every room that some level opens. All of them are built once, because what
+  /// is out of sight costs nothing, and changing the level is free this way.
+  static final Set<RoomId> _open = {
+    for (final level in Level.playable) ...level.openRooms,
+  };
+
+  /// What is left to build.
+  late final List<void Function()> _toBuild = [
+    _buildSurfaces,
+    () => _buildRooms(floor: 0),
+    () => _buildRooms(floor: 1),
+    _buildOutside,
+    _buildDetails,
+  ];
+
   final Scene scene = Scene();
+  bool _isDisposed = false;
   final SignSheet _signs = SignSheet();
   final Map<RoomId, _RoomNodes> _rooms = {
     for (final room in RoomId.values) room: _RoomNodes(),
   };
-  late final List<DoorFixture> _doors;
+  late final Map<DoorId, DoorFixture> _doors;
   late final List<HazeFixture> _haze;
+
+  /// The front of the school and the grounds, seen from outdoors.
+  late final Node _outside;
   late final Map<RoomId, SmokeFixture> _smokeLayers;
   late final Map<String, ScreenFixture> _computers;
   late final Map<String, CableFixture> _cables;
@@ -59,16 +82,33 @@ class CampusScene {
   final CardFixture _card = CardFixture();
   final AssemblyFixture _assembly = AssemblyFixture();
   final PersonFixture _person = PersonFixture();
+  late final ScreenFixture _console;
+  late final List<ScreenFixture> _idle;
   double _smoke = 0;
+
+  /// How bright each room is, on the way to how bright it should be.
+  final Map<RoomId, vm.Vector4> _light = {};
+
+  /// How dark it is around whoever is looking, from 0 to 1. A torch has to make
+  /// up for that.
+  double darkness = 0;
   double _time = 0;
 
   /// Loads and compiles everything the 3D view needs, so the game does not
   /// open on a loading screen.
+  ///
+  /// It builds one part at a time, so that the lobby keeps running.
   Future<void> prepare() async {
+    while (_toBuild.isNotEmpty) {
+      _toBuild.removeAt(0)();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+    if (_isDisposed) return;
     try {
       final start = eyeCamera(
         x: spawnX,
         z: spawnZ,
+        floor: 0,
         yaw: 0,
         pitch: 0,
         walked: 0,
@@ -79,11 +119,25 @@ class CampusScene {
     }
   }
 
+  void dispose() {
+    _isDisposed = true;
+    _toBuild.clear();
+    scene.dispose();
+  }
+
+  /// Builds what is left at once, for somebody who starts right away.
+  void _finish() {
+    while (_toBuild.isNotEmpty) {
+      _toBuild.removeAt(0)();
+    }
+  }
+
   /// Gets ready for the evacuee's view on a screen with this many [pixels].
   /// It starts with as many as an ordinary laptop draws in time. From there the
   /// engine sharpens the picture while frames are on time, and gives up some
   /// sharpness when they run late.
   void showWalk(Size pixels) {
+    _finish();
     final count = math.max(1.0, pixels.width * pixels.height);
     double scaleFor(double drawn) => math.min(1, math.sqrt(drawn / count));
     final start = scaleFor(700e3);
@@ -97,6 +151,7 @@ class CampusScene {
   /// Gets ready for the warden's small camera picture, which is slow on
   /// purpose. The engine must not take that for a struggling computer.
   void showCamera() {
+    _finish();
     scene.renderScale = 1;
     scene.renderQuality
       ..targetFrameRate = cameraFrameRate
@@ -114,55 +169,72 @@ class CampusScene {
   }) {
     _time += seconds;
     final open = view.doors;
-    for (final door in _doors) {
-      door.update(seconds, open: open.contains(door.door.id));
+    for (final door in _doors.values) {
+      final place = door.door;
+      door.update(
+        seconds,
+        open: open.contains(place.id),
+        held: view.holdsOpen(place) || _isAt(place, view),
+      );
     }
 
-    // Rooms behind a closed door cannot be seen. They form a line, so this
-    // looks along it in both directions.
-    final visible = {room};
-    for (var i = room.index; i < RoomId.yard.index; i++) {
-      if (!_doors[i].isAjar) break;
-      visible.add(RoomId.values[i + 1]);
-    }
-    for (var i = room.index - 1; i >= 0; i--) {
-      if (!_doors[i].isAjar) break;
-      visible.add(RoomId.values[i]);
-    }
-    for (final door in _doors) {
+    final visible = _seenFrom(room);
+    for (final door in _doors.values) {
       door.node.visible =
           visible.contains(door.door.from) || visible.contains(door.door.to);
     }
+    _outside.visible = visible.any((room) => room.isOutdoors);
 
     _smoke = throughCamera
         ? view.smokeAt(room)
         : _smoke + (view.smokeAt(room) - _smoke) * (1 - math.exp(-seconds * 3));
-    scene.fog.density = _densityOf(_smoke);
-    for (final (i, haze) in _haze.indexed) {
-      final behind = RoomId.values[room.index <= i ? i + 1 : i];
-      final extra = _densityOf(view.smokeAt(behind)) - _densityOf(_smoke);
-      haze.update(
-        _doors[i].isAjar ? 1 - math.exp(-math.max(0, extra) * 10) : 0,
-      );
+    final dark = !view.hasPower(room)
+        ? 1.0
+        : view.level.hasBlackout && zoneOf(room) == null && !room.isOutdoors
+        ? 0.35
+        : 0.0;
+    darkness = throughCamera
+        ? 0
+        : darkness + (dark - darkness) * (1 - math.exp(-seconds * 5));
+    // The torch does not reach far, and what it does not reach is black.
+    scene.fog
+      ..density = _densityOf(_smoke) + darkness * 0.05
+      ..color = _fogColor * (1 - 0.86 * darkness);
+    for (final haze in _haze) {
+      final door = haze.door;
+      final fixture = _doors[door.id]!;
+      if (!door.joins(room) || !fixture.isAjar) {
+        haze.update(0);
+        continue;
+      }
+      final behind = view.smokeAt(door.across(room));
+      final extra = _densityOf(behind) - _densityOf(_smoke);
+      haze.update(1 - math.exp(-math.max(0, extra) * 10));
     }
 
     // The lights beat red when time or air is nearly up.
     final alarm = view.clockRunning && (view.secondsLeft < 60 || view.air < 30);
     final beat = alarm ? 0.5 + 0.5 * math.sin(_time * 4) : 0.0;
-    final gateOpen = open.contains(DoorId.yardGate);
+    final free = open.contains(DoorId.front);
     for (final MapEntry(key: id, value: nodes) in _rooms.entries) {
       nodes.node.visible = visible.contains(id);
       if (!nodes.node.visible) continue;
       final smoke = view.smokeAt(id);
       _smokeLayers[id]?.update(_time, smoke);
       final lit = 1 - 0.4 * smoke;
+      final power = _powerIn(id, view);
+      final light = _light.update(
+        id,
+        (now) => now + (power - now) * (1 - math.exp(-seconds * 6)),
+        ifAbsent: () => power,
+      );
       nodes.tint(
-        id == RoomId.yard && gateOpen
-            ? vm.Vector4(0.72, 1.12, 0.84, 1)
+        id == RoomId.yard && free
+            ? vm.Vector4(0.94, 1.06, 0.94, 1)
             : vm.Vector4(
-                lit,
-                lit * (1 - beat * 0.45),
-                lit * (1 - beat * 0.5),
+                lit * light.x,
+                lit * light.y * (1 - beat * 0.45),
+                lit * light.z * (1 - beat * 0.5),
                 1,
               ),
       );
@@ -170,46 +242,106 @@ class CampusScene {
 
     _card.update(_time, taken: view.cardTaken);
     _reader.show(
-      open.contains(DoorId.foyerLibrary)
+      open.contains(DoorId.hallWest)
           ? SignArt.readerOpen
           : SignArt.readerLocked,
     );
+    SignArt? lit(RoomId room, SignArt art) => view.hasPower(room) ? art : null;
     _mail.show(
-      open.contains(DoorId.libraryLab) ? SignArt.secured : SignArt.mail,
+      lit(
+        RoomId.library,
+        view.roomsSecured > 0 && view.missionRoom != RoomId.library
+            ? SignArt.secured
+            : SignArt.mail,
+      ),
     );
+    for (final screen in _idle) {
+      screen.show(lit(RoomId.library, SignArt.idle));
+    }
+    _console.show(lit(RoomId.broadcast, SignArt.onAir));
     for (final (i, MapEntry(:key, :value)) in _computers.entries.indexed) {
       final cutOff = key == view.isolatedComputer;
-      value.show(cutOff ? SignArt.isolated : SignArt.computers[i]);
+      value.show(
+        lit(RoomId.lab, cutOff ? SignArt.isolated : SignArt.computers[i]),
+      );
       _cables[key]!.update(connected: !cutOff);
     }
-    _gate.show(gateOpen ? SignArt.gateOpen : SignArt.gate);
+    _gate.show(free ? SignArt.gateOpen : SignArt.gate);
     for (final MapEntry(:key, :value) in _marks.entries) {
       value.visible = view.marks.contains(key);
     }
-    _assembly.update(seconds, _time, open: gateOpen);
-    _person.node.visible = throughCamera;
-    if (throughCamera) {
+    _assembly.update(seconds, _time, open: free);
+    final seen = throughCamera && view.evacueeRoom != null;
+    _person.node.visible = seen;
+    if (seen) {
       _person.update(
         seconds,
-        x: view.evacueeX,
-        z: view.evacueeZ,
-        yaw: view.evacueeYaw,
+        x: view.evacueeX!,
+        z: view.evacueeZ!,
+        floor: view.evacueeFloor!,
+        yaw: view.evacueeYaw!,
       );
     }
   }
+
+  /// Whether the evacuee is close enough to push [door] open.
+  bool _isAt(Door door, GameView view) {
+    final (x, z) = (view.evacueeX, view.evacueeZ);
+    if (x == null || z == null || view.evacueeFloor != door.floor) return false;
+    final dx = x - door.x;
+    final dz = z - door.z;
+    return dx * dx + dz * dz < 2.6 * 2.6;
+  }
+
+  /// The light in a room: full, weak and red in an emergency, or next to none.
+  static vm.Vector4 _powerIn(RoomId room, GameView view) {
+    if (!view.level.hasBlackout || room.isOutdoors) {
+      return vm.Vector4(1, 1, 1, 1);
+    }
+    if (zoneOf(room) == null) return vm.Vector4(0.66, 0.42, 0.36, 1);
+    return view.hasPower(room)
+        ? vm.Vector4(1, 1, 1, 1)
+        : vm.Vector4(0.44, 0.47, 0.52, 1);
+  }
+
+  /// The rooms somebody in [room] can see into: through one open door after the
+  /// other, but no further than three.
+  Set<RoomId> _seenFrom(RoomId room) {
+    final seen = {room};
+    var edge = {room};
+    for (var doors = 0; doors < 3; doors++) {
+      final next = <RoomId>{};
+      for (final from in edge) {
+        for (final door in doorsOf[from]!) {
+          if (!(_doors[door.id]?.isAjar ?? false)) continue;
+          final beyond = door.across(from);
+          if (seen.add(beyond)) next.add(beyond);
+        }
+      }
+      edge = next;
+    }
+    return seen;
+  }
+
+  static final vm.Vector3 _fogColor = vm.Vector3(
+    smokeColor.toLinearRgba().x,
+    smokeColor.toLinearRgba().y,
+    smokeColor.toLinearRgba().z,
+  );
 
   static double _densityOf(double smoke) => _clearAir + smoke * smoke * 0.4;
 
   PerspectiveCamera eyeCamera({
     required double x,
     required double z,
+    required int floor,
     required double yaw,
     required double pitch,
     required double walked,
   }) {
     final eye = vm.Vector3(
       x,
-      _eyeHeight + math.sin(walked * 3.6) * 0.03,
+      heightAt(x, z, floor) + _eyeHeight + math.sin(walked * 3.6) * 0.03,
       z,
     );
     final flat = math.cos(pitch);
@@ -223,7 +355,7 @@ class CampusScene {
             math.sin(pitch),
             -math.cos(yaw) * flat,
           ),
-      fovFar: 90,
+      fovFar: _farthest,
     );
   }
 
@@ -236,29 +368,48 @@ class CampusScene {
       fovRadiansY: 2 * math.atan(math.min(0.56, 1.09 / aspect)),
       position: vm.Vector3(camera.x, camera.y, camera.z),
       target: vm.Vector3(camera.lookX, camera.lookY, camera.lookZ),
-      fovFar: 90,
+      fovFar: _farthest,
     );
   }
 
-  void _build() {
-    final floors = MeshBaker();
+  void _buildSurfaces() {
+    final floors = MeshBaker(only: _open);
     buildFloors(floors);
     _place(floors, tileTexture(across: 1, down: 1));
-    final ceilings = MeshBaker(tile: 1.2);
+    final ceilings = MeshBaker(tile: 1.2, only: _open);
     buildCeilings(ceilings);
     _place(ceilings, tileTexture(across: 1, down: 2));
-    final solid = MeshBaker();
-    buildWalls(solid);
-    furnish(solid);
-    buildYard(solid);
-    buildTrunk(solid);
-    _place(solid, null);
-    final far = MeshBaker.plain();
-    buildSurroundings(far);
-    buildLampPosts(far);
-    _place(far, null);
-    _rooms[RoomId.yard]!.node.add(buildSky());
+  }
 
+  void _buildRooms({required int floor}) {
+    final mesh = MeshBaker(
+      only: {
+        for (final room in _open)
+          if (roomById(room).floor == floor) room,
+      },
+    );
+    buildWalls(mesh);
+    furnish(mesh);
+    if (floor == 0) {
+      buildTrunk(mesh);
+      if (_open.contains(RoomId.westStairs)) buildStairs(mesh);
+    }
+    _place(mesh, null);
+  }
+
+  void _buildOutside() {
+    final ground = MeshBaker(only: _open, grid: 1);
+    buildYard(ground);
+    _place(ground, null);
+    final far = MeshBaker.plain();
+    buildOutside(far);
+    buildLampPosts(far);
+    _outside = far.buildOne(UnlitMaterial())..add(buildSky());
+    scene.add(_outside);
+  }
+
+  /// Signs, doors, screens and everything else that can change.
+  void _buildDetails() {
     for (final (onWalls, material) in [
       (false, _signs.boards),
       (true, _signs.decals),
@@ -266,27 +417,33 @@ class CampusScene {
       for (final MapEntry(key: room, value: mesh) in buildSigns(
         onWalls: onWalls,
       ).entries) {
-        if (!mesh.isEmpty) _rooms[room]!.node.add(mesh.build(material));
+        if (mesh.isEmpty || !_open.contains(room)) continue;
+        _rooms[room]!.node.add(mesh.build(material));
       }
     }
 
-    _doors = [
+    _doors = {
       for (final door in doors)
-        DoorFixture(door, _rooms[door.from]!.material(), _signs),
-    ];
+        if (_open.contains(door.from) || _open.contains(door.to))
+          door.id: DoorFixture(door, _rooms[door.from]!.material(), _signs),
+    };
     _haze = [
       for (final door in doors)
-        if (door.id != DoorId.yardGate) HazeFixture(door),
+        if (_open.contains(door.from) &&
+            _open.contains(door.to) &&
+            door.kind != DoorKind.gate)
+          HazeFixture(door),
     ];
     scene
-      ..addAll(_doors.map((door) => door.node))
+      ..addAll(_doors.values.map((door) => door.node))
       ..addAll(_haze.map((haze) => haze.node))
       ..add(_person.node);
 
     final clouds = cloudTexture();
     _smokeLayers = {
       for (final room in rooms)
-        if (room.id != RoomId.yard) room.id: SmokeFixture(room, clouds),
+        if (_open.contains(room.id) && canFill(room.id))
+          room.id: SmokeFixture(room, clouds),
     };
     for (final MapEntry(key: room, value: layer) in _smokeLayers.entries) {
       _rooms[room]!.node.add(layer.node);
@@ -300,12 +457,19 @@ class CampusScene {
 
     _reader = ScreenFixture(
       const [SignArt.readerLocked, SignArt.readerOpen],
-      vm.Vector3(1.5, 1.3, 6.226),
-      facing(Side.south),
+      vm.Vector3(-5.774, 1.3, 3.7),
+      facing(Side.east),
       width: 0.27,
       material: _signs.boards,
     );
-    foyer.addAll([_card.node, _reader.node]);
+    _gate = ScreenFixture(
+      const [SignArt.gate, SignArt.gateOpen],
+      vm.Vector3(2, 1.35, 13.774),
+      facing(Side.north),
+      width: 0.38,
+      material: _signs.boards,
+    );
+    foyer.addAll([_card.node, _reader.node, _gate.node]);
 
     _mail = ScreenFixture(
       const [SignArt.mail, SignArt.secured],
@@ -314,15 +478,27 @@ class CampusScene {
       width: monitorWidth,
       material: _signs.boards,
     );
-    library.add(_mail.node);
+    _idle = [
+      for (final x in [mailMonitors.first, mailMonitors.last])
+        ScreenFixture(
+          const [SignArt.idle],
+          vm.Vector3(x, 1.16, mailScreenZ + 0.002),
+          facing(Side.south),
+          width: monitorWidth,
+          material: _signs.boards,
+        ),
+    ];
+    library
+      ..add(_mail.node)
+      ..addAll(_idle.map((screen) => screen.node));
 
-    final computers = devicesIn(RoomId.lab).toList();
+    final computers = devicesFor(RoomId.lab).toList();
     _computers = {
       for (final (i, computer) in computers.indexed)
         computer.id: ScreenFixture(
           [SignArt.computers[i], SignArt.isolated],
-          vm.Vector3(computer.x - 0.032, monitorHeight, computer.z),
-          facing(Side.west),
+          vm.Vector3(computer.x, monitorHeight, computer.z + 0.032),
+          facing(Side.south),
           width: monitorWidth,
           material: _signs.boards,
         ),
@@ -337,21 +513,25 @@ class CampusScene {
     cafeteria.add(
       ScreenFixture(
         const [SignArt.badge],
-        vm.Vector3(7.558, 1.38, -14.9),
+        vm.Vector3(6.558, 1.38, -6.9),
         facing(Side.east),
         width: 0.6,
         material: _signs.boards,
       ).node,
     );
 
-    _gate = ScreenFixture(
-      const [SignArt.gate, SignArt.gateOpen],
-      vm.Vector3(0.708, 1.32, -10.4),
-      facing(Side.east),
-      width: 0.36,
+    yard.add(_assembly.node);
+
+    _console = ScreenFixture(
+      const [SignArt.onAir],
+      vm.Vector3(0.6, storeyHeight + monitorHeight + 0.05, -8.718),
+      facing(Side.south),
+      width: monitorWidth,
       material: _signs.boards,
     );
-    yard.addAll([_gate.node, _assembly.node]);
+    if (_open.contains(RoomId.broadcast)) {
+      _rooms[RoomId.broadcast]!.node.add(_console.node);
+    }
 
     final amber = UnlitMaterial()
       ..baseColorFactor = const Rgba(1, 0.70, 0.20).toLinearRgba();
