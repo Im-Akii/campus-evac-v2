@@ -38,7 +38,8 @@ await test(options, async (arrive) => {
   await evacuee.walk([[-1.4, 10.4]]);
   await sleep(400);
 
-  // The evacuee reloads the page.
+  // The evacuee reloads the page, once their last step has arrived.
+  await sleep(700);
   const before = await second.view('warden');
   const reloaded = first.reload();
   let view = await reach(second, 'warden', paused, 'the pause');

@@ -156,6 +156,8 @@ async function play(arrive) {
     view = await reach(first, 'evacuee', (v) => v.notice?.good === false, 'the answer');
     check('disagreeing costs nothing', view.wrongChoices === 0, view.notice.title);
     await sit('evacuee');
+    // The state arrives a moment before the screen shows it.
+    await first.until(() => first.place('Report', messages.length - 1), 'every message to be open again');
     await first.click('Report', messages.indexOf(real));
     await confirm(real.id, 'Approve quarantine', '12-wrong');
     view = await reach(first, 'evacuee', (v) => v.wrongChoices === 1, 'the mistake');

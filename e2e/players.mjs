@@ -95,11 +95,13 @@ export class Evacuee {
       if (turn < -Math.PI) turn += 2 * Math.PI;
       if (Math.abs(turn) < 0.05) return;
       const { page } = this;
-      let left = turn / page.turning;
+      const whole = turn / page.turning;
       const y = page.height * 0.36;
       const reach = Math.min(560, page.width * 0.8);
-      while (Math.abs(left) > 1) {
-        const step = Math.max(-reach, Math.min(reach, left));
+      // In equal parts, because the game takes a tiny drag for a click.
+      const parts = Math.ceil(Math.abs(whole) / reach);
+      for (let part = 0; part < parts; part++) {
+        const step = whole / parts;
         const from = page.width / 2 - step / 2;
         await page.mouse('mouseMoved', from, y);
         await page.mouse('mousePressed', from, y);
@@ -108,7 +110,6 @@ export class Evacuee {
           await sleep(14);
         }
         await page.mouse('mouseReleased', from + step, y);
-        left -= step;
       }
       await sleep(180);
     }
