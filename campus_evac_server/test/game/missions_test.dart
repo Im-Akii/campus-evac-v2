@@ -6,7 +6,14 @@ import 'package:campus_evac_shared/campus_evac_shared.dart';
 import 'package:test/test.dart';
 
 const games = 600;
-const incidents = [RoomId.library, RoomId.lab, RoomId.cafeteria];
+const incidents = [
+  RoomId.library,
+  RoomId.lab,
+  RoomId.cafeteria,
+  RoomId.serverRoom,
+  RoomId.staffRoom,
+  RoomId.broadcast,
+];
 
 /// Everything each player could ever see of a mission.
 (EvacueePanel, WardenPanel) evidence(Mission mission) {
@@ -51,10 +58,10 @@ Map<String, ({int gap, String from, String to})> trips(WardenPanel warden) {
 }
 
 void main() {
-  for (final difficulty in Difficulty.values) {
-    final decoys = difficulty.extraDecoys;
+  for (final level in Level.values) {
+    final decoys = level.extraDecoys;
 
-    group('${difficulty.label}: both players together', () {
+    group('${level.label}: both players together', () {
       void solves(
         RoomId room,
         List<String> Function(EvacueePanel, WardenPanel) solve,
@@ -113,6 +120,145 @@ void main() {
       });
     });
   }
+
+  /// The newest good backup from before the attack.
+  String? cleanDrive(EvacueePanel evacuee, String attackBegan) {
+    final usable = [
+      for (final drive in evacuee.drives!)
+        if (drive.isComplete && drive.made.compareTo(attackBegan) < 0) drive,
+    ]..sort((a, b) => a.made.compareTo(b.made));
+    return usable.lastOrNull?.id;
+  }
+
+  for (final decoys in [1, 2]) {
+    group('with $decoys more decoys, both players together', () {
+      test('find the one clean backup', () {
+        for (var seed = 0; seed < games; seed++) {
+          final mission = BackupMission(Random(seed), decoys: decoys);
+          final (evacuee, warden) = evidence(mission);
+          expect(cleanDrive(evacuee, warden.attackBegan!), mission.answer);
+          expect(evacuee.drives!.map((d) => d.made).toSet().length, 3 + decoys);
+          expect(mission.targets.length, lessThanOrEqualTo(5));
+        }
+      });
+
+      test('find the one account with something extra', () {
+        for (var seed = 0; seed < games; seed++) {
+          final mission = PrivilegeMission(Random(seed), decoys: decoys);
+          final (evacuee, warden) = evidence(mission);
+          final extra = [
+            for (final account in warden.accounts!)
+              if (account.allowed
+                  .toSet()
+                  .difference(
+                    evacuee.duties!
+                        .singleWhere((row) => row.person == account.person)
+                        .needs
+                        .toSet(),
+                  )
+                  .isNotEmpty)
+                account.person,
+          ];
+          expect(extra, [mission.answer]);
+        }
+      });
+
+      test('find the one genuine announcement', () {
+        for (var seed = 0; seed < games; seed++) {
+          final mission = AnnouncementMission(Random(seed), decoys: decoys);
+          final (evacuee, warden) = evidence(mission);
+          bool matches(AnnouncementClue item, {bool? onDuty}) =>
+              warden.contacts!.any(
+                (row) =>
+                    row.person == item.person &&
+                    row.phone == item.phone &&
+                    (onDuty == null || row.isOnDuty == onDuty),
+              );
+          final all = evacuee.announcements!;
+          expect(
+            [
+              for (final item in all)
+                if (matches(item, onDuty: true)) item.id,
+            ],
+            [mission.answer],
+          );
+          // A right number alone is not enough.
+          expect(all.where(matches).length, 2);
+        }
+      });
+    });
+  }
+
+  group('one player alone is left guessing upstairs', () {
+    void expectGuess(
+      RoomId room,
+      String Function(EvacueePanel evacuee, WardenPanel warden) guess, {
+      required int among,
+    }) => expect(
+      successOf(room, guess, decoys: 1),
+      closeTo(1 / among, 0.07),
+      reason: room.name,
+    );
+
+    test('from the drives, whether the newest, the oldest or in between', () {
+      for (var rank = 0; rank < 3; rank++) {
+        expectGuess(RoomId.serverRoom, (evacuee, _) {
+          final good = evacuee.drives!.where((d) => d.isComplete).toList()
+            ..sort((a, b) => a.made.compareTo(b.made));
+          return good[rank].id;
+        }, among: 3);
+      }
+    });
+
+    test('from the time of the attack, which names no drive', () {
+      expectGuess(
+        RoomId.serverRoom,
+        (_, warden) => warden.targets.first,
+        among: 4,
+      );
+    });
+
+    test('from the duty board or the accounts, by how long the lists are', () {
+      expectGuess(
+        RoomId.staffRoom,
+        (evacuee, _) => evacuee.duties!
+            .reduce((a, b) => a.needs.length >= b.needs.length ? a : b)
+            .person,
+        among: 4,
+      );
+      expectGuess(
+        RoomId.staffRoom,
+        (evacuee, _) => evacuee.duties!.last.person,
+        among: 4,
+      );
+      // The one with too little can be ruled out, but no more than that.
+      expect(
+        successOf(
+          RoomId.staffRoom,
+          (_, warden) => warden.accounts!
+              .reduce((a, b) => a.allowed.length >= b.allowed.length ? a : b)
+              .person,
+          decoys: 1,
+        ),
+        lessThan(0.42),
+      );
+    });
+
+    test('from the announcements, or from the staff list', () {
+      for (final pick in [0, 3]) {
+        expectGuess(
+          RoomId.broadcast,
+          (evacuee, _) => evacuee.announcements![pick].id,
+          among: 4,
+        );
+      }
+      expectGuess(
+        RoomId.broadcast,
+        (_, warden) => warden.targets.last,
+        among: 4,
+      );
+    });
+  });
 
   group('the evacuee alone cannot do better than a guess', () {
     test('at the mail terminal', () {
@@ -270,11 +416,11 @@ void main() {
     }
   });
 
-  test('every device the missions send the evacuee to is in their room', () {
-    for (final room in RoomId.values) {
+  test('every device the missions send the evacuee to belongs to them', () {
+    for (final room in [RoomId.foyer, ...incidents, RoomId.yard]) {
       final mission = Mission.of(room, Random(1), decoys: 2);
       for (final target in mission.targets) {
-        expect(mission.deviceFor(target).room, room);
+        expect(mission.deviceFor(target).incident, room);
       }
     }
   });

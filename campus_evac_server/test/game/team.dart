@@ -7,22 +7,23 @@ import 'package:test/test.dart';
 
 /// Two players in one room, for tests. They only do what the app could do.
 class Team {
-  Team({int seed = 1, Difficulty difficulty = Difficulty.recruit})
+  Team({int seed = 1, Level level = Level.lockdown})
     : room = GameRoom('TEST', Random(seed)) {
     room
       ..addSeat(evacuee)
       ..addSeat(warden)
       ..connect(evacuee)
       ..connect(warden);
-    act(warden, InputType.setDifficulty, difficulty.name);
+    // Straight in, so that levels nobody can pick yet are tested too.
+    room.level = level;
   }
 
   /// A team that has just pressed start.
   factory Team.started({
     int seed = 1,
-    Difficulty difficulty = Difficulty.recruit,
+    Level level = Level.lockdown,
   }) {
-    final team = Team(seed: seed, difficulty: difficulty);
+    final team = Team(seed: seed, level: level);
     expect(team.act(evacuee, InputType.start), isTrue);
     return team;
   }
@@ -31,14 +32,18 @@ class Team {
   factory Team.at(
     RoomId mission, {
     int seed = 1,
-    Difficulty difficulty = Difficulty.recruit,
+    Level level = Level.lockdown,
   }) {
-    final team = Team.started(seed: seed, difficulty: difficulty);
+    final team = Team.started(seed: seed, level: level);
     while (team.mission != mission) {
       team.solve();
     }
     return team;
   }
+
+  /// A team that has just finished the tutorial.
+  factory Team.second({int seed = 1, Level level = Level.lockdown}) =>
+      Team.started(seed: seed, level: level)..solve();
 
   static const evacuee = 'evacuee-token';
   static const warden = 'warden-token';
@@ -49,6 +54,7 @@ class Team {
   GameView get inside => room.viewFor(evacuee);
   GameView get desk => room.viewFor(warden);
   RoomId get mission => RoomId.values.byName(inside.mission);
+  List<RoomId> get plan => room.planForTesting;
   String get answer => room.answerForTesting;
   List<String> get targets => desk.warden!.targets;
   String get wrongTarget => targets.firstWhere((target) => target != answer);
@@ -71,16 +77,21 @@ class Team {
 
   /// Walks to within reach of a device at a legal speed.
   void goTo(Device device) => _walk(
-    (x, z) => canUse(device, x, z, reach: deviceReach - 0.3),
+    (spot) => canUse(
+      device,
+      spot.x,
+      spot.z,
+      floor: spot.floor,
+      reach: deviceReach - 0.3,
+    ),
     device.id,
   );
 
-  void goToRoom(RoomId id) => _walk(
-    (x, z) => rooms[id.index].bounds.contains(x, z) && roomAt(x, z) == id,
-    id.name,
-  );
+  void goToRoom(RoomId id) =>
+      _walk((spot) => roomAt(spot.x, spot.z, spot.floor) == id, id.name);
 
-  void goToAssemblyPoint() => _walk(isAtAssemblyPoint, 'assembly');
+  void goToAssemblyPoint() =>
+      _walk((spot) => isAtAssemblyPoint(spot.x, spot.z), 'assembly');
 
   /// Does everything needed to secure the current room.
   void solve() {
@@ -91,24 +102,35 @@ class Team {
     }
     choose(answer);
     expect(act(warden, InputType.authorize, answer), isTrue);
-    if (before == RoomId.yard) return;
+    if (before == plan.last) return;
     expect(inside.step, MissionStep.secured);
     wait(securedSeconds + 0.1);
-    expect(mission, RoomId.values[before.index + 1]);
+    expect(mission, plan[plan.indexOf(before) + 1]);
+  }
+
+  /// The warden gives [place] power, if it needs any.
+  void light(RoomId place) {
+    final zone = zoneOf(place);
+    if (!room.level.hasBlackout || zone == null) return;
+    if (desk.poweredZone == zone.name) return;
+    expect(act(warden, InputType.power, zone.name), isTrue);
+    wait(powerDelay + 0.1);
   }
 
   /// The evacuee walks to the right device and acts on [target].
   void choose(String target) {
-    goTo(room.missionForTesting.deviceFor(target));
+    final device = room.missionForTesting.deviceFor(target);
+    goTo(device);
+    light(device.room);
     expect(act(evacuee, InputType.choose, target), isTrue);
   }
 
-  void _walk(bool Function(double x, double z) arrived, String goal) {
+  void _walk(bool Function(Spot spot) arrived, String goal) {
     final open = {
       for (final name in inside.openDoors) DoorId.values.byName(name),
     };
-    for (final (x, z) in _findPath(
-      (inside.evacueeX, inside.evacueeZ),
+    for (final (:x, :z, :floor) in _findPath(
+      (x: inside.evacueeX!, z: inside.evacueeZ!, floor: inside.evacueeFloor!),
       arrived,
       open,
       goal,
@@ -117,7 +139,7 @@ class Team {
       room.tick(_step / walkSpeed);
       final moved = room.handle(
         evacuee,
-        PlayerInput(type: InputType.move, x: x, z: z, yaw: 0),
+        PlayerInput(type: InputType.move, x: x, z: z, floor: floor, yaw: 0),
       );
       if (room.phase != GamePhase.playing) return;
       expect(moved, isTrue, reason: 'stuck on the way to $goal at $x, $z');
@@ -127,35 +149,53 @@ class Team {
 
 const _step = 0.25;
 
-final Map<String, List<(double, double)>> _paths = {};
+final Map<String, List<Spot>> _paths = {};
 
-/// The shortest walk over the floor. Remembered, as every game has the same
+/// The shortest walk over the campus. Remembered, as every game has the same
 /// map.
-List<(double, double)> _findPath(
-  (double, double) from,
-  bool Function(double x, double z) arrived,
+List<Spot> _findPath(
+  Spot from,
+  bool Function(Spot spot) arrived,
   Set<DoorId> open,
   String goal,
-) => _paths.putIfAbsent('$from $goal ${open.length}', () {
-  final cameFrom = <(int, int), (int, int)?>{(0, 0): null};
-  final queue = <(int, int)>[(0, 0)];
-  (double, double) at((int, int) cell) =>
-      (from.$1 + cell.$1 * _step, from.$2 + cell.$2 * _step);
+) => _paths.putIfAbsent('$from $goal $open', () {
+  final cameFrom = <(int, int, int), (int, int, int)?>{
+    (0, 0, from.floor): null,
+  };
+  final queue = [(0, 0, from.floor)];
+  Spot at((int, int, int) cell) => (
+    x: from.x + cell.$1 * _step,
+    z: from.z + cell.$2 * _step,
+    floor: cell.$3,
+  );
   for (var i = 0; i < queue.length; i++) {
     final cell = queue[i];
-    final (x, z) = at(cell);
-    if (arrived(x, z)) {
-      final path = <(double, double)>[];
-      for ((int, int)? c = cell; c != null; c = cameFrom[c]) {
+    final here = at(cell);
+    if (arrived(here)) {
+      final path = <Spot>[];
+      for ((int, int, int)? c = cell; c != null; c = cameFrom[c]) {
         path.add(at(c));
       }
       return path.reversed.skip(1).toList();
     }
     for (final (dx, dz) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
-      final next = (cell.$1 + dx, cell.$2 + dz);
+      final x = here.x + dx * _step;
+      final z = here.z + dz * _step;
+      final next = (
+        cell.$1 + dx,
+        cell.$2 + dz,
+        floorAfter(x, z, here.floor),
+      );
       if (cameFrom.containsKey(next)) continue;
-      final (nx, nz) = at(next);
-      if (!isPathClear(x, z, nx, nz, open)) continue;
+      final clear = isPathClear(
+        here.x,
+        here.z,
+        x,
+        z,
+        open,
+        floor: here.floor,
+      );
+      if (!clear) continue;
       cameFrom[next] = cell;
       queue.add(next);
     }
