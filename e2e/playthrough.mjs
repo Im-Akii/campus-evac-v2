@@ -8,7 +8,7 @@
 //   node playthrough.mjs --lose                stays in the smoke until the end
 //   node playthrough.mjs --url https://...     against a deployed game
 //   node playthrough.mjs --shots folder        keeps pictures of each step
-//   node playthrough.mjs --level specialist    recruit, standard, specialist
+//   node playthrough.mjs --level 2             1, 2 or 3
 //   node playthrough.mjs --js                  the version for older browsers
 //   node playthrough.mjs --size 1280x600       in a window of this size
 //   node playthrough.mjs --solo --phone        on a phone, with one finger
@@ -24,7 +24,7 @@ const { values: options } = parseArgs({
     mistakes: { type: 'boolean', default: false },
     lose: { type: 'boolean', default: false },
     shots: { type: 'string' },
-    level: { type: 'string', default: 'recruit' },
+    level: { type: 'string', default: '1' },
     scale: { type: 'string', default: '1' },
     js: { type: 'boolean', default: false },
     size: { type: 'string' },
@@ -61,10 +61,9 @@ async function play(arrive) {
     await sleep(350);
   };
 
-  const levels = { standard: 'Operator', specialist: 'Specialist' };
-  if (options.level !== 'recruit') {
+  if (options.level !== '1') {
     const card = await first.until(
-      () => first.box('flt-semantics[role=button]', levels[options.level]),
+      () => first.box('flt-semantics[role=button]', `Level ${options.level}`),
       'the level',
     );
     await first.clickAt(card.x, card.y);
@@ -86,31 +85,31 @@ async function play(arrive) {
     await warden.click(button);
   };
 
-  // Foyer.
+  // Main hall.
   let view = await reach(first, 'evacuee', (v) => v.phase === 'playing', 'the game');
   await sleep(1500);
-  await evacuee.page.shot(options.shots, '04-foyer');
+  await evacuee.page.shot(options.shots, '04-hall');
   check('the clock waits for the tutorial', !view.clockRunning && view.secondsLeft >= 300);
   const foyer = await first.measure();
-  check('the foyer runs smoothly', foyer.fps >= 30, JSON.stringify(foyer));
+  check('the main hall runs smoothly', foyer.fps >= 30, JSON.stringify(foyer));
   if (options.solo) {
     await sit('warden');
     await sleep(900);
-    await warden.shot(options.shots, '05-foyer-desk');
+    await warden.shot(options.shots, '05-hall-desk');
     await sit('evacuee');
   } else {
-    await warden.shot(options.shots, '05-foyer-desk');
+    await warden.shot(options.shots, '05-hall-desk');
   }
   await evacuee.walk([[-1.4, 10.4]]);
   await evacuee.face(-2, 9);
   await first.press('KeyE');
   view = await reach(first, 'evacuee', (v) => v.evacuee.cardId, 'the card');
-  await evacuee.walk([[1.3, 7.4]]);
-  await evacuee.face(1.5, 6.25);
+  await evacuee.walk([[-0.6, 9.6], [-3.4, 3.8], [-4.4, 3.7]]);
+  await evacuee.face(-5.75, 3.7);
   await evacuee.page.shot(options.shots, '06-door-reader');
   await first.press('KeyE');
   await confirm(view.evacuee.cardId, 'Authorize card', '07-card-desk');
-  view = await reach(first, 'evacuee', (v) => v.openDoors.length === 1, 'the first door');
+  view = await reach(first, 'evacuee', (v) => v.openDoors.includes('library'), 'the first door');
   check('the card opens the first door and starts the clock', view.clockRunning);
   await sit('evacuee');
   await sleep(900);
@@ -138,8 +137,13 @@ async function play(arrive) {
   if (options.lose) return lose({ first, second, evacuee });
 
   // Library: the message whose domain the warden does not know.
-  await evacuee.walk([[0, 7.5], [0, 2], [2.1, -2.6], [2.1, -4.1]]);
-  await evacuee.face(2.2, -5.35);
+  await evacuee.walk([[-4.6, 2.2], [-7.4, 2], [-15.6, 2.2]]);
+  await evacuee.face(-28, 2);
+  await evacuee.page.shot(options.shots, '08b-corridor');
+  const corridor = await first.measure();
+  check('the corridor runs smoothly', corridor.fps >= 30, JSON.stringify(corridor));
+  await evacuee.walk([[-16, 1.4], [-16, -1.4], [-14.6, -5.6], [-13.8, -7.9]]);
+  await evacuee.face(-13.8, -9.35);
   await evacuee.page.shot(options.shots, '09-library');
   await first.press('KeyE');
   view = await reach(first, 'evacuee', (v) => v.evacuee.emails, 'the messages');
@@ -172,13 +176,14 @@ async function play(arrive) {
   await evacuee.page.shot(options.shots, '14-reported');
   await confirm(fake[0].id, 'Approve quarantine', '15-library-desk');
   view = await reach(first, 'evacuee', (v) => v.roomsSecured === 1, 'the library');
-  check('the library is secured', view.openDoors.length === 2, view.notice.text);
+  check('the library is secured', view.openDoors.includes('lab'), view.notice.text);
   await sit('evacuee');
   await sleep(700);
   await evacuee.page.shot(options.shots, '16-library-secured');
 
   // Computer lab: busy, with nothing on screen to explain it.
-  await evacuee.walk([[2.1, -2.6], [2.5, 0], [5.6, 0], [8.8, 0]]);
+  await evacuee.walk([[-14.6, -5.6], [-16, -1.4], [-16, 1.6], [-7.4, 2], [-4.4, 2.1], [0, 2.1], [0, -1.2]]);
+  await evacuee.face(-1, -7);
   await sit('warden');
   await reach(second, 'warden', (v) => v.warden?.traffic, 'the traffic');
   const { traffic } = (await desk()).warden;
@@ -203,12 +208,12 @@ async function play(arrive) {
   const lab = await first.measure();
   check('the lab runs smoothly', lab.fps >= 30, JSON.stringify(lab));
   const spots = {
-    'PC-01': [[10, -1.2], [10.2, -2.6]],
-    'PC-02': [[10, 1.2], [10.2, 2.6]],
-    'PC-03': [[13.6, 0], [15, -1.2], [15.2, -2.6]],
-    'PC-04': [[13.6, 0], [15, 1.2], [15.2, 2.6]],
+    'PC-01': [[-3.4, -1.6], [-4.7, -2.1]],
+    'PC-02': [[1.2, -1.6], [2.7, -2.1]],
+    'PC-03': [[-1, -5.8], [-4.7, -6.6]],
+    'PC-04': [[-1, -5.8], [2.7, -6.6]],
   };
-  const tables = { 'PC-01': [11.7, -3], 'PC-02': [11.7, 3], 'PC-03': [16.7, -3], 'PC-04': [16.7, 3] };
+  const tables = { 'PC-01': [-5, -3.5], 'PC-02': [3, -3.5], 'PC-03': [-5, -8.2], 'PC-04': [3, -8.2] };
   let compromised;
   for (const { id } of busy.sort((a, b) => a.id.localeCompare(b.id))) {
     await evacuee.walk(spots[id]);
@@ -221,8 +226,7 @@ async function play(arrive) {
     if (!/Nothing is running|No programs are open/.test(activity)) {
       await first.press('KeyE');
       await sleep(200);
-      const [last] = spots[id].slice(-2);
-      await evacuee.walk([last, [last[0], 0]]);
+      await evacuee.walk([spots[id][0], [-1, -2]]);
       continue;
     }
     compromised = id;
@@ -240,9 +244,8 @@ async function play(arrive) {
   await evacuee.page.shot(options.shots, '22-isolated');
 
   // Cafeteria: the badge that was quicker than the route allows.
-  const from = spots[compromised].at(-2);
-  await evacuee.walk([from, [13.3, 0], [13, -4.6], [13, -7.6], [13, -13], [12.2, -16.1]]);
-  await evacuee.face(12, -17.8);
+  await evacuee.walk([spots[compromised][0], [-0.2, -2], [0, 1.4], [4.4, 2], [7.6, 2], [14.8, 2], [15, -1.4], [14.4, -5.4], [14, -8]]);
+  await evacuee.face(14, -9.8);
   await evacuee.page.shot(options.shots, '23-cafeteria');
   await first.press('KeyE');
   view = await reach(first, 'evacuee', (v) => v.evacuee.routes, 'the directory');
@@ -256,8 +259,8 @@ async function play(arrive) {
   const { sightings } = (await desk()).warden;
   await sit('evacuee');
   const badge = copiedBadge(sightings, routes);
-  await evacuee.walk([[11.4, -15], [9.1, -14.9]]);
-  await evacuee.face(7.6, -14.9);
+  await evacuee.walk([[9.4, -8.6], [8.1, -7]]);
+  await evacuee.face(6.6, -6.9);
   await first.press('KeyE');
   view = await reach(first, 'evacuee', (v) => v.evacuee.badges, 'the badges');
   await sleep(400);
@@ -265,24 +268,33 @@ async function play(arrive) {
   await first.click('Revoke', view.evacuee.badges.findIndex((b) => b.id === badge));
   await confirm(badge, 'Approve revocation', '27-badge-desk');
   view = await reach(first, 'evacuee', (v) => v.roomsSecured === 3, 'the cafeteria');
-  check('the copied badge is revoked', view.openDoors.length === 4, view.notice.text);
+  check('the copied badge is revoked', !view.openDoors.includes('front'), view.notice.text);
   await sit('evacuee');
   await sleep(600);
 
-  // Assembly yard.
-  await evacuee.walk([[9.3, -12.4], [5.8, -12], [2, -11.6], [1.7, -11]]);
-  await evacuee.face(0.5, -10.4);
-  await evacuee.page.shot(options.shots, '28-gate');
-  const yard = await first.measure();
-  check('the yard runs smoothly', yard.fps >= 30, JSON.stringify(yard));
+  // Back to the front doors, and out into the courtyard.
+  await evacuee.walk([[9.2, -5.2], [14, -4.6], [15, -1.4], [15, 1.7], [7.6, 2], [4.4, 2.2], [1.8, 7], [1.8, 12.2]]);
+  await evacuee.face(2, 13.8);
+  await evacuee.page.shot(options.shots, '28-front-doors');
   await first.press('KeyE');
-  await confirm(null, 'Approve release', '29-gate-desk');
-  view = await reach(first, 'evacuee', (v) => v.step === 'evacuate', 'the gate');
-  check('the gate opens', view.openDoors.includes('yardGate'));
+  await confirm(null, 'Approve release', '29-release-desk');
+  view = await reach(first, 'evacuee', (v) => v.step === 'evacuate', 'the front doors');
+  check('the front doors open', view.openDoors.includes('front'));
   await sit('evacuee');
   await sleep(900);
-  await evacuee.page.shot(options.shots, '30-gate-open');
-  await evacuee.walk([[1.6, -12], [-4, -12]], { until: async () => (await inside()).phase !== 'playing' });
+  await evacuee.walk([[0, 12.6]]);
+  await evacuee.face(0, 24);
+  await sleep(600);
+  await evacuee.page.shot(options.shots, '30-doors-open');
+  await evacuee.walk([[0, 17]]);
+  await evacuee.face(8, 0);
+  await evacuee.page.shot(options.shots, '30b-school');
+  await evacuee.face(0, 40);
+  await sleep(400);
+  await evacuee.page.shot(options.shots, '30c-courtyard');
+  const yard = await first.measure();
+  check('the courtyard runs smoothly', yard.fps >= 30, JSON.stringify(yard));
+  await evacuee.walk([[0, 24]], { until: async () => (await inside()).phase !== 'playing' });
   view = await reach(first, 'evacuee', (v) => v.phase === 'escaped', 'the escape');
   const { result } = view;
   await sleep(700);
@@ -308,12 +320,11 @@ async function play(arrive) {
 
 /// Goes back into the smoke and stays there until the air runs out.
 async function lose({ first, second, evacuee }) {
-  await evacuee.walk([[0, 7.5], [0, 2]]);
-  await evacuee.face(0, 12);
-  await reach(first, 'evacuee', (v) => v.smokeByRoom.foyer > 0.4, 'the smoke', 120000);
+  await evacuee.walk([[-4.6, 2.2], [-9, 2]]);
+  await evacuee.face(-28, 2);
+  await reach(first, 'evacuee', (v) => v.smokeByRoom.westCorridor > 0.4, 'the smoke', 240000);
   await first.shot(options.shots, '40-smoke-behind');
-  await evacuee.walk([[0, 7.5], [0, 10.5]]);
-  await evacuee.face(0, 6);
+  await evacuee.walk([[-14, 2]]);
   for (const air of [90, 60, 35, 15]) {
     await reach(first, 'evacuee', (v) => v.air <= air, `${air}% air`, 60000);
     await first.shot(options.shots, `41-air-${air}`);

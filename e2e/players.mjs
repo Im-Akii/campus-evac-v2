@@ -45,7 +45,7 @@ export async function test({ url, shots, js, scale = 1, size, phone }, play) {
 /// Opens a room and gives its code.
 export async function createRoom(page) {
   await page.click('Create a room');
-  const { code } = await page.until(() => page.view('evacuee'), 'a room');
+  const { code } = await page.until(() => page.view('evacuee'), 'a room', 25000);
   return code;
 }
 
@@ -62,7 +62,7 @@ export async function joinRoom(page, code) {
     'the code in the field',
   );
   await page.click('Join room');
-  await page.until(() => page.view('warden'), 'the second seat');
+  await page.until(() => page.view('warden'), 'the second seat', 25000);
 }
 
 /// Waits until the player with this [role] is sent a view that passes [test].
@@ -115,14 +115,17 @@ export class Evacuee {
     }
   }
 
-  /// Walks straight from spot to spot.
-  async walk(spots, { until = async () => false } = {}) {
+  /// Walks straight from spot to spot, or runs.
+  async walk(spots, { until = async () => false, run = false } = {}) {
     for (const [x, z] of spots) {
       for (let tries = 0; tries < 4; tries++) {
         let at = await this.at();
         const distance = (p) => Math.hypot(x - p.x, z - p.z);
         if (distance(at) < 0.45) break;
         await this.face(x, z);
+        // Not for the last steps, where it would run past the spot.
+        const fast = run && distance(at) > 2.5;
+        if (fast) await this.page.key('rawKeyDown', 'ShiftLeft');
         await this.page.key('rawKeyDown', 'KeyW');
         const end = Date.now() + 9000;
         let nearest = distance(at);
@@ -134,6 +137,7 @@ export class Evacuee {
           nearest = Math.min(nearest, now);
         }
         await this.page.key('keyUp', 'KeyW');
+        if (fast) await this.page.key('keyUp', 'ShiftLeft');
         await sleep(140);
         if (await until()) return;
       }

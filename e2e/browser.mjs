@@ -46,7 +46,8 @@ const watcher = `(() => {
         if (typeof event.data !== 'string') return;
         dig(event.data, (part) => {
           for (const key of Object.keys(part)) keys.add(key);
-          if ('evacueeX' in part) seats[part.role] = part;
+          // Only a whole view has this. A place can be missing from it.
+          if ('levelName' in part) seats[part.role] = part;
         });
       });
     }
@@ -71,6 +72,7 @@ const watcher = `(() => {
 })();`;
 
 const codes = {
+  ShiftLeft: 16,
   Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39,
   ...Object.fromEntries([...'ADEHMSTW'].map((c) => [`Key${c}`, c.charCodeAt(0)])),
   ...Object.fromEntries([...'12345'].map((c) => [`Digit${c}`, c.charCodeAt(0)])),
@@ -183,8 +185,12 @@ class Page {
     const { send, listeners } = this.link;
     listeners.push((method, params) => {
       if (method === 'Runtime.exceptionThrown') {
-        const { exception, text } = params.exceptionDetails;
-        this.problems.push(exception?.description ?? text);
+        const { exception, text, stackTrace } = params.exceptionDetails;
+        const where = (stackTrace?.callFrames ?? [])
+          .slice(0, 8).map((frame) => frame.functionName).filter(Boolean);
+        this.problems.push(
+          [exception?.description ?? text, ...where].join(' < '),
+        );
       }
       if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
         const words = params.args.map((arg) => arg.value ?? arg.description);
@@ -337,14 +343,22 @@ class Page {
   }
 
   key(type, code) {
-    const key = code.startsWith('Key')
-      ? code.at(-1).toLowerCase()
-      : code.replace('Digit', '');
+    const isShift = code === 'ShiftLeft';
+    if (isShift) this.shift = type !== 'keyUp';
+    const letter = code.at(-1);
+    // What a keyboard would send: Shift by its short name, and capitals with it.
+    const key = isShift
+      ? 'Shift'
+      : code.startsWith('Key')
+        ? (this.shift ? letter : letter.toLowerCase())
+        : code.replace('Digit', '');
     return this.link.send('Input.dispatchKeyEvent', {
       type,
       code,
       key,
+      modifiers: this.shift ? 8 : 0,
       windowsVirtualKeyCode: codes[code],
+      ...(isShift && { location: 1 }),
     });
   }
 
@@ -417,7 +431,9 @@ class Phone extends Page {
   }
 
   /// Walking is pushing the pad to its top edge.
-  async key(type) {
+  async key(type, code) {
+    // The pad runs by itself when it is pushed to the edge.
+    if (code === 'ShiftLeft') return;
     if (type === 'keyUp') return this.mouse('mouseReleased');
     const { x, y } = await this.until(() => this.box('flt-semantics', 'Walk'), 'the pad');
     await this.mouse('mousePressed', x, y - 10);
