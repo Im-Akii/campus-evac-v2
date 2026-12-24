@@ -96,7 +96,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | --- | --- | --- |
 | 1. The empty campus. **Done on 24 December** | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
 | 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
-| 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
+| 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
 | 4. Level 3, after a simpler plan for it | 2 January | The same for level 3: the grounds, the hacker, two incidents at once, the finale |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
@@ -132,8 +132,8 @@ How to work on them:
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 - The new school on a real phone, on any other computer, and online.
-- Whether the simpler level 2 is fun, and how hard it is for people. Only tests have
-  played it, and those never get lost or stop to think. In random games that wait
+- Whether levels 1 and 2 are fun for people who do not know the game. The owner found
+  both right, and everybody else who played them was a test. In random games that wait
   35 seconds at every puzzle, level 2 could always be won.
 - How to try an unfinished step on the friend's laptop. It can only open the live
   site so far.
