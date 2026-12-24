@@ -726,7 +726,12 @@ class GameRoom {
       objective: !running
           ? ''
           : _step == MissionStep.secured
-          ? _moveOn(seat.role)
+          ? _moveOn(seat.role, _next)
+          // In the dark, getting there is half of the work.
+          : level.hasBlackout &&
+                _step == MissionStep.investigate &&
+                _evacueeRoom != _placeOf(_mission.room)
+          ? _moveOn(seat.role, _mission.room)
           : _mission.objective(seat.role, _step),
       hint: running && _hintLevel > 0 && hints.isNotEmpty
           ? hints[min(_hintLevel, hints.length) - 1]
@@ -762,14 +767,14 @@ class GameRoom {
   /// The room where the evacuee works on an incident.
   static RoomId _placeOf(RoomId incident) => devicesFor(incident).first.room;
 
-  String _moveOn(PlayerRole role) {
+  String _moveOn(PlayerRole role, RoomId incident) {
     final evacuee = role == PlayerRole.evacuee;
-    if (_next == _plan.last) {
+    if (incident == _plan.last) {
       return evacuee
           ? 'Run back to the front doors in the main hall.'
           : 'Bring your partner back to the front doors.';
     }
-    final place = _placeOf(_next);
+    final place = _placeOf(incident);
     if (level.hasBlackout) {
       final where = roomById(place).floor == 0 ? 'ground' : 'first';
       return evacuee
