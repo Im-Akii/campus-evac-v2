@@ -340,6 +340,30 @@ void main() {
       }
     });
 
+    testWidgets('the title keeps clear of the progress on a phone', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        Incident(
+          view: gameView(
+            role: PlayerRole.warden,
+            mission: RoomId.foyer,
+            warden: WardenPanel(targets: ['EC-31'], cards: []),
+          ),
+          target: null,
+          onPick: (_) {},
+          onMark: (_) {},
+          onAuthorize: (_) {},
+        ),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      final title = tester.getRect(find.text('Locked front door'));
+      final progress = tester.getRect(find.text('0 / 3 secured'));
+      expect(progress.left - title.right, greaterThanOrEqualTo(12));
+    });
+
     testWidgets('devices on the plan can be marked', (tester) async {
       final marked = <String>[];
       await show(
@@ -430,6 +454,34 @@ void main() {
           ));
         }
         expect(places, hasLength(1));
+      }
+    });
+
+    testWidgets('can read the tutorial while there is news', (tester) async {
+      for (final (size, touch, last) in const [
+        (Size(390, 844), true, 'Tap to use'),
+        (Size(360, 640), true, 'Tap to use'),
+        (Size(844, 390), true, 'Tap to use'),
+        (Size(1024, 768), true, 'Tap to use'),
+        (Size(800, 700), false, 'to use things'),
+        (Size(1024, 768), false, 'to use things'),
+        (Size(1280, 600), false, 'to use things'),
+        (Size(1366, 768), false, 'to use things'),
+      ]) {
+        await show(
+          tester,
+          hud(mission: RoomId.foyer),
+          size: size,
+          touch: touch,
+        );
+        final box = tester.getRect(
+          find.ancestor(of: find.text(last), matching: find.byType(Plate)),
+        );
+        expect(
+          box.bottom,
+          lessThanOrEqualTo(EvacueeHud.belowTutorial(size) - 5),
+          reason: '$size, touch: $touch',
+        );
       }
     });
 
@@ -591,6 +643,62 @@ void main() {
         [(InputType.say, 'Yes'), (InputType.say, 'On my way')],
       );
       await leave(tester);
+    });
+
+    testWidgets('leave the buttons of the lobby in reach', (tester) async {
+      for (final (size, touch) in const [
+        (Size(1366, 700), false),
+        (Size(1280, 600), false),
+        (Size(390, 844), true),
+      ]) {
+        for (final role in PlayerRole.values) {
+          var started = 0;
+          final server = FakeServer();
+          final seat = GameConnection(
+            () => server,
+            SeatTicket(code: 'TEST', token: 'token'),
+          );
+          final talk = Talk(seat);
+          final view = gameView(role: role, phase: GamePhase.lobby);
+          usesTouch.value = touch;
+          await show(
+            tester,
+            Stack(
+              fit: StackFit.expand,
+              children: [
+                LobbyView(
+                  view: view,
+                  solo: false,
+                  talk: talk,
+                  onStart: () => started++,
+                  onSwap: () {},
+                  onDifficulty: (_) {},
+                  onLeave: () {},
+                ),
+                TalkLayer(talk, lift: WayOnBelow.height),
+              ],
+            ),
+            size: size,
+            touch: touch,
+          );
+          server.views.add(view);
+          await tester.pump();
+          talk.toggle();
+          await tester.pump();
+          expect(
+            tester
+                .getRect(find.byType(TalkPanel))
+                .overlaps(tester.getRect(find.text('Start the escape'))),
+            isFalse,
+            reason: '$size as $role',
+          );
+          await tester.tap(find.text('Start the escape'));
+          expect(started, 1);
+          await tester.pumpWidget(const SizedBox());
+          talk.dispose();
+          seat.dispose();
+        }
+      }
     });
 
     testWidgets('fit on a phone, also above its keyboard', (tester) async {

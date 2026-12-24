@@ -17,9 +17,12 @@ String partnerOf(GameView view) =>
 /// Puts the messages where they cover the least: on a phone at the bottom, and
 /// in a wide window beside what the player is reading.
 class TalkLayer extends StatelessWidget {
-  const TalkLayer(this.talk, {super.key});
+  const TalkLayer(this.talk, {super.key, this.lift = 0});
 
   final Talk talk;
+
+  /// The height of the buttons at the bottom that should stay in reach.
+  final double lift;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -30,9 +33,11 @@ class TalkLayer extends StatelessWidget {
       final size = MediaQuery.sizeOf(context);
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
       final sheet = size.width < 600;
-      final free = size.height - keyboard;
+      // A phone on its side has no height to spare for that.
+      final below = math.max(keyboard, size.height < 480 ? 0.0 : lift);
+      final free = size.height - below;
       return Padding(
-        padding: EdgeInsets.only(bottom: keyboard),
+        padding: EdgeInsets.only(bottom: below),
         child: SafeArea(
           minimum: EdgeInsets.all(sheet ? 8 : 16),
           child: Align(

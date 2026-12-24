@@ -2,6 +2,7 @@ import 'package:campus_evac_client/campus_evac_client.dart';
 
 import 'material.dart';
 import 'theme.dart';
+import 'touch.dart';
 
 /// A dark plate with a thin green edge, readable on top of the 3D view.
 class Plate extends StatelessWidget {
@@ -35,6 +36,10 @@ class WayOnBelow extends StatelessWidget {
   final Widget page;
   final Widget wayOn;
 
+  /// How high the buttons' bar is. What opens on top of the page stays above
+  /// it.
+  static double get height => usesTouch.value ? 73 : 61;
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
@@ -51,9 +56,11 @@ class WayOnBelow extends StatelessWidget {
             heightFactor: 1,
             child: Container(
               width: 968,
+              // One less for the line above it.
+              height: height - 1,
+              alignment: Alignment.center,
               padding: EdgeInsets.symmetric(
                 horizontal: MediaQuery.sizeOf(context).width < 760 ? 12 : 24,
-                vertical: 12,
               ),
               child: wayOn,
             ),

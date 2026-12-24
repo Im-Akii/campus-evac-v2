@@ -65,6 +65,13 @@ class EvacueeHud extends StatelessWidget {
     bottom: _isUpright(size) ? 246 : 84,
   );
 
+  /// Where the space below the tutorial begins in a view of this [size].
+  static double belowTutorial(Size size) => _isWide(size)
+      ? 84
+      : size.height < 480
+      ? 120
+      : 200;
+
   @override
   Widget build(BuildContext context) {
     final inSmoke = view.smokeAt(view.evacueeRoom) > breathableSmoke;

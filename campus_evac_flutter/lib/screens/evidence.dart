@@ -56,6 +56,7 @@ class Incident extends StatelessWidget {
                 style: strong(23, color),
               ),
             ),
+            const SizedBox(width: 12),
             Text(
               '${view.roomsSecured} / 3 secured',
               style: strong(16, Sign.muted),

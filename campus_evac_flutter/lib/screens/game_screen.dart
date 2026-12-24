@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:campus_evac_client/campus_evac_client.dart';
+import 'package:campus_evac_shared/campus_evac_shared.dart' show RoomId;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +9,7 @@ import '../client.dart';
 import '../game/browser.dart';
 import '../game/game_connection.dart';
 import '../game/invite.dart';
+import '../game/read_view.dart';
 import '../game/seat_store.dart';
 import '../game/sound.dart';
 import '../game/talk.dart';
@@ -17,6 +19,7 @@ import '../ui/talk_panel.dart';
 import '../ui/theme.dart';
 import '../ui/touch.dart';
 import '../world/campus_scene.dart';
+import 'evacuee_hud.dart' show EvacueeHud;
 import 'evacuee_view.dart';
 import 'lobby_view.dart';
 import 'result_view.dart';
@@ -205,7 +208,7 @@ class _GameScreenState extends State<GameScreen> {
             ),
           ),
         ),
-        TalkLayer(talk),
+        TalkLayer(talk, lift: WayOnBelow.height),
       ],
     ],
   );
@@ -229,7 +232,7 @@ class _GameScreenState extends State<GameScreen> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
-                _noticeTop(MediaQuery.sizeOf(context)),
+                _noticeTop(MediaQuery.sizeOf(context), view),
                 16,
                 0,
               ),
@@ -257,14 +260,20 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   /// How far down the news goes: below the buttons in a narrow window, and at
-  /// the very top of a low one, where a terminal needs the rest.
-  static double _noticeTop(Size size) => size.width < 760
-      ? 124
-      : size.height < 480
-      ? 66
-      : size.height < 680
-      ? 12
-      : 84;
+  /// the very top of a low one, where a terminal needs the rest. It never
+  /// covers the tutorial.
+  static double _noticeTop(Size size, GameView view) {
+    if (view.role == PlayerRole.evacuee && view.missionRoom == RoomId.foyer) {
+      return EvacueeHud.belowTutorial(size);
+    }
+    return size.width < 760
+        ? 124
+        : size.height < 480
+        ? 66
+        : size.height < 680
+        ? 12
+        : 84;
+  }
 
   Widget _buildSeat(GameConnection seat, {required bool active}) {
     final onSwitch = _solo ? _switchSeat : null;
