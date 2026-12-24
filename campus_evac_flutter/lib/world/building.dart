@@ -56,99 +56,80 @@ extension BoxOn on MeshBaker {
 
 void buildFloors(MeshBaker floors) {
   for (final room in rooms) {
-    if (room.id == RoomId.yard) continue;
-    floors.sheet(room.bounds, 0, Finish.floor);
+    if (room.id.isOutdoors || room.id.isStairs) continue;
+    floors.sheet(room.bounds, room.bottom, Finish.floor);
   }
 }
 
 void buildCeilings(MeshBaker ceilings) {
   for (final room in rooms) {
-    if (room.id == RoomId.yard) continue;
-    ceilings.sheet(room.bounds, wallHeight, Finish.ceiling, faceDown: true);
+    if (room.id.isOutdoors) continue;
+    ceilings.sheet(room.bounds, room.top, Finish.ceiling, faceDown: true);
   }
 }
 
 /// The part of [area] inside [room], or null when it is all outside.
-Rect2? _within(Rect2 area, RoomId room, {double grow = 0}) {
-  final bounds = roomById(room).bounds;
+Rect2? _within(Rect2 area, Rect2 room, {double grow = 0}) {
   final part = Rect2(
-    math.max(area.minX - grow, bounds.minX),
-    math.max(area.minZ - grow, bounds.minZ),
-    math.min(area.maxX + grow, bounds.maxX),
-    math.min(area.maxZ + grow, bounds.maxZ),
+    math.max(area.minX - grow, room.minX),
+    math.max(area.minZ - grow, room.minZ),
+    math.min(area.maxX + grow, room.maxX),
+    math.min(area.maxZ + grow, room.maxZ),
   );
   return part.width > 0 && part.depth > 0 ? part : null;
 }
 
+/// The colour of the outer walls.
+const Rgba brick = Rgba(0.60, 0.40, 0.33);
+
+Rgba _wallIn(RoomId room) => room.isOutdoors ? brick : Finish.wall;
+
+/// Rooms with a painted band along the walls, as in most schools.
+bool _hasBand(RoomId room) =>
+    room.isCorridor || room.isStairs || room == RoomId.lab;
+
 /// Walls with their trims, door frames, lamps and windows.
 void buildWalls(MeshBaker mesh) {
-  Rgba wallIn(RoomId room) => room == RoomId.yard ? Finish.facade : Finish.wall;
+  bool wanted(RoomId room) => mesh.only?.contains(room) ?? true;
 
-  for (final wall in walls) {
-    mesh.block(wall, 0, wallHeight, Finish.wall, paintIn: wallIn);
-    for (final room in RoomId.values) {
-      final trim = _within(wall, room, grow: 0.025);
-      if (trim == null || room == RoomId.yard) continue;
-      mesh.block(trim, 0, 0.24, Finish.trim);
-      if (room != RoomId.lab) continue;
-      mesh.block(_within(wall, room, grow: 0.01)!, 0.24, 1.2, Finish.band);
+  for (final (floor, pieces) in walls.indexed) {
+    final bottom = floor * storeyHeight;
+    // The ground floor's walls reach up to the next floor, which shows in the
+    // stairwells.
+    final top = floor == 0 ? storeyHeight : bottom + wallHeight;
+    for (final wall in pieces) {
+      mesh.block(wall, bottom, top, Finish.wall, paintIn: _wallIn);
+      for (final room in rooms) {
+        if (!room.isOn(floor) || room.id.isOutdoors || !wanted(room.id)) {
+          continue;
+        }
+        // On the stairs a level strip would cut through the steps.
+        if (room.id.isStairs) continue;
+        final trim = _within(wall, room.bounds, grow: 0.025);
+        if (trim == null) continue;
+        mesh.block(trim, bottom, bottom + 0.2, Finish.trim);
+        if (!_hasBand(room.id)) continue;
+        mesh.block(
+          _within(wall, room.bounds, grow: 0.01)!,
+          bottom + 0.2,
+          bottom + 1.2,
+          Finish.band,
+        );
+      }
     }
+  }
+  for (final wall in gymWalls) {
+    mesh.block(wall, 0, gymHeight, Finish.wall, paintIn: _wallIn);
   }
 
   for (final door in doors) {
-    if (door.id == DoorId.yardGate) continue;
-    mesh.block(
-      door.bounds,
-      doorHeight,
-      wallHeight,
-      Finish.wall,
-      paintIn: wallIn,
-    );
-    const post = 0.1;
-    const reveal = wallThickness / 2 + 0.05;
-    for (final side in const [-1, 1]) {
-      final at = side * (doorWidth / 2 + post / 2 - 0.03);
-      mesh.block(
-        door.alongX
-            ? Rect2(
-                door.x + at - post / 2,
-                door.z - reveal,
-                door.x + at + post / 2,
-                door.z + reveal,
-              )
-            : Rect2(
-                door.x - reveal,
-                door.z + at - post / 2,
-                door.x + reveal,
-                door.z + at + post / 2,
-              ),
-        0,
-        doorHeight + post,
-        Finish.trim,
-      );
-    }
-    mesh.block(
-      door.alongX
-          ? Rect2(
-              door.x - doorWidth / 2,
-              door.z - reveal,
-              door.x + doorWidth / 2,
-              door.z + reveal,
-            )
-          : Rect2(
-              door.x - reveal,
-              door.z - doorWidth / 2,
-              door.x + reveal,
-              door.z + doorWidth / 2,
-            ),
-      doorHeight - 0.02,
-      doorHeight + post,
-      Finish.trim,
-    );
+    if (door.kind == DoorKind.gate) continue;
+    if (!wanted(door.from) && !wanted(door.to)) continue;
+    _doorFrame(mesh, door);
   }
 
   for (final MapEntry(key: room, value: lights) in lamps.entries) {
-    if (room == RoomId.yard) continue;
+    if (room.isOutdoors || !wanted(room)) continue;
     for (final lamp in lights) {
       mesh.box(
         lamp + vm.Vector3(0, 0.05, 0),
@@ -159,361 +140,227 @@ void buildWalls(MeshBaker mesh) {
     }
   }
 
-  // Shallow columns, thin enough to walk along.
-  const wide = 0.5;
-  const deep = 0.16;
-  void column(double x, double z, Side side) {
-    final along = side == Side.north || side == Side.south;
-    final out = facing(side) * (deep / 2);
-    final cx = x + out.x;
-    final cz = z + out.z;
-    final area = Rect2(
-      cx - (along ? wide : deep) / 2,
-      cz - (along ? deep : wide) / 2,
-      cx + (along ? wide : deep) / 2,
-      cz + (along ? deep : wide) / 2,
-    );
-    mesh
-      ..block(area, 0, wallHeight, Finish.wall)
-      ..block(area, 0, 0.34, Finish.trim, grow: 0.05);
+  for (final window in windows) {
+    if (wanted(window.room)) _windowFrame(mesh, window);
   }
-
-  const face = wallThickness / 2;
-  column(-3.55, 6 + face, Side.south);
-  column(3.5, 6 + face, Side.south);
-  column(4 - face, 11.3, Side.west);
-  column(-0.9, -6 + face, Side.south);
-  column(5.0, -6 + face, Side.south);
-  column(7 - face, -3.4, Side.west);
-  column(7 - face, 3.4, Side.west);
-  column(-7 + face, 1.4, Side.east);
-  column(9.6, -6 + face, Side.south);
-  column(16.6, -6 + face, Side.south);
-  column(19 - face, 3.4, Side.west);
-  column(9.4, -18 + face, Side.south);
-  column(14.7, -18 + face, Side.south);
-  column(7 + face, -8.9, Side.east);
-  column(7 + face, -16.7, Side.east);
-
-  _buildFacade(mesh);
-  _buildLabWindows(mesh);
-  _buildShutter(mesh);
-}
-
-/// Windows of the library and the cafeteria, seen from the yard.
-void _buildFacade(MeshBaker mesh) {
-  void window(double x, double z, Side side, bool lit) {
-    final along = side == Side.north || side == Side.south;
-    void part(
-      double left,
-      double low,
-      double right,
-      double high,
-      double out,
-      Rgba color, [
-      double glow = 0,
-    ]) {
-      final near = facing(side) * out;
-      mesh.block(
-        along
-            ? Rect2(
-                x + left,
-                math.min(z, z + near.z),
-                x + right,
-                math.max(z, z + near.z),
-              )
-            : Rect2(
-                math.min(x, x + near.x),
-                z + left,
-                math.max(x, x + near.x),
-                z + right,
-              ),
-        low,
-        high,
-        color,
-        glow: glow,
-        paintIn: (room) => room == RoomId.yard ? color : null,
-      );
-    }
-
-    part(
-      -0.8,
-      1.1,
-      0.8,
-      2.5,
-      0.02,
-      lit ? const Rgba(0.93, 0.84, 0.60) : const Rgba(0.20, 0.27, 0.28),
-      lit ? 0.85 : 0.6,
-    );
-    for (final bar in const [-0.84, -0.04, 0.76]) {
-      part(bar, 1.06, bar + 0.08, 2.54, 0.06, Finish.trim);
-    }
-    for (final rail in const [1.04, 2.46]) {
-      part(-0.88, rail, 0.88, rail + 0.08, 0.08, Finish.trim);
-    }
-  }
-
-  for (final (i, x) in const [-5.0, -2.4, 0.9, 3.4].indexed) {
-    window(x, -6 - wallThickness / 2, Side.north, i.isOdd);
-  }
-  for (final (i, z) in const [-16.4, -14.2, -9.2, -7.4].indexed) {
-    window(7 - wallThickness / 2, z, Side.west, i != 1);
-  }
-}
-
-/// Three windows on the south side of the lab, with smoke outside.
-void _buildLabWindows(MeshBaker mesh) {
-  const z = 6 - wallThickness / 2;
-  for (final x in const [9.4, 13.0, 16.6]) {
-    void part(
-      double left,
-      double bottom,
-      double right,
-      double top,
-      double out,
-      Rgba color, [
-      double glow = 0,
-    ]) {
-      mesh.block(
-        Rect2(x + left, z - out, x + right, z),
-        bottom,
-        top,
-        color,
-        glow: glow,
-      );
-    }
-
-    part(-1.35, 1.32, 1.35, 2.9, 0.03, const Rgba(0.40, 0.47, 0.46), 0.75);
-    for (final bar in const [-1.35, -0.48, 0.42, 1.29]) {
-      part(bar, 1.32, bar + 0.07, 2.9, 0.08, Finish.trim);
-    }
-    for (final rail in const [1.28, 2.22, 2.84]) {
-      part(-1.38, rail, 1.38, rail + 0.07, 0.09, Finish.trim);
+  // Flat pillars between the windows of the corridors.
+  for (final room in rooms) {
+    if (!room.id.isCorridor || !wanted(room.id)) continue;
+    for (var x = -26.775; x < 28; x += 6.3) {
+      if (x < room.bounds.minX + 0.5 || x > room.bounds.maxX - 0.5) continue;
+      final area = Rect2(x - 0.2, 3.76, x + 0.2, 3.85);
+      mesh
+        ..block(area, room.bottom, room.top, Finish.wall)
+        ..block(area, room.bottom, room.bottom + 0.3, Finish.trim, grow: 0.04);
     }
   }
 }
 
-/// The main entrance, shut by the lockdown behind the evacuee's back.
-void _buildShutter(MeshBaker mesh) {
-  const z = 14 - wallThickness / 2;
+void _doorFrame(MeshBaker mesh, Door door) {
+  final bottom = door.bottom;
   mesh.block(
-    const Rect2(-1.7, z - 0.05, 1.7, z),
-    0,
-    2.6,
-    const Rgba(0.42, 0.45, 0.44),
+    door.bounds,
+    bottom + doorHeight,
+    door.id == DoorId.gym
+        ? gymHeight
+        : bottom + (door.floor == 0 ? storeyHeight : wallHeight),
+    Finish.wall,
+    paintIn: _wallIn,
   );
-  for (var y = 0.1; y < 2.5; y += 0.2) {
+  const post = 0.1;
+  const reveal = wallThickness / 2 + 0.05;
+  Rect2 part(double from, double to) => door.alongX
+      ? Rect2(door.x + from, door.z - reveal, door.x + to, door.z + reveal)
+      : Rect2(door.x - reveal, door.z + from, door.x + reveal, door.z + to);
+  for (final side in const [-1, 1]) {
+    final at = side * (doorWidth / 2 + post / 2 - 0.03);
     mesh.block(
-      Rect2(-1.6, z - 0.08, 1.6, z),
-      y,
-      y + 0.1,
-      const Rgba(0.56, 0.59, 0.57),
-    );
-  }
-  for (final x in const [-1.75, 1.65]) {
-    mesh.block(Rect2(x, z - 0.12, x + 0.1, z), 0, 2.7, Finish.trim);
-  }
-  mesh.block(const Rect2(-1.75, z - 0.12, 1.75, z), 2.6, 2.75, Finish.trim);
-}
-
-/// Grass, paving, railings and the low walls.
-void buildYard(MeshBaker mesh) {
-  mesh.sheet(roomById(RoomId.yard).bounds, 0, Finish.grass);
-  // Paving slabs, with grass showing between them.
-  for (var x = -4.4; x < 6.8; x += 1.25) {
-    mesh.block(
-      Rect2(x, -13.2, x + 1.2, -10.8),
-      0,
-      0.03,
-      const Rgba(0.68, 0.70, 0.64),
-    );
-  }
-  for (final wall in yardWalls) {
-    mesh
-      ..block(wall, 0, yardWallHeight, Finish.facade)
-      ..block(
-        wall,
-        yardWallHeight,
-        yardWallHeight + 0.08,
-        const Rgba(0.62, 0.66, 0.61),
-        grow: 0.08,
-      );
-  }
-  for (final fence in fences) {
-    for (var z = fence.minZ + 0.06; z < fence.maxZ; z += 0.24) {
-      mesh.block(
-        Rect2(-0.02, z - 0.02, 0.02, z + 0.02),
-        0,
-        fenceHeight,
-        Finish.trim,
-      );
-    }
-    for (final y in const [0.25, 1.95]) {
-      mesh.block(
-        Rect2(-0.035, fence.minZ, 0.035, fence.maxZ),
-        y,
-        y + 0.07,
-        Finish.trim,
-      );
-    }
-    // Posts on either side of the gate.
-    final end = fence.maxZ == -13 ? -13.0 : -11.0;
-    mesh.block(
-      Rect2(-0.09, end - 0.09, 0.09, end + 0.09),
-      0,
-      fenceHeight + 0.25,
+      part(at - post / 2, at + post / 2),
+      bottom,
+      bottom + doorHeight + post,
       Finish.trim,
     );
   }
+  mesh.block(
+    part(-doorWidth / 2, doorWidth / 2),
+    bottom + doorHeight - 0.02,
+    bottom + doorHeight + post,
+    Finish.trim,
+  );
 }
 
-/// What can be seen over the yard's walls: trees and the rest of the campus.
-void buildSurroundings(MeshBaker mesh) {
-  const ground = Rgba(0.16, 0.25, 0.18);
-  mesh
-    ..block(const Rect2(-60, -70, 40, -18.15), -0.2, -0.05, ground)
-    ..block(const Rect2(-60, -18.15, -7.15, 40), -0.2, -0.05, ground);
-  void tree(double x, double z, double height) {
-    mesh
-      ..prism(
-        vm.Vector3(x, 0, z),
-        radius: 0.18,
-        topRadius: 0.12,
-        height: height * 0.4,
-        sides: 6,
-        color: const Rgba(0.30, 0.23, 0.17),
-      )
-      ..prism(
-        vm.Vector3(x, height * 0.3, z),
-        radius: height * 0.26,
-        topRadius: 0,
-        height: height * 0.45,
-        sides: 7,
-        color: const Rgba(0.17, 0.33, 0.21),
-      )
-      ..prism(
-        vm.Vector3(x, height * 0.55, z),
-        radius: height * 0.19,
-        topRadius: 0,
-        height: height * 0.45,
-        sides: 7,
-        color: const Rgba(0.21, 0.39, 0.25),
-      );
+/// A window on the inside of an outer wall. [side] is the way it faces.
+typedef IndoorWindow = ({RoomId room, double x, double z, Side side});
+
+const double windowWidth = 1.9;
+const double windowHeight = 1.5;
+const double _sill = 1.3;
+
+final List<IndoorWindow> windows = [
+  for (final (room, places) in const <(RoomId, List<double>)>[
+    (RoomId.library, [-21.6, -17.4, -10.2]),
+    (RoomId.lab, [-6.9, -1, 5.0]),
+    (RoomId.cafeteria, [8.6, 17.2, 20.2]),
+    (RoomId.staffRoom, [-21.8, -14.2]),
+    (RoomId.broadcast, [4.2]),
+  ])
+    for (final x in places)
+      (room: room, x: x, z: -10 + wallThickness / 2, side: Side.south),
+  for (final room in rooms)
+    if (room.id.isCorridor)
+      for (var i = 0; i < 19; i++)
+        if (-28.35 + i * 3.15 case final x
+            when x > room.bounds.minX + 1.2 && x < room.bounds.maxX - 1.2)
+          (room: room.id, x: x, z: 4 - wallThickness / 2, side: Side.north),
+];
+
+double _middleOf(IndoorWindow window) =>
+    roomById(window.room).bottom + _sill + windowHeight / 2;
+
+/// The frame. What can be seen through it is one of the signs.
+void _windowFrame(MeshBaker mesh, IndoorWindow window) {
+  final out = window.side == Side.south ? 1.0 : -1.0;
+  final middle = _middleOf(window);
+  void part(double left, double low, double right, double high, double deep) {
+    mesh.block(
+      Rect2(
+        window.x + left,
+        math.min(window.z, window.z + out * deep),
+        window.x + right,
+        math.max(window.z, window.z + out * deep),
+      ),
+      middle + low,
+      middle + high,
+      Finish.top,
+    );
   }
 
-  for (final (x, z, height) in const [
-    (-9.4, -7.5, 5.2),
-    (-10.5, -12.2, 6.4),
-    (-9.1, -16.4, 4.8),
-    (-13.5, -9.6, 7.0),
-    (-14.2, -15.6, 6.2),
-    (-4.8, -20.6, 5.4),
-    (0.6, -21.6, 6.6),
-    (4.8, -20.4, 5.0),
-    (-9.5, -21.5, 7.0),
-    (-17.5, -12.4, 7.6),
-  ]) {
-    tree(x, z, height);
-  }
-  // Other buildings, with a few lights still on.
-  for (final (area, height) in const [
-    (Rect2(-34, -26, -24, -14), 9.0),
-    (Rect2(-32, -10, -25, 2), 6.5),
-    (Rect2(-16, -40, -2, -32), 8.0),
-    (Rect2(4, -38, 16, -31), 11.0),
-  ]) {
-    mesh.block(area, 0, height, const Rgba(0.20, 0.27, 0.25));
-    for (var y = 1.6; y < height - 1; y += 2.2) {
-      for (var i = 0; i < 5; i++) {
-        final on = (i * 7 + y * 3 + area.minX).round() % 4 == 0;
-        final color = on
-            ? const Rgba(0.95, 0.85, 0.58)
-            : const Rgba(0.13, 0.18, 0.18);
-        final x = area.minX + area.width * (i + 0.5) / 5;
-        final z = area.minZ + area.depth * (i + 0.5) / 5;
-        mesh
-          ..block(
-            Rect2(x - 0.5, area.maxZ, x + 0.5, area.maxZ + 0.05),
-            y,
-            y + 1.1,
-            color,
-            glow: on ? 0.9 : 0,
-          )
-          ..block(
-            Rect2(area.maxX, z - 0.5, area.maxX + 0.05, z + 0.5),
-            y,
-            y + 1.1,
-            color,
-            glow: on ? 0.9 : 0,
-          );
-      }
+  const w = windowWidth / 2;
+  const h = windowHeight / 2;
+  part(-w - 0.07, -h - 0.07, -w, h + 0.07, 0.07);
+  part(w, -h - 0.07, w + 0.07, h + 0.07, 0.07);
+  part(-0.03, -h, 0.03, h, 0.05);
+  part(-w, h, w, h + 0.07, 0.07);
+  part(-w, 0.28, w, 0.33, 0.05);
+  part(-w - 0.12, -h - 0.09, w + 0.12, -h, 0.16);
+}
+
+/// The ground of the courtyard and its low walls.
+void buildYard(MeshBaker mesh) {
+  final area = roomById(RoomId.yard).bounds;
+  mesh.sheet(area, 0, const Rgba(0.34, 0.45, 0.32));
+  const slab = Rgba(0.66, 0.66, 0.60);
+  for (var z = area.minZ + 0.15; z < area.maxZ - 0.5; z += 1.32) {
+    for (final x in const [-1.98, -0.66, 0.66]) {
+      mesh.block(Rect2(x, z, x + 1.28, z + 1.28), 0, 0.03, slab);
     }
+  }
+  // A square around the assembly point.
+  for (var x = -4.62; x < 4.6; x += 1.32) {
+    for (var z = 20.9; z < 27; z += 1.32) {
+      if (x > -2.1 && x < 1.9) continue;
+      mesh.block(Rect2(x, z, x + 1.28, z + 1.28), 0, 0.03, slab);
+    }
+  }
+  for (final wall in yardWalls) {
+    mesh
+      ..block(wall, 0, yardWallHeight, brick)
+      ..block(
+        wall,
+        yardWallHeight,
+        yardWallHeight + 0.09,
+        const Rgba(0.66, 0.66, 0.60),
+        grow: 0.08,
+      );
   }
 }
 
 /// Signs that never change, for each room.
 Map<RoomId, SignMesh> buildSigns({required bool onWalls}) {
   final signs = {for (final room in rooms) room.id: SignMesh()};
-  final foyer = signs[RoomId.foyer]!;
+  final hall = signs[RoomId.foyer]!;
   final library = signs[RoomId.library]!;
   final lab = signs[RoomId.lab]!;
   final cafeteria = signs[RoomId.cafeteria]!;
   const face = wallThickness / 2 + 0.006;
 
   if (onWalls) {
-    foyer.add(
+    hall.add(
       SignArt.crest,
-      vm.Vector3(-2.35, 2.25, 6 + face),
+      vm.Vector3(-3.6, 2.2, face),
       facing(Side.south),
-      width: 1.15,
+      width: 1.3,
     );
     library.add(
       SignArt.libraryName,
-      vm.Vector3(2.3, 2.55, -6 + face),
+      vm.Vector3(-13.8, 2.6, -10 + face),
       facing(Side.south),
-      width: 2.7,
+      width: 2.5,
     );
     lab.add(
       SignArt.labName,
-      vm.Vector3(19 - face, 2.35, -1.95),
+      vm.Vector3(6 - face, 2.55, -2.4),
       facing(Side.west),
-      width: 2.5,
+      width: 2.4,
     );
     cafeteria.add(
       SignArt.cafeteriaName,
-      vm.Vector3(16.8, 2.4, -18 + face),
-      facing(Side.south),
-      width: 2.7,
+      vm.Vector3(6 + face, 2.45, -3),
+      facing(Side.east),
+      width: 2.5,
     );
+    for (final (room, side) in const [
+      (RoomId.westStairs, -1.0),
+      (RoomId.eastStairs, 1.0),
+    ]) {
+      signs[room]!
+        ..add(
+          SignArt.toFirst,
+          vm.Vector3(side * 28.5, 3.4, -10 + face),
+          facing(Side.south),
+          width: 1.7,
+        )
+        ..add(
+          SignArt.toGround,
+          vm.Vector3(side * 25.5, 4.4, -10 + face),
+          facing(Side.south),
+          width: 1.7,
+        );
+    }
     return signs;
   }
 
-  /// A two-sided sign under the ceiling that points to the way out.
-  void hanging(SignMesh room, double x, double z, Side side, SignArt art) {
-    final back = switch (art) {
-      SignArt.exitLeft => SignArt.exitRight,
-      SignArt.exitRight => SignArt.exitLeft,
-      _ => null,
-    };
-    room.add(
-      art,
-      vm.Vector3(x, 2.8, z) + facing(side) * 0.045,
-      facing(side),
-      width: 1.05,
-    );
-    if (back == null) return;
-    room.add(
-      back,
-      vm.Vector3(x, 2.8, z) - facing(side) * 0.045,
-      facing(side) * -1.0,
-      width: 1.05,
+  for (final window in windows) {
+    signs[window.room]!.add(
+      SignArt.view,
+      vm.Vector3(
+        window.x,
+        _middleOf(window),
+        window.z + (window.side == Side.south ? 0.008 : -0.008),
+      ),
+      facing(window.side),
+      width: windowWidth,
     );
   }
 
   for (final sign in hangingSigns) {
-    hanging(signs[sign.room]!, sign.x, sign.z, sign.side, sign.art);
+    signs[sign.room]!.add(
+      sign.art,
+      vm.Vector3(sign.x, roomById(sign.room).bottom + 2.95, sign.z) +
+          facing(sign.side) * 0.045,
+      facing(sign.side),
+      width: 1.05,
+    );
+    // The back tells where you are.
+    signs[sign.room]!.add(
+      SignArt.nameOf(sign.room),
+      vm.Vector3(sign.x, roomById(sign.room).bottom + 2.95, sign.z) -
+          facing(sign.side) * 0.045,
+      facing(sign.side) * -1.0,
+      width: 1.02,
+    );
   }
-  foyer
+  hall
     ..add(
       SignArt.reception,
       vm.Vector3(-2.6, 0.62, 9.156),
@@ -522,33 +369,18 @@ Map<RoomId, SignMesh> buildSigns({required bool onWalls}) {
     )
     ..add(
       SignArt.lockdown,
-      vm.Vector3(0, 3.02, 14 - face - 0.01),
+      vm.Vector3(-3.4, 2.1, 14 - face - 0.01),
       facing(Side.north),
-      width: 1.7,
+      width: 1.9,
     );
-  for (final x in [mailMonitors.first, mailMonitors.last]) {
-    library.add(
-      SignArt.idle,
-      vm.Vector3(x, 1.16, mailScreenZ + 0.002),
-      facing(Side.south),
-      width: monitorWidth,
-    );
-  }
-  lab
-    ..add(
-      SignArt.assembly,
-      vm.Vector3(15.2, 1.95, -6 + face + 0.02),
-      facing(Side.south),
-      width: 0.72,
-    )
-    ..add(
-      SignArt.server,
-      vm.Vector3(18.09, 1.86, 0),
-      facing(Side.west),
-      width: 0.3,
-    );
-  for (final (i, computer) in devicesIn(RoomId.lab).indexed) {
-    for (final side in const [Side.west, Side.east]) {
+  lab.add(
+    SignArt.server,
+    vm.Vector3(5.09, 1.86, cableTrunkZ),
+    facing(Side.west),
+    width: 0.3,
+  );
+  for (final (i, computer) in devicesFor(RoomId.lab).indexed) {
+    for (final side in const [Side.south, Side.north]) {
       lab.add(
         SignArt.computers[i],
         vm.Vector3(computer.x, 2.42, computer.z) + facing(side) * 0.03,
@@ -560,35 +392,70 @@ Map<RoomId, SignMesh> buildSigns({required bool onWalls}) {
   cafeteria
     ..add(
       SignArt.directory,
-      vm.Vector3(12, 1.75, -18 + face + 0.05),
+      vm.Vector3(14, 1.75, -10 + face + 0.05),
       facing(Side.south),
       width: 2.3,
     )
     ..add(
       SignArt.menu,
-      vm.Vector3(17.54, 2.55, -10.9),
+      vm.Vector3(22.34, 2.55, -3.6),
       facing(Side.west),
       width: 1.6,
     )
     ..add(
       SignArt.menu,
-      vm.Vector3(17.54, 2.55, -14.1),
+      vm.Vector3(22.34, 2.55, -6.6),
       facing(Side.west),
       width: 1.6,
     );
-  for (final side in const [Side.east, Side.west]) {
-    signs[RoomId.yard]!.add(
-      SignArt.assembly,
-      vm.Vector3(assemblySignX, 2.35, assemblyZ) + facing(side) * 0.045,
-      facing(side),
-      width: 1.2,
+  final up = storeyHeight;
+  signs[RoomId.staffRoom]!.add(
+    SignArt.duty,
+    vm.Vector3(-18, up + 1.75, -10 + face + 0.05),
+    facing(Side.south),
+    width: 2.3,
+  );
+  signs[RoomId.serverRoom]!.add(
+    SignArt.drives,
+    vm.Vector3(19, up + 1.36, -9.44),
+    facing(Side.south),
+    width: 2.5,
+  );
+  for (final (room, x) in const [
+    (RoomId.classroomA, -7.5),
+    (RoomId.classroomB, 10.0),
+  ]) {
+    signs[room]!.add(
+      SignArt.blackboard,
+      vm.Vector3(x, up + 1.75, -10 + face + 0.03),
+      facing(Side.south),
+      width: 4.2,
     );
   }
+  signs[RoomId.yard]!
+    ..add(
+      SignArt.schoolName,
+      vm.Vector3(0, 4.75, 14 + face + 0.004),
+      facing(Side.south),
+      width: 6.4,
+    )
+    ..add(
+      SignArt.assembly,
+      vm.Vector3(assemblyX, 2.35, assemblySignZ - 0.045),
+      facing(Side.north),
+      width: 1.2,
+    )
+    ..add(
+      SignArt.assembly,
+      vm.Vector3(assemblyX, 2.35, assemblySignZ + 0.045),
+      facing(Side.south),
+      width: 1.2,
+    );
   return signs;
 }
 
 /// Where the sign at the assembly point stands, behind its circle.
-const double assemblySignX = assemblyX - 1.9;
+const double assemblySignZ = assemblyZ + 1.9;
 
 typedef HangingSign = ({
   RoomId room,
@@ -598,34 +465,29 @@ typedef HangingSign = ({
   SignArt art,
 });
 
+/// Signs under the ceiling that point to the way out.
 const List<HangingSign> hangingSigns = [
+  (room: RoomId.foyer, x: 0, z: 6.6, side: Side.north, art: SignArt.exitAhead),
   (
-    room: RoomId.foyer,
-    x: 0,
-    z: 8.7,
-    side: Side.south,
+    room: RoomId.westCorridor,
+    x: -11.8,
+    z: 2.2,
+    side: Side.west,
     art: SignArt.exitAhead,
   ),
   (
-    room: RoomId.library,
-    x: 2.5,
-    z: 0.6,
-    side: Side.south,
-    art: SignArt.exitRight,
+    room: RoomId.eastCorridor,
+    x: 11.8,
+    z: 2.2,
+    side: Side.east,
+    art: SignArt.exitAhead,
   ),
   (
-    room: RoomId.lab,
-    x: 10.7,
-    z: 0,
-    side: Side.west,
-    art: SignArt.exitLeft,
-  ),
-  (
-    room: RoomId.cafeteria,
-    x: 11.6,
-    z: -9.6,
-    side: Side.south,
-    art: SignArt.exitLeft,
+    room: RoomId.upperHall,
+    x: 0,
+    z: 2.2,
+    side: Side.north,
+    art: SignArt.exitAhead,
   ),
 ];
 
@@ -649,8 +511,8 @@ Texture2D tileTexture({required int across, required int down}) {
 
 /// The evening sky, paler towards the horizon.
 Node buildSky() {
-  const radius = 58.0;
-  const sides = 20;
+  const radius = 125.0;
+  const sides = 24;
   const rings = [
     (-0.12, Rgba(0.52, 0.58, 0.54)),
     (0.10, Rgba(0.50, 0.60, 0.57)),
@@ -668,7 +530,7 @@ Node buildSky() {
       positions.addAll([
         math.cos(height) * math.sin(angle) * radius,
         math.sin(height) * radius,
-        math.cos(height) * math.cos(angle) * radius - 12,
+        math.cos(height) * math.cos(angle) * radius + 35,
       ]);
       colors.addAll([paint.x, paint.y, paint.z, 1]);
     }

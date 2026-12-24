@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 import 'baked_mesh.dart';
 import 'building.dart';
 import 'furnishings.dart';
+import 'light.dart';
 import 'signs.dart';
 
 const _lockedPaint = Rgba(0.62, 0.21, 0.18);
@@ -23,11 +24,12 @@ vm.Vector4 _mix(Rgba from, Rgba to, double amount) {
 /// and then they open.
 class DoorFixture {
   DoorFixture(this.door, UnlitMaterial details, SignSheet signs) {
-    final gate = door.id == DoorId.yardGate;
+    final gate = door.kind == DoorKind.gate;
+    final bottom = door.bottom;
     final along = door.alongX ? vm.Vector3(1, 0, 0) : vm.Vector3(0, 0, 1);
     for (final side in const [-1.0, 1.0]) {
       final leaf = Node();
-      final origin = vm.Vector3(door.x, 0, door.z);
+      final origin = vm.Vector3(door.x, bottom, door.z);
       final middle = along * (side * doorWidth / 4);
       // The leaves are painted white here, and get their colour from [_paint].
       final body = MeshBaker.moving(vm.Vector3.zero(), door.from);
@@ -82,7 +84,7 @@ class DoorFixture {
     final locked = SignMesh();
     // Seen by somebody who goes the right way.
     final front = facing(_sideOf(door));
-    final center = vm.Vector3(door.x, 0, door.z);
+    final center = vm.Vector3(door.x, bottom, door.z);
     const reveal = wallThickness / 2 + 0.02;
     locks.add(
       SignArt.padlock,
@@ -90,23 +92,27 @@ class DoorFixture {
       front,
       width: 0.42,
     );
+    // The name of the room behind it, or the way out.
+    final ahead = door.id == DoorId.front
+        ? SignArt.exit
+        : SignArt.nameOf(door.to);
     for (final (mesh, art) in [
-      (open, SignArt.exit),
-      (locked, SignArt.locked),
+      (open, ahead),
+      (locked, door.id == DoorId.front ? SignArt.locked : ahead),
     ]) {
       mesh.add(
         art,
-        center + vm.Vector3(0, doorHeight + 0.42, 0) + front * reveal,
+        center + vm.Vector3(0, doorHeight + 0.4, 0) + front * reveal,
         front,
-        width: 1.1,
+        width: art == ahead && ahead != SignArt.exit ? 1.5 : 1.1,
       );
     }
     final back = SignMesh()
       ..add(
-        SignArt.values[SignArt.toFoyer.index + door.from.index],
-        center + vm.Vector3(0, doorHeight + 0.42, 0) - front * reveal,
+        SignArt.nameOf(door.from),
+        center + vm.Vector3(0, doorHeight + 0.4, 0) - front * reveal,
         front * -1.0,
-        width: 1.1,
+        width: 1.5,
       );
     _padlock = locks.build(signs.decals);
     _exit = open.build(signs.boards);
@@ -125,7 +131,7 @@ class DoorFixture {
   double _slide = 0;
 
   /// Whether anything can be seen through the doorway.
-  bool get isAjar => _slide > 0.01 || door.id == DoorId.yardGate;
+  bool get isAjar => _slide > 0.01 || door.kind == DoorKind.gate;
 
   /// The side of the door that faces the room it leads out of.
   static Side _sideOf(Door door) {
@@ -134,12 +140,14 @@ class DoorFixture {
     return from.centerX > door.x ? Side.east : Side.west;
   }
 
-  void update(double seconds, {required bool open}) {
+  /// An unlocked door that is not [held] open slides shut again.
+  void update(double seconds, {required bool open, required bool held}) {
     _unlocked = open ? math.min(1, _unlocked + seconds * 3) : 0;
     if (!open) {
       _slide = 0;
     } else if (_unlocked >= 1) {
-      _slide += (1 - _slide) * (1 - math.exp(-seconds * 3.2));
+      final to = held ? 1 : 0;
+      _slide += (to - _slide) * (1 - math.exp(-seconds * (held ? 5 : 2.4)));
     }
     _paint.baseColorFactor = _mix(_lockedPaint, _openPaint, _unlocked);
     for (final (leaf, way) in _leaves) {
@@ -174,7 +182,8 @@ class ScreenFixture {
   final Node node = Node();
   final Map<SignArt, Node> _faces = {};
 
-  void show(SignArt art) {
+  /// Null turns it off.
+  void show(SignArt? art) {
     for (final MapEntry(:key, :value) in _faces.entries) {
       value.visible = key == art;
     }
@@ -189,12 +198,12 @@ class CableFixture {
     const thick = 0.022;
     final mesh = MeshBaker.moving(vm.Vector3.zero(), RoomId.lab);
     final x = computer.x;
-    final half = computer.z / 2;
+    final half = (computer.z + cableTrunkZ) / 2;
     const white = Rgba(1, 1, 1);
     mesh
       ..box(
         vm.Vector3(x, y, half),
-        vm.Vector3(thick, thick, computer.z.abs()),
+        vm.Vector3(thick, thick, (computer.z - cableTrunkZ).abs()),
         white,
         glow: 1,
       )
@@ -211,7 +220,7 @@ class CableFixture {
         glow: 1,
       )
       ..box(
-        vm.Vector3(x, y, 0),
+        vm.Vector3(x, y, cableTrunkZ),
         vm.Vector3.all(0.07),
         white,
         glow: 1,
@@ -233,13 +242,13 @@ void buildTrunk(MeshBaker mesh) {
   const y = wallHeight - 0.12;
   mesh
     ..box(
-      vm.Vector3((11.7 + 18.45) / 2, y, 0),
-      vm.Vector3(18.45 - 11.7, 0.022, 0.022),
+      vm.Vector3((5.45 - 5) / 2, y, cableTrunkZ),
+      vm.Vector3(5.45 + 5, 0.022, 0.022),
       green,
       glow: 1,
     )
     ..box(
-      vm.Vector3(18.45, (y + 2.1) / 2, 0),
+      vm.Vector3(5.45, (y + 2.1) / 2, cableTrunkZ),
       vm.Vector3(0.022, y - 2.1, 0.022),
       green,
       glow: 1,
@@ -252,22 +261,29 @@ void buildTrunk(MeshBaker mesh) {
 ) {
   final (side, width, height, out) = switch (device.kind) {
     DeviceKind.accessCard => (Side.south, 0.62, 0.4, 0.0),
-    DeviceKind.cardReader => (Side.south, 0.42, 0.56, -0.06),
+    DeviceKind.cardReader => (Side.east, 0.42, 0.56, -0.02),
     DeviceKind.mailTerminal => (Side.south, 0.92, 0.66, -0.13),
-    DeviceKind.computer => (Side.west, 0.92, 0.66, 0.0),
+    DeviceKind.computer => (Side.south, 0.92, 0.66, 0.0),
     DeviceKind.directory => (Side.south, 2.56, 1.86, 0.0),
     DeviceKind.badgeTerminal => (Side.east, 0.96, 1.1, 0.0),
-    DeviceKind.gateRelease => (Side.east, 0.56, 0.66, 0.0),
+    DeviceKind.gateRelease => (Side.north, 0.56, 0.68, -0.04),
+    DeviceKind.backupRack => (Side.south, 2.7, 1.6, 0.02),
+    DeviceKind.dutyBoard => (Side.south, 2.56, 1.86, 0.0),
+    DeviceKind.broadcastConsole => (Side.south, 0.92, 0.66, 0.0),
   };
   final y = switch (device.kind) {
     DeviceKind.computer || DeviceKind.mailTerminal => monitorHeight + 0.01,
     DeviceKind.directory => 1.75,
     DeviceKind.badgeTerminal => 1.45,
-    DeviceKind.gateRelease => 1.32,
+    DeviceKind.gateRelease => 1.35,
+    DeviceKind.dutyBoard => 1.75,
+    DeviceKind.broadcastConsole => monitorHeight + 0.05,
     _ => device.y,
   };
   return (
-    center: vm.Vector3(device.x, y, device.z) + facing(side) * out,
+    center:
+        vm.Vector3(device.x, roomById(device.room).bottom + y, device.z) +
+        facing(side) * out,
     side: side,
     width: width,
     height: height,
@@ -399,14 +415,8 @@ class AssemblyFixture {
   }
 }
 
-/// The bright part of each lamp in the yard.
-final List<vm.Vector3> lampHeads = [
-  vm.Vector3(6.72, 2.9, -8.6),
-  vm.Vector3(6.72, 2.9, -15.4),
-  vm.Vector3(-0.6, 3.6, -18.4),
-  vm.Vector3(-7.4, 3.6, -9),
-  vm.Vector3(-7.4, 3.6, -15),
-];
+/// The bright part of each lamp in the courtyard.
+final List<vm.Vector3> lampHeads = courtyardLamps;
 
 void buildLampPosts(MeshBaker mesh) {
   for (final lamp in lampHeads.skip(2)) {
@@ -482,9 +492,10 @@ class PersonFixture {
     double seconds, {
     required double x,
     required double z,
+    required int floor,
     required double yaw,
   }) {
-    final target = vm.Vector3(x, 0, z);
+    final target = vm.Vector3(x, heightAt(x, z, floor), z);
     final gap = (target - _at).length;
     final before = _at;
     _at = gap > 3
@@ -496,7 +507,7 @@ class PersonFixture {
     final moved = gap > 3 ? 0.0 : (_at - before).length;
     _stride += moved * 4.4;
     final pace = seconds > 0
-        ? (moved / seconds / walkSpeed).clamp(0.0, 1.0)
+        ? (moved / seconds / walkSpeed).clamp(0.0, 1.4)
         : 0;
     _pace += (pace - _pace) * (1 - math.exp(-seconds * 8));
     node
@@ -514,7 +525,7 @@ class PersonFixture {
 /// Smoke under the ceiling of one room, which sinks as it gets thicker, and a
 /// haze in the doorway for whoever looks in from outside.
 class SmokeFixture {
-  SmokeFixture(Room room, Texture2D noise) {
+  SmokeFixture(Room room, Texture2D noise) : _top = room.top {
     final area = room.bounds;
     const inset = wallThickness / 2;
     _layer = _quad(
@@ -530,6 +541,7 @@ class SmokeFixture {
     node.add(_layer);
   }
 
+  final double _top;
   final Node node = Node();
   late final Node _layer;
   final UnlitMaterial _material = UnlitMaterial()
@@ -539,7 +551,7 @@ class SmokeFixture {
   void update(double time, double smoke) {
     node.visible = smoke > 0.02;
     if (!node.visible) return;
-    _layer.position = vm.Vector3(0, wallHeight - 0.1 - smoke * 1.35, 0);
+    _layer.position = vm.Vector3(0, _top - 0.1 - smoke * 1.35, 0);
     final color = smokeColor.toLinearRgba();
     _material.baseColorFactor = vm.Vector4(
       color.x,
@@ -560,9 +572,10 @@ const Rgba smokeColor = Rgba(0.34, 0.37, 0.35);
 class HazeFixture {
   HazeFixture(this.door) {
     final area = door.bounds;
+    final y = door.bottom;
     final (from, to) = door.alongX
-        ? (vm.Vector3(area.minX, 0, door.z), vm.Vector3(area.maxX, 0, door.z))
-        : (vm.Vector3(door.x, 0, area.minZ), vm.Vector3(door.x, 0, area.maxZ));
+        ? (vm.Vector3(area.minX, y, door.z), vm.Vector3(area.maxX, y, door.z))
+        : (vm.Vector3(door.x, y, area.minZ), vm.Vector3(door.x, y, area.maxZ));
     final up = vm.Vector3(0, doorHeight, 0);
     node = _quad([from, to, to + up, from + up], material: _material)
       ..visible = false;

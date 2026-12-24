@@ -19,7 +19,9 @@ typedef _Light =
 class MeshBaker {
   /// Shapes that stay where they are, anywhere on the campus. With [tile], a
   /// picture on their material repeats every so many metres.
-  MeshBaker({this.tile = 1})
+  /// [only] leaves out what is in other rooms, and [grid] is the spacing
+  /// between lit points, in metres.
+  MeshBaker({this.tile = 1, this.only, this.grid = 0.5})
     : origin = vm.Vector3.zero(),
       _room = null,
       _light = lightAt;
@@ -28,6 +30,8 @@ class MeshBaker {
   /// Their positions are still given as places on the campus.
   MeshBaker.moving(this.origin, RoomId room)
     : tile = 1,
+      only = null,
+      grid = 0.5,
       _room = room,
       _light = lightAt;
 
@@ -36,18 +40,22 @@ class MeshBaker {
   MeshBaker.plain([this._room = RoomId.yard])
     : origin = vm.Vector3.zero(),
       tile = 1,
+      only = null,
+      grid = 0.5,
       _light = _plainLight;
 
   final double tile;
+  final Set<RoomId>? only;
+  final double grid;
+
+  /// Added to every height, to furnish an upper floor like the ground floor.
+  double lift = 0;
 
   /// Where the finished node sits.
   final vm.Vector3 origin;
   final RoomId? _room;
   final _Light _light;
   final Map<RoomId, _Buffer> _buffers = {};
-
-  /// The spacing between lit points, in metres.
-  static const _grid = 0.5;
 
   static vm.Vector3 _plainLight(vm.Vector3 at, vm.Vector3 normal, RoomId _) =>
       vm.Vector3.all(0.62 + 0.3 * normal.y + 0.1 * normal.x + 0.05 * normal.z);
@@ -56,12 +64,13 @@ class MeshBaker {
   /// [paintIn] can give it another colour in some rooms, or null to leave its
   /// faces out there.
   void box(
-    vm.Vector3 center,
+    vm.Vector3 middle,
     vm.Vector3 size,
     Rgba color, {
     double glow = 0,
     Rgba? Function(RoomId room)? paintIn,
   }) {
+    final center = middle + vm.Vector3(0, lift, 0);
     for (var axis = 0; axis < 3; axis++) {
       for (final side in const [-1.0, 1.0]) {
         // Nobody can look at something from under the floor.
@@ -104,7 +113,7 @@ class MeshBaker {
   /// Adds an upright shape with flat sides, such as a pot, a post or, with no
   /// [topRadius], a cone.
   void prism(
-    vm.Vector3 base, {
+    vm.Vector3 foot, {
     required double radius,
     double? topRadius,
     required double height,
@@ -113,9 +122,10 @@ class MeshBaker {
     double glow = 0,
   }) {
     final top = topRadius ?? radius;
+    final base = foot + vm.Vector3(0, lift, 0);
     final paint = color.toLinearRgba();
-    final room = _room ?? roomAt(base.x, base.z);
-    if (room == null) return;
+    final room = _room ?? roomAround(base.x, base.y, base.z);
+    if (room == null || !(only?.contains(room) ?? true)) return;
     final buffer = _buffers.putIfAbsent(room, _Buffer.new);
     vm.Vector3 rim(int i, double radius, double y) {
       final angle = i * 2 * math.pi / sides;
@@ -163,9 +173,11 @@ class MeshBaker {
     Rgba? Function(RoomId room) paintIn,
     double glow,
   ) {
+    if (!_isWanted(corner, u, v, normal)) return;
+
     // Plain light is the same all over a face.
     int cells(double length) =>
-        _light == lightAt ? math.max(1, (length / _grid).ceil()) : 1;
+        _light == lightAt ? math.max(1, (length / grid).ceil()) : 1;
     final columns = cells(u.length);
     final rows = cells(v.length);
     vm.Vector3 at(double column, double row) =>
@@ -184,8 +196,8 @@ class MeshBaker {
     for (var row = 0; row < rows; row++) {
       for (var column = 0; column < columns; column++) {
         final middle = at(column + 0.5, row + 0.5) + normal * 0.06;
-        final room = _room ?? roomAt(middle.x, middle.z);
-        if (room == null) continue;
+        final room = _room ?? roomAround(middle.x, middle.y, middle.z);
+        if (room == null || !(only?.contains(room) ?? true)) continue;
         final color = paintIn(room);
         if (color == null) continue;
         final paint = color.toLinearRgba();
@@ -214,6 +226,31 @@ class MeshBaker {
         buffer.indices.addAll([a, b, c, a, c, d]);
       }
     }
+  }
+
+  /// Whether some of a face can be inside one of the rooms this is [only] for.
+  bool _isWanted(
+    vm.Vector3 corner,
+    vm.Vector3 u,
+    vm.Vector3 v,
+    vm.Vector3 normal,
+  ) {
+    final only = this.only;
+    if (only == null) return true;
+    final x = corner.x + normal.x * 0.06;
+    final z = corner.z + normal.z * 0.06;
+    final width = u.x + v.x;
+    final depth = u.z + v.z;
+    for (final id in only) {
+      final area = roomById(id).bounds;
+      if (x <= area.maxX &&
+          x + width >= area.minX &&
+          z <= area.maxZ &&
+          z + depth >= area.minZ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// One node per room.
