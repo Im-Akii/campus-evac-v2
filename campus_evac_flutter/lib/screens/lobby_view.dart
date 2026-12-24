@@ -7,6 +7,7 @@ import '../game/read_view.dart';
 import '../game/talk.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
+import '../ui/phone_size.dart';
 import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
 import '../ui/touch.dart';
@@ -42,7 +43,9 @@ class LobbyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ready = view.partnerJoined && view.partnerConnected;
-    final narrow = MediaQuery.sizeOf(context).width < 760;
+    final size = MediaQuery.sizeOf(context);
+    final narrow = size.width < 760;
+    final brief = narrow || isLow(size);
     Widget side(List<Widget> children) => narrow
         ? Column(spacing: 12, children: children)
         : IntrinsicHeight(
@@ -63,7 +66,7 @@ class LobbyView extends StatelessWidget {
               if (solo)
                 Text('You hold both seats', style: strong(34))
               else
-                _RoomCode(view.code, onInvite: onInvite),
+                _RoomCode(view.code, onInvite: onInvite, small: brief),
               const SizedBox(height: 12),
               Text(
                 solo
@@ -82,6 +85,7 @@ class LobbyView extends StatelessWidget {
                   _RoleCard(
                     role,
                     mine: solo || role == view.role,
+                    brief: brief,
                     status: solo || role == view.role
                         ? 'You'
                         : ready
@@ -99,7 +103,7 @@ class LobbyView extends StatelessWidget {
               ],
               if (!solo) ...[
                 const SizedBox(height: 10),
-                const _HowToTalk(),
+                _HowToTalk(brief: brief),
               ],
               const SizedBox(height: 20),
               Text('Level', style: strong(18)),
@@ -182,10 +186,32 @@ class _WayOn extends StatelessWidget {
 /// Says that the talking is up to the players. The microphone is never on, so
 /// speaking to the screen does nothing.
 class _HowToTalk extends StatelessWidget {
-  const _HowToTalk();
+  const _HowToTalk({required this.brief});
+
+  /// Says it in one sentence, where there is little space.
+  final bool brief;
 
   @override
   Widget build(BuildContext context) {
+    if (brief) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            const Icon(Icons.chat_outlined, color: Sign.bright, size: 20),
+            Expanded(
+              child: Text(
+                'Talk out loud, together or on a call. The game does not '
+                'listen. No call? Send messages with the Talk button.',
+                style: plain(15.5, Sign.muted),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -225,8 +251,9 @@ class _HowToTalk extends StatelessWidget {
 }
 
 class _RoomCode extends StatefulWidget {
-  const _RoomCode(this.code, {required this.onInvite});
+  const _RoomCode(this.code, {required this.onInvite, required this.small});
   final String code;
+  final bool small;
   final Future<bool> Function()? onInvite;
 
   @override
@@ -255,8 +282,8 @@ class _RoomCodeState extends State<_RoomCode> {
       Text('Room code', style: strong(20, Sign.muted)),
       SelectableText(
         widget.code,
-        style: strong(64, Sign.bright).copyWith(
-          letterSpacing: 9,
+        style: strong(widget.small ? 48 : 64, Sign.bright).copyWith(
+          letterSpacing: widget.small ? 6 : 9,
           height: 1.15,
         ),
       ),
@@ -291,11 +318,19 @@ class _RoomCodeState extends State<_RoomCode> {
 }
 
 class _RoleCard extends StatelessWidget {
-  const _RoleCard(this.role, {required this.mine, required this.status});
+  const _RoleCard(
+    this.role, {
+    required this.mine,
+    required this.status,
+    required this.brief,
+  });
 
   final PlayerRole role;
   final bool mine;
   final String status;
+
+  /// Explains only the player's own role, where there is little space.
+  final bool brief;
 
   @override
   Widget build(BuildContext context) {
@@ -314,7 +349,7 @@ class _RoleCard extends StatelessWidget {
       ),
     };
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(brief ? 14 : 18),
       decoration: BoxDecoration(
         color: mine ? Sign.raised : Sign.panel,
         border: Border.all(
@@ -328,9 +363,9 @@ class _RoleCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: Sign.bright, size: 30),
+              Icon(icon, color: Sign.bright, size: brief ? 25 : 30),
               const SizedBox(width: 12),
-              Text(name, style: strong(24)),
+              Text(name, style: strong(brief ? 20 : 24)),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -341,10 +376,12 @@ class _RoleCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(job, style: plain(16.5)),
-          const SizedBox(height: 8),
-          Text(_controls(role), style: plain(15, Sign.muted)),
+          if (mine || !brief) ...[
+            const SizedBox(height: 8),
+            Text(job, style: plain(16.5)),
+            const SizedBox(height: 8),
+            Text(_controls(role), style: plain(15, Sign.muted)),
+          ],
         ],
       ),
     );

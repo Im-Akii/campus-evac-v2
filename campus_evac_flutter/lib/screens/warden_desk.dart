@@ -11,6 +11,7 @@ import '../game/sound.dart';
 import '../game/talk.dart';
 import '../ui/floor_plan.dart';
 import '../ui/material.dart';
+import '../ui/phone_size.dart';
 import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
 import '../ui/touch.dart';
@@ -164,7 +165,7 @@ class _WardenDeskState extends State<WardenDesk> {
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
-            final narrow = box.maxWidth < 900;
+            final narrow = box.maxWidth < 900 || box.maxHeight < lowHeight;
             final bar = _TopBar(
               view: view,
               narrow: narrow,
@@ -369,7 +370,7 @@ class _PartBar extends StatelessWidget {
                     width: 1.5,
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  minimumSize: const Size(48, 48),
+                  minimumSize: const Size(54, 54),
                   textStyle: strong(15),
                 ),
                 icon: Icon(part.icon, size: 19),
@@ -595,6 +596,7 @@ class _Camera extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, box) => SceneView(
                     campus.scene,
+                    pixelRatio: MediaQuery.devicePixelRatioOf(context),
                     maxFrameRate: cameraFrameRate,
                     onTick: (_, seconds) {
                       final view = connection.view!;

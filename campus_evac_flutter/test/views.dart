@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:campus_evac/ui/material.dart';
+import 'package:campus_evac/ui/phone_size.dart';
 import 'package:campus_evac/ui/theme.dart';
 import 'package:campus_evac/ui/touch.dart';
 import 'package:campus_evac_client/campus_evac_client.dart';
@@ -74,15 +75,18 @@ Future<void> show(
   Widget child, {
   Size size = const Size(1366, 768),
   bool touch = false,
+  double keyboard = 0,
 }) {
   usesTouch.value = touch;
   tester.view
     ..physicalSize = size
-    ..devicePixelRatio = 1;
+    ..devicePixelRatio = 1
+    ..viewInsets = FakeViewPadding(bottom: keyboard);
   addTearDown(tester.view.reset);
   return tester.pumpWidget(
     MaterialApp(
       theme: buildTheme(),
+      builder: (context, screen) => PhoneSize(child: screen!),
       home: Scaffold(body: child),
     ),
   );

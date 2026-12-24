@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'client.dart';
 import 'screens/home_screen.dart';
 import 'ui/material.dart';
+import 'ui/phone_size.dart';
 import 'ui/theme.dart';
 import 'ui/touch.dart';
 
@@ -29,7 +30,7 @@ class CampusEvacApp extends StatelessWidget {
     theme: buildTheme(),
     builder: (context, screen) => Listener(
       onPointerDown: noticeTouch,
-      child: screen,
+      child: PhoneSize(child: screen!),
     ),
     home: const HomeScreen(),
   );

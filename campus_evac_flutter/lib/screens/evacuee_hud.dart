@@ -9,6 +9,7 @@ import '../game/read_view.dart';
 import '../game/talk.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
+import '../ui/phone_size.dart';
 import '../ui/seat_controls.dart';
 import '../ui/theme.dart';
 import '../ui/touch.dart';
@@ -49,7 +50,7 @@ class EvacueeHud extends StatelessWidget {
   final Talk? talk;
 
   /// The Use button above the way to the other seat.
-  static const _thumbSpace = 134.0;
+  static const _thumbSpace = 140.0;
 
   /// Whether everything fits in one line along the top.
   static bool _isWide(Size size) => size.width >= 1150;
@@ -62,13 +63,13 @@ class EvacueeHud extends StatelessWidget {
   /// bottom. Whatever moves over the view stays clear of it.
   static ({double top, double bottom}) edges(Size size) => (
     top: _isWide(size) ? 80 : 124,
-    bottom: _isUpright(size) ? 246 : 84,
+    bottom: _isUpright(size) ? 252 : 84,
   );
 
   /// Where the space below the tutorial begins in a view of this [size].
   static double belowTutorial(Size size) => _isWide(size)
       ? 84
-      : size.height < 480
+      : isLow(size)
       ? 120
       : 200;
 
@@ -100,7 +101,12 @@ class EvacueeHud extends StatelessWidget {
         ?switchSeat,
       ],
     );
-    final tutorial = view.missionRoom == RoomId.foyer ? _Controls(tried) : null;
+    // On a phone it shrinks with every step, and then makes way.
+    final tutorial =
+        view.missionRoom == RoomId.foyer &&
+            !(small && tried.length == Control.values.length)
+        ? _Controls(tried, brief: small)
+        : null;
     final mission = Align(
       alignment: Alignment.bottomLeft,
       heightFactor: 1,
@@ -378,14 +384,18 @@ class Mission extends StatelessWidget {
 
 /// The controls, ticked off as the player tries them.
 class _Controls extends StatelessWidget {
-  const _Controls(this.tried);
+  const _Controls(this.tried, {required this.brief});
 
   final Set<Control> tried;
 
+  /// Leaves out what the player has tried already.
+  final bool brief;
+
   @override
   Widget build(BuildContext context) {
-    Widget entry(Control control, List<Widget> how, String label) {
+    Widget? entry(Control control, List<Widget> how, String label) {
       final done = tried.contains(control);
+      if (done && brief) return null;
       return Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 4,
@@ -418,18 +428,18 @@ class _Controls extends StatelessWidget {
         runSpacing: 8,
         children: usesTouch.value
             ? [
-                entry(Control.walk, finger(Icons.gamepad), 'Pad to walk'),
-                entry(Control.look, finger(Icons.swipe), 'Swipe to look'),
-                entry(Control.use, finger(Icons.touch_app), 'Tap to use'),
+                ?entry(Control.walk, finger(Icons.gamepad), 'Pad to walk'),
+                ?entry(Control.look, finger(Icons.swipe), 'Swipe to look'),
+                ?entry(Control.use, finger(Icons.touch_app), 'Tap to use'),
               ]
             : [
-                entry(Control.walk, keys(['W', 'A', 'S', 'D']), 'to walk'),
-                entry(
+                ?entry(Control.walk, keys(['W', 'A', 'S', 'D']), 'to walk'),
+                ?entry(
                   Control.look,
                   finger(Icons.mouse),
                   'click, then look around',
                 ),
-                entry(Control.use, keys(['E']), 'to use things'),
+                ?entry(Control.use, keys(['E']), 'to use things'),
               ],
       ),
     );

@@ -392,6 +392,7 @@ class _EvacueeViewState extends State<EvacueeView> {
             child: RepaintBoundary(
               child: SceneView(
                 _campus.scene,
+                pixelRatio: MediaQuery.devicePixelRatioOf(context),
                 onTick: _tick,
                 warmUp: true,
                 cameraBuilder: (_) => _eye(),

@@ -127,7 +127,7 @@ class _SeatButton extends StatelessWidget {
       foregroundColor: now ? Sign.night : Sign.text,
       side: BorderSide(color: now ? Sign.amber : Sign.green),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      minimumSize: usesTouch.value ? const Size(48, 48) : Size.zero,
+      minimumSize: usesTouch.value ? const Size(54, 54) : Size.zero,
       textStyle: strong(15),
     );
     if (short == null) {

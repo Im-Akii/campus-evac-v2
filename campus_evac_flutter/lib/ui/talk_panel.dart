@@ -7,6 +7,7 @@ import '../game/sound.dart';
 import '../game/talk.dart';
 import 'material.dart';
 import 'panels.dart';
+import 'phone_size.dart';
 import 'theme.dart';
 import 'touch.dart';
 
@@ -34,7 +35,7 @@ class TalkLayer extends StatelessWidget {
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
       final sheet = size.width < 600;
       // A phone on its side has no height to spare for that.
-      final below = math.max(keyboard, size.height < 480 ? 0.0 : lift);
+      final below = math.max(keyboard, isLow(size) ? 0.0 : lift);
       final free = size.height - below;
       return Padding(
         padding: EdgeInsets.only(bottom: below),
@@ -45,7 +46,9 @@ class TalkLayer extends StatelessWidget {
             // left in a narrow one. The evacuee acts in the middle.
             alignment: sheet
                 ? Alignment.bottomCenter
-                : view.role == PlayerRole.warden && size.width >= 900
+                : view.role == PlayerRole.warden &&
+                      size.width >= 900 &&
+                      !isLow(size)
                 ? Alignment.bottomLeft
                 : Alignment.bottomRight,
             child: ConstrainedBox(

@@ -8,6 +8,7 @@ import '../game/invite.dart';
 import '../game/seat_store.dart';
 import '../ui/floor_plan.dart';
 import '../ui/material.dart';
+import '../ui/phone_size.dart';
 import '../ui/theme.dart';
 import 'game_screen.dart';
 
@@ -104,13 +105,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final phone = size.width < 760 || isLow(size);
     final intro = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           'Campus Evac 2.0',
-          style: strong(58)
+          style: strong(phone ? 46 : 58)
               .copyWith(
                 fontWeight: FontWeight.w900,
                 letterSpacing: -1.5,
@@ -123,13 +126,13 @@ class _HomeScreenState extends State<HomeScreen> {
           'A hacker has locked the campus and smoke is spreading. One of you '
           'is inside. The other runs the security desk. Each of you sees half '
           'of every clue, so keep talking.',
-          style: plain(20),
+          style: plain(phone ? 17.5 : 20),
         ),
         const SizedBox(height: 12),
         Text(
           'Each player uses their own phone or computer. Talk out loud, on a '
           'call or in the same room, or send messages in the game.',
-          style: plain(16.5, Sign.muted),
+          style: plain(phone ? 15 : 16.5, Sign.muted),
         ),
         const SizedBox(height: 26),
         if (_invited case final room?) ...[
@@ -220,7 +223,10 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 32),
+              padding: EdgeInsets.symmetric(
+                horizontal: 64,
+                vertical: isLow(size) ? 8 : 32,
+              ),
               child: Row(
                 children: [
                   Expanded(

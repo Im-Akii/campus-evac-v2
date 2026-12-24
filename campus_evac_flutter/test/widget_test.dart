@@ -8,6 +8,7 @@ import 'package:campus_evac/screens/terminal.dart';
 import 'package:campus_evac/ui/floor_plan.dart';
 import 'package:campus_evac/ui/material.dart';
 import 'package:campus_evac/ui/panels.dart';
+import 'package:campus_evac/ui/phone_size.dart';
 import 'package:campus_evac/ui/seat_controls.dart';
 import 'package:campus_evac/ui/talk_panel.dart';
 import 'package:campus_evac/ui/touch.dart';
@@ -361,7 +362,7 @@ void main() {
       );
       final title = tester.getRect(find.text('Locked front door'));
       final progress = tester.getRect(find.text('0 / 3 secured'));
-      expect(progress.left - title.right, greaterThanOrEqualTo(12));
+      expect(progress.left - title.right, greaterThanOrEqualTo(9));
     });
 
     testWidgets('devices on the plan can be marked', (tester) async {
@@ -428,7 +429,7 @@ void main() {
       tester,
     ) async {
       for (final size in const [Size(390, 844), Size(844, 390)]) {
-        final places = <(Rect, Rect)>{};
+        (Rect, Rect)? before;
         for (final (objective, ready) in [
           ('Scan it.', true),
           ('Read the number on your card to the warden. ' * 2, false),
@@ -448,13 +449,60 @@ void main() {
             size: size,
             touch: true,
           );
-          places.add((
+          final place = (
             tester.getRect(find.byType(MovePad)),
             tester.getRect(find.byType(SwitchSeat)),
-          ));
+          );
+          before ??= place;
+          expect(place.$1, rectMoreOrLessEquals(before.$1, epsilon: 0.1));
+          expect(place.$2, rectMoreOrLessEquals(before.$2, epsilon: 0.1));
         }
-        expect(places, hasLength(1));
       }
+    });
+
+    testWidgets('has smaller letters on a phone, and buttons they can hit', (
+      tester,
+    ) async {
+      await show(tester, hud(), size: const Size(1366, 768));
+      final laptop = tester.getRect(find.text('Do the next thing.')).height;
+      for (final size in const [Size(390, 844), Size(360, 740)]) {
+        await show(tester, hud(), size: size, touch: true);
+        final phone = tester.getRect(find.text('Do the next thing.')).height;
+        expect(phone / laptop, inInclusiveRange(0.7, 0.85), reason: '$size');
+        for (final button in find.byType(FilledButton).evaluate()) {
+          final box = tester.getRect(find.byWidget(button.widget));
+          expect(box.shortestSide, greaterThanOrEqualTo(39), reason: '$size');
+        }
+      }
+    });
+
+    testWidgets('loses a tutorial line with every step on a phone', (
+      tester,
+    ) async {
+      Widget learning(Set<Control> tried) => EvacueeHud(
+        view: gameView(mission: RoomId.foyer),
+        tried: tried,
+        onHint: () {},
+        onSwitch: null,
+        prompt: null,
+        promptHeight: ValueNotifier(0.7),
+        onUse: () {},
+        movePad: null,
+      );
+      const phone = Size(390, 844);
+      await show(tester, learning({Control.walk}), size: phone, touch: true);
+      expect(find.text('Pad to walk'), findsNothing);
+      expect(find.text('Tap to use'), findsOneWidget);
+      await show(
+        tester,
+        learning({...Control.values}),
+        size: phone,
+        touch: true,
+      );
+      expect(find.text('Tap to use'), findsNothing);
+      // A laptop has the space to show what is done.
+      await show(tester, learning({...Control.values}));
+      expect(find.text('to use things'), findsOneWidget);
     });
 
     testWidgets('can read the tutorial while there is news', (tester) async {
@@ -479,7 +527,10 @@ void main() {
         );
         expect(
           box.bottom,
-          lessThanOrEqualTo(EvacueeHud.belowTutorial(size) - 5),
+          lessThanOrEqualTo(
+            (EvacueeHud.belowTutorial(size / PhoneSize.scaleFor(size)) - 5) *
+                PhoneSize.scaleFor(size),
+          ),
           reason: '$size, touch: $touch',
         );
       }
@@ -568,22 +619,17 @@ void main() {
       talk = Talk(seat);
       await show(
         tester,
-        MediaQuery(
-          data: MediaQueryData(
-            size: size,
-            viewInsets: EdgeInsets.only(bottom: keyboard),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Align(alignment: Alignment.topLeft, child: TalkButton(talk)),
-              Positioned.fill(child: IgnorePointer(child: PartnerSays(talk))),
-              Positioned.fill(child: TalkLayer(talk)),
-            ],
-          ),
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            Align(alignment: Alignment.topLeft, child: TalkButton(talk)),
+            Positioned.fill(child: IgnorePointer(child: PartnerSays(talk))),
+            Positioned.fill(child: TalkLayer(talk)),
+          ],
         ),
         size: size,
         touch: touch,
+        keyboard: keyboard,
       );
     }
 
@@ -771,6 +817,30 @@ void main() {
       expect(find.text('Waiting for a player'), findsOneWidget);
       await tester.tap(find.text('Start the escape'));
       expect(done, isEmpty);
+    });
+
+    testWidgets('fits on one screen of a phone', (tester) async {
+      await show(
+        tester,
+        LobbyView(
+          view: gameView(phase: GamePhase.lobby),
+          solo: false,
+          onStart: () {},
+          onSwap: () {},
+          onDifficulty: (_) {},
+          onLeave: () {},
+        ),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      final bar = tester.getRect(find.text('Start the escape'));
+      expect(
+        tester.getRect(find.text('Specialist')).bottom,
+        lessThan(bar.top - 20),
+      );
+      // Only the player's own role is explained.
+      expect(find.textContaining('You are inside.'), findsOneWidget);
+      expect(find.textContaining('You run the security desk.'), findsNothing);
     });
 
     testWidgets('picks a level and starts', (tester) async {

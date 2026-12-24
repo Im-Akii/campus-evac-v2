@@ -255,11 +255,12 @@ class _Card extends StatelessWidget {
     required this.action,
     required this.done,
     required this.onPressed,
-    this.stacked = false,
+    this.title,
   });
 
-  /// Puts the button below, so that the rest has the whole width.
-  final bool stacked;
+  /// Puts this beside the number and the button, and the rest below them, so
+  /// that the rest has the whole width.
+  final Widget? title;
   final int number;
 
   /// How many there are. A long list sits closer together, so that it fits on
@@ -279,7 +280,8 @@ class _Card extends StatelessWidget {
       done: done,
       onPressed: onPressed,
     );
-    final content = Row(
+    final title = this.title;
+    final top = Row(
       children: [
         Container(
           width: 30,
@@ -295,8 +297,9 @@ class _Card extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 14),
-        Expanded(child: child),
-        if (!stacked) ...[const SizedBox(width: 12), button],
+        Expanded(child: title ?? child),
+        const SizedBox(width: 12),
+        button,
       ],
     );
     return Container(
@@ -310,13 +313,13 @@ class _Card extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 8,
-              children: [content, button],
-            )
-          : content,
+      child: title == null
+          ? top
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 5,
+              children: [top, child],
+            ),
     );
   }
 }
@@ -373,12 +376,12 @@ class _Emails extends StatelessWidget {
             chosen: chosen == email.id,
             action: 'Report',
             done: 'Reported',
-            stacked: _isNarrow(context),
+            title: _isNarrow(context) ? _sender(email) : null,
             onPressed: () => onChoose(email.id),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(email.senderName, style: strong(17, Sign.ink)),
+                if (!_isNarrow(context)) _sender(email),
                 // Never broken up, because every letter counts.
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -399,6 +402,9 @@ class _Emails extends StatelessWidget {
     );
   }
 }
+
+Widget _sender(EmailClue email) =>
+    Text(email.senderName, style: strong(17, Sign.ink));
 
 class _Computer extends StatelessWidget {
   const _Computer(this.id, this.computer, this.chosen, this.onChoose);

@@ -15,6 +15,7 @@ import '../game/sound.dart';
 import '../game/talk.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
+import '../ui/phone_size.dart';
 import '../ui/talk_panel.dart';
 import '../ui/theme.dart';
 import '../ui/touch.dart';
@@ -268,7 +269,7 @@ class _GameScreenState extends State<GameScreen> {
     }
     return size.width < 760
         ? 124
-        : size.height < 480
+        : isLow(size)
         ? 66
         : size.height < 680
         ? 12

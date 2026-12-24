@@ -99,6 +99,7 @@ did anything. There can be 300 rooms at once.
 | What the warden sees | `lib/screens/warden_desk.dart` and `evidence.dart` in the app |
 | The 3D campus | `campus_evac_flutter/lib/world` |
 | Colours and lettering | `campus_evac_flutter/lib/ui/theme.dart` |
+| How much smaller everything is on a phone | `campus_evac_flutter/lib/ui/phone_size.dart` |
 
 ## Loading and speed
 
