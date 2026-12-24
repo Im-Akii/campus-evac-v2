@@ -6,8 +6,7 @@ is right: fix this file in the same commit.
 
 The [README](../README.md) has the controls, the levels at a glance and the score.
 This file has what is behind them. Level 3 is still a plan, see
-[CAMPUS.md](CAMPUS.md). The version that is live is older and smaller, see
-[BUILDPLAN.md](BUILDPLAN.md).
+[CAMPUS.md](CAMPUS.md).
 
 ## The idea
 

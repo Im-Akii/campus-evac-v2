@@ -1,7 +1,7 @@
 # Build plan
 
 What is done, what is left, and what was decided. Last updated on 24 December
-2026. The live game is `ba56751`. Update it when something here changes, in the
+2026. The live game is `f2b62be`. Update it when something here changes, in the
 same commit.
 
 Only write **done** for something that was seen working, and say how it was
@@ -26,10 +26,9 @@ than extra features.
 
 | | |
 | --- | --- |
-| Live | https://campus-evac.serverpod.space, version `ba56751`, deployed on 24 December |
+| Live | https://campus-evac.serverpod.space, version `f2b62be`: the school with levels 1 and 2, deployed on 24 December at 23:30 |
 | Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
-| New on `main` | The school with two floors and levels 1 and 2, see [CAMPUS.md](CAMPUS.md). Built and tested on one PC. **Not live yet** |
 
 ## Done
 
@@ -66,27 +65,20 @@ Iris Xe), against a server on the same PC:
 
 ## Checked on the live site
 
-Version `ba56751`, on 24 December 2026, with real Chrome windows on one PC:
+Version `f2b62be`, on 24 December 2026 after 23:30, with real Chrome windows on one PC:
 
 | Check | Result |
 | --- | --- |
-| The site sends the file that was built and tested | Yes, compared byte by byte |
-| Whole game with two players and wrong choices | Escaped, 960 points |
+| The site sends the files that were built and tested | Yes, both versions of the app compared byte by byte |
+| Level 2 with two players | Escaped, 1000 points in 150 s, 51 to 59 frames per second with two windows on the same PC |
 | Neither browser received the other one's clues | Passed |
-| Whole game by one person at phone size, by touch | Escaped, 1000 points |
+| Level 1 by one person at phone size, by touch | Escaped, 1000 points, 52 to 60 frames per second |
+| Dropping out and coming back | Passed |
 | Link, messages, mouse and keyboard | Passed |
-| Speed | 58 to 60 frames per second in one window. 41 to 56 with two windows on the same PC, which only happens in tests |
 
-With the version before it, opening the game while the server slept showed the
-menu after 3.3 s, and the lobby 3.9 s after pressing the button. The server itself
-took 6.8 s to wake up.
-
-Checked on `65f032f`, a few hours earlier, and not again since: dropping out and
-coming back, and a whole game on Specialist.
-
-Fixed in `5a99aad`: about once in 40 times the game took the mouse back after
-the player let go of it, and about once in 12 it did not return it after a quick
-message. It asked the browser again before the browser had answered.
+Measured on an earlier version, and not again since: opening the game while the server
+slept showed the menu after 3.3 s, and the lobby 3.9 s after pressing the button. The
+server itself took 6.8 s to wake up.
 
 ## Left to do
 
@@ -144,7 +136,7 @@ How to work on them:
   messages came in.
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
-- The new school on a real phone, on any other computer, and online.
+- The new school on a real phone, and on any other computer.
 - Whether levels 1 and 2 are fun for people who do not know the game. The owner found
   both right, and everybody else who played them was a test. In random games that wait
   35 seconds at every puzzle, level 2 could always be won.
