@@ -39,7 +39,7 @@ than extra features.
 | Smoke, air, clock, three levels, hints, score and results | Tests, and games won and lost in Chrome |
 | Rooms by code or link, messages, dropping out and coming back | Tests, and `rejoin.mjs` and `controls.mjs` in Chrome |
 | One person in both seats | Whole games in Chrome |
-| Phone layout and touch | Whole games in Chrome at 390 x 844, imitating a phone, and the controls at 844 x 390. The version before the smaller letters was also tried on a real phone |
+| Phone layout and touch | Whole games in Chrome at 390 x 844, imitating a phone, and the controls at 844 x 390. Also seen on a real phone, where the size was found right |
 | 54 to 60 frames per second | Measured in games on a laptop with Intel Iris Xe. It fell to 49 with the PC busy |
 | Live on Serverpod Cloud | See *Checked on the live site* |
 
@@ -69,12 +69,10 @@ message. It asked the browser again before the browser had answered.
 
 ## Left to do
 
-In this order. The first three matter most for the demo.
+In this order.
 
-1. **Look at the smaller letters on a real phone.** The size is one number,
-   `_shortSide` in `phone_size.dart`: higher makes everything smaller.
-2. **Play it with two real people**, each on their own device, with sound on.
-3. **Record the demo and submit**, by 6 January.
+1. **Play it with two real people**, each on their own device, with sound on.
+2. **Record the demo and submit**, by 6 January.
 
 ## Not checked yet
 
