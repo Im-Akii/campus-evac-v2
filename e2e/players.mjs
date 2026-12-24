@@ -65,6 +65,19 @@ export async function joinRoom(page, code) {
   await page.until(() => page.view('warden'), 'the second seat', 25000);
 }
 
+/// Picks a level in the lobby, and makes sure that the server knows. A press at
+/// the very moment the partner joins can miss when it goes through the screen
+/// reader's layer, as it does here.
+export async function pickLevel(page, number) {
+  const name = ['lockdown', 'blackout', 'fightBack'][number - 1];
+  await page.until(async () => {
+    const card = await page.box('flt-semantics[role=button]', `Level ${number}`);
+    if (card) await page.clickAt(card.x, card.y);
+    await sleep(700);
+    return (await page.view('evacuee'))?.levelName === name;
+  }, `level ${number}`);
+}
+
 /// Waits until the player with this [role] is sent a view that passes [test].
 export const reach = (page, role, test, what, limit) =>
   page.until(async () => {

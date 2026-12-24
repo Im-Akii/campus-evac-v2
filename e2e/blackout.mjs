@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 
 import { sleep } from './browser.mjs';
 import { route, solvers, stands } from './campus.mjs';
-import { check, createRoom, Evacuee, joinRoom, reach, test } from './players.mjs';
+import { check, createRoom, Evacuee, joinRoom, pickLevel, reach, test } from './players.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -48,8 +48,7 @@ await test(options, async (arrive) => {
   const inside = () => first.view('evacuee');
   const desk = () => second.view('warden');
 
-  const card = await first.until(() => first.box('flt-semantics[role=button]', `Level ${options.level}`), 'the level');
-  await first.clickAt(card.x, card.y);
+  await pickLevel(first, Number(options.level));
   await sleep(5000);
   await first.shot(options.shots, '03-lobby');
   await first.click('Start the escape');

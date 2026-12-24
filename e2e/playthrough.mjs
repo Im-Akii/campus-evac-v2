@@ -8,7 +8,6 @@
 //   node playthrough.mjs --lose                stays in the smoke until the end
 //   node playthrough.mjs --url https://...     against a deployed game
 //   node playthrough.mjs --shots folder        keeps pictures of each step
-//   node playthrough.mjs --level 2             1, 2 or 3
 //   node playthrough.mjs --js                  the version for older browsers
 //   node playthrough.mjs --size 1280x600       in a window of this size
 //   node playthrough.mjs --solo --phone        on a phone, with one finger
@@ -24,7 +23,6 @@ const { values: options } = parseArgs({
     mistakes: { type: 'boolean', default: false },
     lose: { type: 'boolean', default: false },
     shots: { type: 'string' },
-    level: { type: 'string', default: '1' },
     scale: { type: 'string', default: '1' },
     js: { type: 'boolean', default: false },
     size: { type: 'string' },
@@ -61,13 +59,6 @@ async function play(arrive) {
     await sleep(350);
   };
 
-  if (options.level !== '1') {
-    const card = await first.until(
-      () => first.box('flt-semantics[role=button]', `Level ${options.level}`),
-      'the level',
-    );
-    await first.clickAt(card.x, card.y);
-  }
   // The campus is built while the players are in the lobby.
   await sleep(4500);
   await first.shot(options.shots, '03-lobby');
