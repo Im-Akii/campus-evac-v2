@@ -1,7 +1,7 @@
 # Build plan
 
 What is done, what is left, and what was decided. Last updated on 24 December
-2026, at `65f032f`. Update it when something here changes, in the same commit.
+2026, at `ba56751`. Update it when something here changes, in the same commit.
 
 Only write **done** for something that was seen working, and say how it was
 checked. Everything else goes under *Left to do* or *Not checked yet*.
@@ -25,7 +25,7 @@ than extra features.
 
 | | |
 | --- | --- |
-| Live | https://campus-evac.serverpod.space, version `65f032f`, deployed on 24 December |
+| Live | https://campus-evac.serverpod.space, version `ba56751`, deployed on 24 December |
 | Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
 
@@ -39,29 +39,31 @@ than extra features.
 | Smoke, air, clock, three levels, hints, score and results | Tests, and games won and lost in Chrome |
 | Rooms by code or link, messages, dropping out and coming back | Tests, and `rejoin.mjs` and `controls.mjs` in Chrome |
 | One person in both seats | Whole games in Chrome |
-| Phone layout and touch | Whole games in Chrome at 390 x 844, imitating a phone |
+| Phone layout and touch | Whole games in Chrome at 390 x 844, imitating a phone, and the controls at 844 x 390. The version before the smaller letters was also tried on a real phone |
 | 54 to 60 frames per second | Measured in games on a laptop with Intel Iris Xe. It fell to 49 with the PC busy |
 | Live on Serverpod Cloud | See *Checked on the live site* |
 
 ## Checked on the live site
 
-Version `65f032f`, on 24 December 2026, with real Chrome windows on one PC:
+Version `ba56751`, on 24 December 2026, with real Chrome windows on one PC:
 
 | Check | Result |
 | --- | --- |
 | The site sends the file that was built and tested | Yes, compared byte by byte |
-| Whole game with two players and wrong choices, on Recruit and on Specialist | Escaped both times, 960 points |
+| Whole game with two players and wrong choices | Escaped, 960 points |
 | Neither browser received the other one's clues | Passed |
 | Whole game by one person at phone size, by touch | Escaped, 1000 points |
 | Link, messages, mouse and keyboard | Passed |
-| Dropping out and coming back | Passed |
-| Letting go of the mouse 40 times, and 30 quick messages | The game never took it back, and always returned it |
+| Speed | 58 to 60 frames per second in one window. 41 to 56 with two windows on the same PC, which only happens in tests |
 
 With the version before it, opening the game while the server slept showed the
 menu after 3.3 s, and the lobby 3.9 s after pressing the button. The server itself
 took 6.8 s to wake up.
 
-Fixed in this version: about once in 40 times the game took the mouse back after
+Checked on `65f032f`, a few hours earlier, and not again since: dropping out and
+coming back, and a whole game on Specialist.
+
+Fixed in `5a99aad`: about once in 40 times the game took the mouse back after
 the player let go of it, and about once in 12 it did not return it after a quick
 message. It asked the browser again before the browser had answered.
 
@@ -69,16 +71,18 @@ message. It asked the browser again before the browser had answered.
 
 In this order. The first three matter most for the demo.
 
-1. **Play it with two real people**, each on their own device, with sound on.
-2. **Play it on a real phone**, Android and iPhone.
+1. **Look at the smaller letters on a real phone.** The size is one number,
+   `_shortSide` in `phone_size.dart`: higher makes everything smaller.
+2. **Play it with two real people**, each on their own device, with sound on.
 3. **Record the demo and submit**, by 6 January.
 
 ## Not checked yet
 
-- A real phone, and any iPhone or iPad.
+- Which kinds of phones it works on. One phone was tried, of an unknown make. No
+  iPad.
 - Safari and Firefox. The JavaScript version was only tried in Chrome.
-- A phone held sideways, and the Operator level, since the messages and the new
-  controls came in.
+- A whole game with a phone held sideways, and the Operator level since the
+  messages came in.
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 
