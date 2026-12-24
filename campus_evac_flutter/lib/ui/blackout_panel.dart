@@ -23,8 +23,11 @@ class BlackoutPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final place = view.headingRoom;
-    // The part of the school that the evacuee needs light in.
-    final needed = view.hasPower(place) ? null : zoneOf(place);
+    // The part of the school that the evacuee needs light in. One question at a
+    // time: until they are on that floor, the light is needed where they are.
+    final needed = view.changesFloor || view.hasPower(place)
+        ? null
+        : zoneOf(place);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

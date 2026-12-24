@@ -537,21 +537,22 @@ void main() {
         level: Level.blackout,
         mission: RoomId.staffRoom,
       ).copyWith(smokeByRoom: {'eastStairs': 0.8});
+      // One question at a time: first the stairs.
       await panel(view);
-      expect(find.textContaining('Switch on First West'), findsOneWidget);
+      expect(find.textContaining('Switch on'), findsNothing);
       expect(find.text('East Stairs, smoke 80%'), findsOneWidget);
       await tester.tap(find.text('West Stairs, clear'));
+      expect(done, ['westStairs']);
+
+      // Then the light, once they are upstairs.
+      final upstairs = view.copyWith(evacueeFloor: 1, stairs: 'westStairs');
+      await panel(upstairs);
+      expect(find.textContaining('Switch on First West'), findsOneWidget);
       await tester.tap(find.text('First West'));
       expect(done, ['westStairs', 'firstWest']);
 
-      // Upstairs, with light, there is nothing left to ask.
-      await panel(
-        view.copyWith(
-          evacueeFloor: 1,
-          stairs: 'westStairs',
-          poweredZone: PowerZone.firstWest.name,
-        ),
-      );
+      // With light there is nothing left to ask.
+      await panel(upstairs.copyWith(poweredZone: PowerZone.firstWest.name));
       expect(find.textContaining('Stairs'), findsNothing);
       expect(find.textContaining('Switch on'), findsNothing);
     });
