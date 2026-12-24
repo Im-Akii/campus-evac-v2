@@ -67,7 +67,9 @@ class SoundEffects {
     if (now.phase != GamePhase.playing || before.phase == GamePhase.lobby) {
       return;
     }
-    if (now.openDoors.length > before.openDoors.length) {
+    final notice = now.notice;
+    final isNews = notice != null && notice.id != before.notice?.id;
+    if (isNews && notice.good) {
       play(switch (now.mission) {
         'lab' => Cue.isolated,
         'cafeteria' => Cue.revoked,
@@ -75,10 +77,7 @@ class SoundEffects {
         _ => Cue.secured,
       });
     }
-    final notice = now.notice;
-    if (notice != null && notice.id != before.notice?.id && !notice.good) {
-      play(Cue.wrong);
-    }
+    if (isNews && !notice.good) play(Cue.wrong);
     if (roles().contains(PlayerRole.warden) &&
         now.step == MissionStep.authorize &&
         before.step != MissionStep.authorize) {

@@ -7,18 +7,78 @@ import 'material.dart';
 import 'theme.dart';
 
 /// Where somebody stands and which way they face.
-typedef Pose = ({double x, double z, double yaw});
+typedef Pose = ({double x, double z, int floor, double yaw});
 
-const double _minX = -7.6;
-const double _maxX = 19.6;
-const double _minZ = -18.6;
-const double _maxZ = 14.6;
+/// Where everything goes on the plan of one level. With two floors, the first
+/// floor is drawn above the ground floor.
+class PlanLayout {
+  PlanLayout._(this.areas);
+
+  static final Map<Level, PlanLayout> _made = {};
+
+  factory PlanLayout.of(Level level) =>
+      _made.putIfAbsent(level, () => PlanLayout._(_areasOf(level)));
+
+  /// What part of each floor is shown, from top to bottom.
+  final List<(int floor, Rect2 area)> areas;
+
+  static const _gap = 2.6;
+
+  static List<(int, Rect2)> _areasOf(Level level) {
+    const edge = 0.7;
+    Rect2 around(int floor) {
+      final here = [
+        for (final room in rooms)
+          if (room.isOn(floor) && _isShown(room.id, level)) room.bounds,
+      ];
+      double least(double Function(Rect2 area) of) =>
+          here.map(of).reduce(math.min) - edge;
+      double most(double Function(Rect2 area) of) =>
+          here.map(of).reduce(math.max) + edge;
+      return Rect2(
+        least((area) => area.minX),
+        least((area) => area.minZ),
+        most((area) => area.maxX),
+        most((area) => area.maxZ),
+      );
+    }
+
+    return [
+      if (level.opens(RoomId.upperHall)) (1, around(1)),
+      (0, around(0)),
+    ];
+  }
+
+  double get _minX => areas.map((part) => part.$2.minX).reduce(math.min);
+  late final double width =
+      areas.map((part) => part.$2.maxX).reduce(math.max) - _minX;
+  late final double height =
+      areas.fold(0.0, (sum, part) => sum + part.$2.depth) +
+      _gap * (areas.length - 1);
+
+  /// Where a place on the campus is on the plan, in metres from its corner.
+  Offset at(double x, double z, [int floor = 0]) {
+    var top = 0.0;
+    for (final (on, area) in areas) {
+      if (on == floor || on == 0) {
+        return Offset(x - _minX, top + z - area.minZ);
+      }
+      top += area.depth + _gap;
+    }
+    return Offset.zero;
+  }
+}
+
+/// The staircases are on the plan of every level, as they are closed on the
+/// first.
+bool _isShown(RoomId room, Level level) => level.opens(room) || room.isStairs;
 
 /// The campus as the kind of plan that hangs next to a fire exit, except that
 /// the doors, the smoke and the person on it are live.
 class FloorPlan extends StatelessWidget {
   const FloorPlan({
     super.key,
+    this.level = Level.lockdown,
     required this.person,
     required this.smoke,
     required this.openDoors,
@@ -28,10 +88,14 @@ class FloorPlan extends StatelessWidget {
     this.marks = const {},
     this.onMark,
     this.legend = true,
+    this.dark = const {},
     this.glide = const Duration(milliseconds: 220),
   });
 
-  final Pose person;
+  final Level level;
+
+  /// Null while nobody knows where they are.
+  final Pose? person;
   final Map<RoomId, double> smoke;
   final Set<DoorId> openDoors;
 
@@ -39,7 +103,7 @@ class FloorPlan extends StatelessWidget {
   final RoomId? focus;
 
   /// The corners still ahead of the person, as floor positions.
-  final List<Offset> wayOut;
+  final List<Spot> wayOut;
 
   /// What can be marked. Pressing one calls [onMark] with its name.
   final List<Device> devices;
@@ -47,102 +111,127 @@ class FloorPlan extends StatelessWidget {
   final ValueChanged<String>? onMark;
   final bool legend;
 
+  /// The rooms without power.
+  final Set<RoomId> dark;
+
   /// How long the person takes to reach a new position on the plan, which
   /// hides that positions arrive a few times a second.
   final Duration glide;
 
   @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: (_maxX - _minX) / (_maxZ - _minZ),
-    child: LayoutBuilder(
-      builder: (context, box) {
-        final scale = box.maxWidth / (_maxX - _minX);
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: Semantics(
-                label:
-                    'Floor plan. The evacuee is in the '
-                    '${roomAt(person.x, person.z)?.label ?? 'doorway'}.',
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _BuildingPainter(
-                      scale: scale,
-                      openDoors: openDoors,
-                      focus: focus,
-                      smoke: {
-                        for (final MapEntry(:key, :value) in smoke.entries)
-                          key: (value * 100).round() / 100,
-                      },
+  Widget build(BuildContext context) {
+    final layout = PlanLayout.of(level);
+    final person = this.person;
+    final at = person == null
+        ? 'somewhere in the dark'
+        : 'in the ${roomAt(person.x, person.z, person.floor)?.label ?? 'doorway'}';
+    return AspectRatio(
+      aspectRatio: layout.width / layout.height,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = box.maxWidth / layout.width;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: Semantics(
+                  label: 'Floor plan. The evacuee is $at.',
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _BuildingPainter(
+                        level: level,
+                        dark: dark,
+                        scale: scale,
+                        openDoors: openDoors,
+                        focus: focus,
+                        smoke: {
+                          for (final MapEntry(:key, :value) in smoke.entries)
+                            key: (value * 100).round() / 100,
+                        },
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (devices.isNotEmpty)
-              Positioned.fill(
-                child: CustomMultiChildLayout(
-                  delegate: _DeviceLayout(devices, scale),
-                  children: [
-                    for (final device in devices)
-                      LayoutId(
-                        id: device.id,
-                        child: _DeviceButton(
-                          device.id,
-                          small: scale < 16,
-                          marked: marks.contains(device.id),
-                          onPressed: onMark == null
-                              ? null
-                              : () => onMark!(device.id),
+              if (devices.isNotEmpty)
+                Positioned.fill(
+                  child: CustomMultiChildLayout(
+                    delegate: _DeviceLayout(devices, layout, scale),
+                    children: [
+                      for (final device in devices)
+                        LayoutId(
+                          id: device.id,
+                          child: _DeviceButton(
+                            device.id,
+                            small: scale < 16,
+                            marked: marks.contains(device.id),
+                            onPressed: onMark == null
+                                ? null
+                                : () => onMark!(device.id),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              if (person != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: TweenAnimationBuilder(
+                        tween: _PoseTween(end: person),
+                        duration: glide,
+                        builder: (context, pose, _) => CustomPaint(
+                          painter: _PersonPainter(layout, scale, pose, wayOut),
                         ),
                       ),
-                  ],
-                ),
-              ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: TweenAnimationBuilder(
-                    tween: _PoseTween(end: person),
-                    duration: glide,
-                    builder: (context, pose, _) => CustomPaint(
-                      painter: _PersonPainter(scale, pose, wayOut),
                     ),
                   ),
                 ),
-              ),
-            ),
-            // Outside the building there is an empty corner for it.
-            if (legend)
-              Positioned(
-                left: _at(5.3, 0, scale).dx,
-                top: _at(0, 7.4, scale).dy,
-                right: 0,
-                bottom: 0,
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.topLeft,
-                  child: _Legend(),
+              // Beside the courtyard there is an empty corner for it.
+              if (legend)
+                Positioned(
+                  left: layout.at(17.6, 0).dx * scale,
+                  top: layout.at(0, 6.4).dy * scale,
+                  width: 12.6 * scale,
+                  height: 23 * scale,
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.topLeft,
+                    child: _Legend(),
+                  ),
                 ),
-              ),
-          ],
-        );
-      },
-    ),
-  );
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
-Offset _at(double x, double z, double scale) =>
-    Offset((x - _minX) * scale, (z - _minZ) * scale);
-
-/// The way out from [from], along the lanes between the furniture.
-List<Offset> wayOutFrom(RoomId from) => const [
-  [Offset(0, 6)],
-  [Offset(0, 0), Offset(7, 0)],
-  [Offset(13, 0), Offset(13, -6)],
-  [Offset(13, -12), Offset(7, -12)],
-  [Offset(assemblyX, assemblyZ)],
-].skip(from.index).expand((corners) => corners).toList();
+/// The way out from [from]: along the middle of the corridors and halls, and
+/// through the doors.
+List<Spot> wayOutFrom(RoomId from, [Level level = Level.lockdown]) {
+  final way = <Spot>[];
+  final route = routeBetween(from, RoomId.yard, usable: level.uses) ?? const [];
+  var room = from;
+  void add(double x, double z, int floor) =>
+      way.add((x: x, z: z, floor: floor));
+  for (final door in route) {
+    if (room.isStairs) {
+      final side = roomById(room).bounds.centerX.sign;
+      final floors = door.floor == 1 ? [0, 1] : [1, 0];
+      for (final floor in floors) {
+        add(side * (floor == 0 ? 28.5 : 25.5), -8.7, floor);
+      }
+    } else if (room.isCorridor || room == RoomId.foyer) {
+      if (way.isNotEmpty) add(way.last.x, 2, door.floor);
+      if (door.alongX) add(door.x, 2, door.floor);
+    }
+    add(door.x, door.z, door.floor);
+    room = door.across(room);
+  }
+  add(assemblyX, assemblyZ, 0);
+  return way;
+}
 
 class _PoseTween extends Tween<Pose> {
   _PoseTween({required Pose end}) : super(end: end);
@@ -157,6 +246,7 @@ class _PoseTween extends Tween<Pose> {
     return (
       x: from.x + (to.x - from.x) * t,
       z: from.z + (to.z - from.z) * t,
+      floor: to.floor,
       yaw: from.yaw + turn * t,
     );
   }
@@ -165,23 +255,24 @@ class _PoseTween extends Tween<Pose> {
 /// Puts each device's button next to it, on the side where it does not cover
 /// the spot the evacuee stands on to use it.
 class _DeviceLayout extends MultiChildLayoutDelegate {
-  _DeviceLayout(this.devices, this.scale);
+  _DeviceLayout(this.devices, this.layout, this.scale);
 
   final List<Device> devices;
+  final PlanLayout layout;
   final double scale;
 
   @override
   void performLayout(Size size) {
     for (final device in devices) {
       final child = layoutChild(device.id, BoxConstraints.loose(size));
-      final at = _at(device.x, device.z, scale);
+      final at =
+          layout.at(device.x, device.z, roomById(device.room).floor) * scale;
       // The pin in the button is this far from its edge.
       const pin = 12.0;
       final left = switch (device.kind) {
-        DeviceKind.computer ||
         DeviceKind.cardReader ||
-        DeviceKind.gateRelease => at.dx - pin,
-        DeviceKind.badgeTerminal => at.dx - child.width + pin,
+        DeviceKind.gateRelease ||
+        DeviceKind.badgeTerminal => at.dx - pin,
         _ => at.dx - child.width / 2,
       };
       positionChild(
@@ -189,7 +280,7 @@ class _DeviceLayout extends MultiChildLayoutDelegate {
         Offset(
           left.clamp(0, math.max(0, size.width - child.width)),
           (device.kind == DeviceKind.gateRelease
-                  ? at.dy + 0.3 * scale
+                  ? at.dy + 0.5 * scale
                   : at.dy - child.height / 2)
               .clamp(0, size.height - child.height),
         ),
@@ -199,7 +290,9 @@ class _DeviceLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_DeviceLayout old) =>
-      old.scale != scale || !listEquals(old.devices, devices);
+      old.scale != scale ||
+      old.layout != layout ||
+      !listEquals(old.devices, devices);
 }
 
 class _DeviceButton extends StatelessWidget {
@@ -300,23 +393,28 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// Where each room's name goes, clear of its furniture and devices.
+/// Where some rooms' names go, clear of their furniture and devices. The others
+/// are in the middle.
 const _labels = {
-  RoomId.foyer: Offset(2.3, 10.6),
-  RoomId.library: Offset(2.6, 1.9),
-  RoomId.lab: Offset(15.5, 1.1),
-  RoomId.cafeteria: Offset(10.5, -10.3),
-  RoomId.yard: Offset(-2.9, -15.4),
+  RoomId.foyer: Offset(0.6, 6.4),
+  RoomId.library: Offset(-14.4, -5.4),
+  RoomId.lab: Offset(-1, -5.7),
+  RoomId.cafeteria: Offset(14.6, -4.4),
+  RoomId.yard: Offset(0, 28),
 };
 
 class _BuildingPainter extends CustomPainter {
   _BuildingPainter({
+    required this.level,
+    required this.dark,
     required this.scale,
     required this.openDoors,
     required this.focus,
     required this.smoke,
   });
 
+  final Level level;
+  final Set<RoomId> dark;
   final double scale;
   final Set<DoorId> openDoors;
   final RoomId? focus;
@@ -324,9 +422,15 @@ class _BuildingPainter extends CustomPainter {
 
   static const _smokeColor = Color(0xFFA9B4AE);
 
-  Rect _box(Rect2 r) => Rect.fromPoints(
-    _at(r.minX, r.minZ, scale),
-    _at(r.maxX, r.maxZ, scale),
+  late final PlanLayout _layout = PlanLayout.of(level);
+  late final List<Room> _shown = [
+    for (final room in rooms)
+      if (_isShown(room.id, level)) room,
+  ];
+
+  Rect _box(Rect2 area, [int floor = 0]) => Rect.fromPoints(
+    _layout.at(area.minX, area.minZ, floor) * scale,
+    _layout.at(area.maxX, area.maxZ, floor) * scale,
   );
 
   @override
@@ -335,47 +439,125 @@ class _BuildingPainter extends CustomPainter {
     final outline = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
-    for (final room in rooms) {
-      final area = _box(room.bounds);
+    // The staircases are on both floors.
+    final onFloors = [
+      for (final (floor, _) in _layout.areas)
+        for (final room in _shown)
+          if (room.isOn(floor)) (floor, room),
+    ];
+    for (final (floor, room) in onFloors) {
       fill.color = room.id == focus ? Sign.raised : Sign.night;
-      canvas.drawRect(area, fill);
+      canvas.drawRect(_box(room.bounds, floor), fill);
     }
     for (final item in furniture) {
-      final area = _box(item.bounds);
-      final soft =
-          item.kind == FurnitureKind.planter || item.kind == FurnitureKind.chair
-          ? Radius.circular(area.shortestSide / 3)
-          : const Radius.circular(1.5);
-      final shape = RRect.fromRectAndRadius(area, soft);
+      final area = item.bounds;
+      final room = roomAt(area.centerX, area.centerZ, item.floor);
+      if (room == null || !level.opens(room)) continue;
+      final box = _box(area, item.floor);
+      final soft = switch (item.kind) {
+        FurnitureKind.tree => Radius.circular(box.longestSide),
+        FurnitureKind.planter ||
+        FurnitureKind.chair => Radius.circular(box.shortestSide / 3),
+        _ => const Radius.circular(1.5),
+      };
+      final shape = RRect.fromRectAndRadius(
+        item.kind == FurnitureKind.tree ? box.inflate(scale * 0.9) : box,
+        soft,
+      );
       canvas
         ..drawRRect(shape, fill..color = const Color(0xFF1E3A2D))
         ..drawRRect(shape, outline..color = Sign.line);
     }
-    for (final room in rooms) {
+    for (final (floor, room) in onFloors) {
+      if (room.id.isStairs) _drawStairs(canvas, _box(room.bounds, floor));
+    }
+    for (final (floor, room) in onFloors) {
       final thickness = smoke[room.id] ?? 0;
-      if (thickness > 0.02) _drawSmoke(canvas, room, thickness);
+      if (thickness > 0.02) {
+        _drawSmoke(canvas, room.id, _box(room.bounds, floor), thickness);
+      }
+    }
+
+    // Without power, a room is hatched.
+    for (final (floor, room) in onFloors) {
+      if (dark.contains(room.id)) _drawDark(canvas, _box(room.bounds, floor));
     }
 
     fill.color = Sign.pale;
-    for (final wall in walls) {
-      canvas.drawRect(_box(wall), fill);
+    for (final (floor, _) in _layout.areas) {
+      for (final wall in walls[floor]) {
+        canvas.drawRect(_box(wall, floor), fill);
+      }
+    }
+    if (level.opens(RoomId.gym)) {
+      for (final wall in gymWalls) {
+        canvas.drawRect(_box(wall), fill);
+      }
+    } else {
+      // Its wall still closes the courtyard on that side.
+      canvas.drawRect(_box(const Rect2(-16.15, 13.85, -15.85, 30.15)), fill);
     }
     fill.color = Sign.green;
-    for (final low in [...yardWalls, ...fences]) {
+    final outside = level.opens(RoomId.field);
+    for (final low in [
+      ...yardWalls,
+      if (outside) ...fences,
+      // The end of the courtyard, either side of its gate.
+      if (!outside) ...const [
+        Rect2(-15.85, 29.85, -1, 30.15),
+        Rect2(1, 29.85, 16.15, 30.15),
+      ],
+    ]) {
       canvas.drawRect(_box(low), fill);
     }
     _drawAssemblyPoint(canvas);
     for (final door in doors) {
+      if (!_layout.areas.any((part) => part.$1 == door.floor)) continue;
+      if (!_isShown(door.from, level) && !_isShown(door.to, level)) continue;
       _drawDoor(canvas, door, open: openDoors.contains(door.id));
     }
-    for (final room in rooms) {
-      _drawLabel(canvas, room.id);
+    for (final (floor, room) in onFloors) {
+      _drawLabel(canvas, room, floor);
     }
   }
 
+  void _drawDark(Canvas canvas, Rect area) {
+    canvas
+      ..save()
+      ..clipRect(area)
+      ..drawRect(area, Paint()..color = const Color(0x8A000000));
+    final line = Paint()
+      ..color = const Color(0x4D7F9187)
+      ..strokeWidth = 1;
+    for (var x = area.left - area.height; x < area.right; x += 9) {
+      canvas.drawLine(
+        Offset(x, area.bottom),
+        Offset(x + area.height, area.top),
+        line,
+      );
+    }
+    canvas.restore();
+  }
+
+  void _drawStairs(Canvas canvas, Rect area) {
+    final line = Paint()
+      ..color = Sign.line
+      ..strokeWidth = 1;
+    final top = area.top + area.height * 0.25;
+    final bottom = area.bottom - area.height * 0.2;
+    for (var i = 0; i <= 10; i++) {
+      final y = top + (bottom - top) * i / 10;
+      canvas.drawLine(Offset(area.left, y), Offset(area.right, y), line);
+    }
+    canvas.drawLine(
+      Offset(area.center.dx, top),
+      Offset(area.center.dx, area.bottom),
+      line..strokeWidth = 2,
+    );
+  }
+
   /// Puffs that always sit in the same places, so only their thickness moves.
-  void _drawSmoke(Canvas canvas, Room room, double thickness) {
-    final area = _box(room.bounds);
+  void _drawSmoke(Canvas canvas, RoomId room, Rect area, double thickness) {
     canvas
       ..save()
       ..clipRect(area)
@@ -383,7 +565,7 @@ class _BuildingPainter extends CustomPainter {
         area,
         Paint()..color = _smokeColor.withValues(alpha: thickness * 0.3),
       );
-    final random = math.Random(room.id.index);
+    final random = math.Random(room.index);
     final paint = Paint()
       ..color = _smokeColor.withValues(alpha: thickness * 0.28);
     for (var i = 0; i < 16; i++) {
@@ -404,7 +586,7 @@ class _BuildingPainter extends CustomPainter {
   }
 
   void _drawDoor(Canvas canvas, Door door, {required bool open}) {
-    final center = _at(door.x, door.z, scale);
+    final center = _layout.at(door.x, door.z, door.floor) * scale;
     final half = doorWidth / 2 * scale;
     final along = door.alongX ? Offset(half, 0) : Offset(0, half);
     canvas.drawLine(
@@ -436,7 +618,7 @@ class _BuildingPainter extends CustomPainter {
 
   /// Four arrows pointing inward, as on a real assembly point sign.
   void _drawAssemblyPoint(Canvas canvas) {
-    final center = _at(assemblyX, assemblyZ, scale);
+    final center = _layout.at(assemblyX, assemblyZ) * scale;
     final radius = assemblyRadius * scale;
     canvas.drawCircle(center, radius, Paint()..color = Sign.green);
     final arrow = Path()
@@ -458,30 +640,39 @@ class _BuildingPainter extends CustomPainter {
     }
   }
 
-  void _drawLabel(Canvas canvas, RoomId room) {
+  void _drawLabel(Canvas canvas, Room place, int floor) {
+    final room = place.id;
     final thickness = smoke[room] ?? 0;
-    final painter = TextPainter(
+    // A corridor is long and flat, and a staircase is narrow.
+    final flat = room.isCorridor;
+    final size = math.max(flat || room.isStairs ? 10.5 : 12.0, 0.95 * scale);
+    TextPainter lettering(String name) => TextPainter(
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
       text: TextSpan(
-        // The fence leaves too little width for the yard's name in one line.
-        text: room == RoomId.yard
-            ? room.label.replaceFirst(' ', '\n')
-            : room.label,
-        style: strong(
-          math.max(12, 0.95 * scale),
-          room == focus ? Sign.bright : Sign.pale,
-        ),
+        text: name,
+        style: strong(size, room == focus ? Sign.bright : Sign.pale),
         children: [
           if (thickness > 0.02)
             TextSpan(
-              text: '\nSmoke ${(thickness * 100).round()}%',
+              // On the stairs there is no space for more than the number.
+              text:
+                  '${flat ? '  ' : '\n'}${room.isStairs ? '' : 'Smoke '}'
+                  '${(thickness * 100).round()}%',
               style: strong(math.max(11, 0.74 * scale)),
             ),
         ],
       ),
     )..layout();
-    final center = _at(_labels[room]!.dx, _labels[room]!.dy, scale);
+    var painter = lettering(room.label);
+    // A narrow room gets its name in two lines.
+    if (!flat && painter.width > place.bounds.width * scale - 10) {
+      painter.dispose();
+      painter = lettering(room.label.replaceFirst(' ', '\n'));
+    }
+    final spot =
+        _labels[room] ?? Offset(place.bounds.centerX, place.bounds.centerZ);
+    final center = _layout.at(spot.dx, spot.dy, floor) * scale;
     final box = Rect.fromCenter(
       center: center,
       width: painter.width + 12,
@@ -511,25 +702,29 @@ class _BuildingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BuildingPainter old) =>
       old.scale != scale ||
+      old.level != level ||
       old.focus != focus ||
+      !setEquals(old.dark, dark) ||
       !setEquals(old.openDoors, openDoors) ||
       !mapEquals(old.smoke, smoke);
 }
 
 class _PersonPainter extends CustomPainter {
-  _PersonPainter(this.scale, this.pose, this.wayOut);
+  _PersonPainter(this.layout, this.scale, this.pose, this.wayOut);
 
+  final PlanLayout layout;
   final double scale;
   final Pose pose;
-  final List<Offset> wayOut;
+  final List<Spot> wayOut;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final here = _at(pose.x, pose.z, scale);
+    final here = layout.at(pose.x, pose.z, pose.floor) * scale;
     if (wayOut.isNotEmpty) {
       _drawWayOut(canvas, [
         here,
-        for (final corner in wayOut) _at(corner.dx, corner.dy, scale),
+        for (final corner in wayOut)
+          layout.at(corner.x, corner.z, corner.floor) * scale,
       ]);
     }
     final radius = math.max(9.0, 0.66 * scale);

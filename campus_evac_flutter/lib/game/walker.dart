@@ -11,9 +11,11 @@ import 'read_view.dart';
 class Walker {
   Walker(this._connection) {
     final view = _connection.view!;
-    x = view.evacueeX;
-    z = view.evacueeZ;
-    yaw = view.evacueeYaw;
+    // The evacuee is always told where they are.
+    x = view.evacueeX!;
+    z = view.evacueeZ!;
+    floor = view.evacueeFloor!;
+    yaw = view.evacueeYaw!;
     _correctionId = view.correctionId;
   }
 
@@ -21,6 +23,9 @@ class Walker {
 
   late double x;
   late double z;
+
+  /// 0 on the ground, 1 upstairs.
+  late int floor;
 
   /// Zero faces north. Positive turns to the right.
   late double yaw;
@@ -34,6 +39,7 @@ class Walker {
   double forward = 0;
   double strafe = 0;
   double turn = 0;
+  bool running = false;
 
   static const _sendEvery = 0.1;
   static const _turnSpeed = 2.2;
@@ -53,8 +59,9 @@ class Walker {
     final view = _connection.view!;
     if (view.correctionId != _correctionId) {
       _correctionId = view.correctionId;
-      x = view.evacueeX;
-      z = view.evacueeZ;
+      x = view.evacueeX!;
+      z = view.evacueeZ!;
+      floor = view.evacueeFloor!;
     }
     if (view.phase != GamePhase.playing || !_connection.online) return;
 
@@ -63,7 +70,8 @@ class Walker {
     yaw += turn * _turnSpeed * dt;
     final length = math.sqrt(forward * forward + strafe * strafe);
     if (length > 0) {
-      final scale = walkSpeed * dt / math.max(1, length);
+      final speed = running ? runSpeed : walkSpeed;
+      final scale = speed * dt / math.max(1, length);
       final sin = math.sin(yaw);
       final cos = math.cos(yaw);
       final next = slideMove(
@@ -72,12 +80,14 @@ class Walker {
         (sin * forward + cos * strafe) * scale,
         (-cos * forward + sin * strafe) * scale,
         view.doors,
+        floor: floor,
       );
       final dx = next.x - x;
       final dz = next.z - z;
       walked += math.sqrt(dx * dx + dz * dz);
       x = next.x;
       z = next.z;
+      floor = next.floor;
     }
 
     _sinceSent += dt;
@@ -92,6 +102,8 @@ class Walker {
     _sentX = x;
     _sentZ = z;
     _sentYaw = yaw;
-    _connection.send(PlayerInput(type: InputType.move, x: x, z: z, yaw: yaw));
+    _connection.send(
+      PlayerInput(type: InputType.move, x: x, z: z, floor: floor, yaw: yaw),
+    );
   }
 }
