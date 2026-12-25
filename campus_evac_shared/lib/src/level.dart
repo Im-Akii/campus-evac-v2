@@ -1,6 +1,9 @@
 import 'layout.dart';
 
-/// The three levels. Each opens more of the same campus.
+/// Seconds a wrong choice costs where there is no smoke to come closer.
+const double outdoorPenalty = 30;
+
+/// The three levels, on different parts of the same campus.
 enum Level {
   lockdown(
     'Lockdown',
@@ -23,8 +26,8 @@ enum Level {
   ),
   fightBack(
     'The hacker fights back',
-    incidents: 6,
-    seconds: 720,
+    incidents: 4,
+    seconds: 600,
     smokeSpeed: 1,
     wrongChoiceSmoke: 35,
     extraDecoys: 2,
@@ -73,7 +76,21 @@ enum Level {
   int get number => index + 1;
 
   /// Whether the power is out: dark, with one zone lit at a time.
-  bool get hasBlackout => index >= blackout.index;
+  bool get hasBlackout => this == blackout;
+
+  /// Whether the hacker plays tricks, and the way out leads across the grounds.
+  bool get hasHacker => this == fightBack;
+
+  /// Where the assembly point is.
+  RoomId get exitRoom => hasHacker ? RoomId.gate : RoomId.yard;
+  double get assemblyZ => hasHacker ? farAssemblyZ : courtyardAssemblyZ;
+
+  /// Whether somebody who stands here has escaped.
+  bool isOut(double x, double z) {
+    final dx = x - assemblyX;
+    final dz = z - assemblyZ;
+    return dx * dx + dz * dz <= assemblyRadius * assemblyRadius;
+  }
 
   /// The levels players can pick.
   static List<Level> get playable => [
@@ -86,7 +103,7 @@ enum Level {
     lockdown => _groundFloor.contains(room),
     blackout =>
       roomById(room).floor == 1 || room.isStairs || lockdown.opens(room),
-    fightBack => true,
+    fightBack => _grounds.contains(room) || lockdown.opens(room),
   };
 
   Set<RoomId> get openRooms => {
@@ -97,6 +114,8 @@ enum Level {
   /// Whether [door] leads from one part of this level to another.
   bool uses(Door door) => opens(door.from) && opens(door.to);
 }
+
+const _grounds = {RoomId.gym, RoomId.field, RoomId.gate};
 
 const _groundFloor = {
   RoomId.foyer,

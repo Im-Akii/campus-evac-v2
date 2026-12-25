@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 void main() {
   SmokeSpread spread([RoomId from = RoomId.westCorridor]) =>
-      SmokeSpread(from, open: Level.fightBack.openRooms);
+      SmokeSpread(from, open: RoomId.values.toSet());
 
   test('starts clear and only grows', () {
     final smoke = spread();

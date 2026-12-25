@@ -621,6 +621,12 @@ enum FurnitureKind {
 
   /// The mixing desk in the broadcast room, used from its south side.
   console,
+
+  /// The table with the Wi-Fi scanner in the gym, used from its east side.
+  scannerDesk,
+
+  /// A post with a panel on its north side.
+  panelPost,
 }
 
 enum Side { north, east, south, west }
@@ -933,6 +939,18 @@ final List<Furniture> furniture = [
     2.1,
     floor: 1,
   ),
+  // Gym
+  const Furniture(
+    FurnitureKind.scannerDesk,
+    Rect2(-26.6, 19.1, -25.8, 20.9),
+    0.78,
+  ),
+  const Furniture(FurnitureKind.bench, Rect2(-35.6, 12, -35.1, 15), 0.45),
+  const Furniture(FurnitureKind.bench, Rect2(-35.6, 25, -35.1, 28), 0.45),
+  const Furniture(FurnitureKind.bench, Rect2(-17.2, 12, -16.7, 15), 0.45),
+  // At the gates
+  const Furniture(FurnitureKind.panelPost, Rect2(2.05, 29.5, 2.35, 29.7), 1.62),
+  const Furniture(FurnitureKind.panelPost, Rect2(2.25, 73.3, 2.55, 73.5), 1.62),
   // Courtyard
   const Furniture(FurnitureKind.planter, Rect2(3.4, 16.4, 4.4, 17.4), 0.6),
   const Furniture(FurnitureKind.planter, Rect2(-4.4, 16.4, -3.4, 17.4), 0.6),
@@ -944,13 +962,27 @@ final List<Furniture> furniture = [
   const Furniture(FurnitureKind.tree, Rect2(-11.8, 26.2, -11.2, 26.8), 5),
 ];
 
+/// What stands on the sports field: the stand, the goalposts and the poles of
+/// the floodlights.
+const List<Rect2> fieldSolids = [
+  Rect2(32, 42, 35.4, 64),
+  Rect2(-25.06, 50.14, -24.94, 50.26),
+  Rect2(-25.06, 55.74, -24.94, 55.86),
+  Rect2(24.94, 50.14, 25.06, 50.26),
+  Rect2(24.94, 55.74, 25.06, 55.86),
+  Rect2(-29.12, 35.88, -28.88, 36.12),
+  Rect2(28.88, 35.88, 29.12, 36.12),
+  Rect2(-29.12, 69.88, -28.88, 70.12),
+  Rect2(28.88, 69.88, 29.12, 70.12),
+];
+
 /// Everything that always blocks the way on each floor. Doors come on top.
 final List<List<Rect2>> solids = [
   for (final floor in const [0, 1])
     [
       ...walls[floor],
       ...stairRails,
-      if (floor == 0) ...[...gymWalls, ...yardWalls, ...fences],
+      if (floor == 0) ...[...gymWalls, ...yardWalls, ...fences, ...fieldSolids],
       for (final item in furniture)
         if (item.floor == floor) item.bounds,
     ],
@@ -963,10 +995,7 @@ const double spawnZ = 12;
 /// Reaching this circle ends the game with an escape.
 const double assemblyRadius = 1.6;
 const double assemblyX = 0;
-const double assemblyZ = 24;
 
-bool isAtAssemblyPoint(double x, double z) {
-  final dx = x - assemblyX;
-  final dz = z - assemblyZ;
-  return dx * dx + dz * dz <= assemblyRadius * assemblyRadius;
-}
+/// In the courtyard, and behind the main gate.
+const double courtyardAssemblyZ = 24;
+const double farAssemblyZ = 80;

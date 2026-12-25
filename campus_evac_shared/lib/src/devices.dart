@@ -15,6 +15,13 @@ enum DeviceKind {
   /// Who has which job, in the staff room.
   dutyBoard,
   broadcastConsole,
+  wifiScanner,
+
+  /// On the gate to the sports field, where the hacker locks it again.
+  gatePanel,
+
+  /// At the main gate, where the team names the stolen account.
+  gateTerminal,
 }
 
 /// Something in the campus that the evacuee can use and the warden can mark.
@@ -128,6 +135,25 @@ const List<Device> devices = [
     0.6,
     1.15,
     -8.7,
+  ),
+  Device('Wi-Fi scanner', DeviceKind.wifiScanner, RoomId.gym, -26, 1.15, 20),
+  Device(
+    'Gate lock',
+    DeviceKind.gatePanel,
+    RoomId.yard,
+    2.2,
+    1.35,
+    29.45,
+    incident: RoomId.field,
+  ),
+  Device(
+    'Gate terminal',
+    DeviceKind.gateTerminal,
+    RoomId.field,
+    2.4,
+    1.35,
+    73.25,
+    incident: RoomId.gate,
   ),
 ];
 
@@ -343,12 +369,12 @@ const List<SecurityCamera> securityCameras = [
   ),
   SecurityCamera(
     RoomId.field,
-    x: 14,
+    x: 12,
     y: 6,
-    z: 30.8,
-    lookX: -2,
+    z: 44,
+    lookX: 0,
     lookY: 0,
-    lookZ: 54,
+    lookZ: 66,
   ),
   SecurityCamera(
     RoomId.gate,

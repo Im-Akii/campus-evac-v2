@@ -71,13 +71,15 @@ void main() {
     for (var i = 1; i < Level.values.length; i++) {
       final easier = Level.values[i - 1];
       final harder = Level.values[i];
-      expect(harder.openRooms, containsAll(easier.openRooms));
-      expect(harder.openRooms.length, greaterThan(easier.openRooms.length));
       expect(harder.seconds, greaterThan(easier.seconds));
       expect(harder.smokeSpeed, greaterThanOrEqualTo(easier.smokeSpeed));
       expect(harder.wrongChoiceSmoke, greaterThan(easier.wrongChoiceSmoke));
       expect(harder.extraDecoys, greaterThan(easier.extraDecoys));
       expect(harder.autoHintSeconds, isNull);
+    }
+    for (final level in Level.values.skip(1)) {
+      expect(level.openRooms, containsAll(Level.lockdown.openRooms));
+      expect(level.incidents, greaterThan(Level.lockdown.incidents));
     }
     expect(Level.lockdown.autoHintSeconds, isNotNull);
     expect(Level.playable, contains(Level.lockdown));

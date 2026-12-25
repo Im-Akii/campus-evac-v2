@@ -38,9 +38,15 @@ void main() {
     }
   });
 
-  test('spawn and the assembly point can be stood on', () {
+  test('spawn and both assembly points can be stood on', () {
     expect(canStand(spawnX, spawnZ, {}), isTrue);
-    expect(canStand(assemblyX, assemblyZ, {}), isTrue);
+    for (final level in Level.values) {
+      expect(canStand(assemblyX, level.assemblyZ, {}), isTrue);
+      expect(roomAt(assemblyX, level.assemblyZ), level.exitRoom);
+      expect(level.isOut(assemblyX, level.assemblyZ), isTrue);
+    }
+    // The courtyard is not the end of the last level.
+    expect(Level.fightBack.isOut(assemblyX, courtyardAssemblyZ), isFalse);
   });
 
   test('a door is the only way from one room to the next', () {
@@ -139,6 +145,14 @@ void main() {
     }
     expect(Level.lockdown.openRooms, hasLength(7));
     expect(Level.blackout.openRooms, isNot(contains(RoomId.gym)));
-    expect(Level.fightBack.openRooms, RoomId.values.toSet());
+    // Out across the grounds, without the stairs.
+    expect(
+      Level.fightBack.openRooms,
+      containsAll([RoomId.gym, RoomId.field, RoomId.gate]),
+    );
+    expect(
+      Level.fightBack.openRooms.where((id) => roomById(id).floor == 1),
+      isEmpty,
+    );
   });
 }
