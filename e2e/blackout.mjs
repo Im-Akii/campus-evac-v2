@@ -8,7 +8,8 @@
 import { parseArgs } from 'node:util';
 
 import { sleep } from './browser.mjs';
-import { route, solvers, stands } from './campus.mjs';
+import { route, stands } from './campus.mjs';
+import { solve } from './incidents.mjs';
 import { check, createRoom, Evacuee, joinRoom, pickLevel, reach, test } from './players.mjs';
 
 const { values: options } = parseArgs({
@@ -108,8 +109,7 @@ await test(options, async (arrive) => {
   let seen = true;
   const speeds = [];
   for (let done = 0; ; done++) {
-    let view = await reach(first, 'evacuee', (v) => v.step === 'investigate' && v.roomsSecured === done, 'the next incident');
-    const { mission } = view;
+    const { mission } = await reach(first, 'evacuee', (v) => v.step === 'investigate' && v.roomsSecured === done, 'the next incident');
     if (mission === 'yard') break;
     const { spots, look, zone } = stands[mission];
     // The warden sees where the smoke is, and keeps the evacuee out of it.
@@ -137,29 +137,21 @@ await test(options, async (arrive) => {
     await sleep(700);
     await first.shot(options.shots, `4${done}-${mission}-light`);
     here = mission;
-    let solution;
-    if (mission === 'lab') solution = await lab();
-    else if (mission === 'cafeteria') solution = await cafeteria();
-    else {
-      await first.press('KeyE');
-      view = await reach(first, 'evacuee', (v) => Object.keys(v.evacuee).some((k) => evacueeOnly.includes(k)), 'the screen');
-      await sleep(400);
-      await first.shot(options.shots, `5${done}-${mission}-screen`);
-      solution = solvers[mission](view.evacuee, (await desk()).warden);
-      await first.click(solution.button, solution.place);
-    }
+    const solution = await solve(mission, {
+      first, evacuee, desk, shot: () => first.shot(options.shots, `5${done}-${mission}-screen`),
+    });
     if (options.solo) await sit('warden');
     await sleep(250);
     await second.shot(options.shots, `6${done}-${mission}-desk`);
     await confirm(solution.answer, solution.confirm);
-    view = await reach(first, 'evacuee', (v) => v.roomsSecured === done + 1, `${mission} to be secured`);
+    const view = await reach(first, 'evacuee', (v) => v.roomsSecured === done + 1, `${mission} to be secured`);
     const wrong = [first, second].flatMap((page) => page.problems);
     check(`${mission} is secured`, !wrong.length, wrong.join() || `${Math.round(view.air)}% air, ${Math.round(view.secondsLeft)} s left`);
     await sit('evacuee');
     // The screen closes by itself. This only frees a mouse.
     if (!options.phone) await first.press('Escape');
     // Back to the door.
-    await evacuee.walk([...spots].reverse().slice(1), { run: true });
+    await evacuee.walk(solution.back, { run: true });
   }
   check('the warden sees where the evacuee is, also in the dark', seen);
   check('it runs smoothly in the dark', Math.min(...speeds) >= 30, speeds.join(', '));
@@ -185,55 +177,5 @@ await test(options, async (arrive) => {
     const inWarden = await second.js('watcher.received()');
     check('the evacuee never received the warden\'s records', !wardenOnly.some((key) => inEvacuee.includes(key)));
     check('the warden never received the evacuee\'s evidence', !evacueeOnly.some((key) => inWarden.includes(key)));
-  }
-
-  async function lab() {
-    const { traffic } = (await desk()).warden;
-    const busy = traffic.filter((row) => row.megabytes >= 50).map(({ id }) => id).sort();
-    const at = {
-      'PC-01': [[[-3.4, -1.6], [-4.7, -2.1]], [-5, -3.5]],
-      'PC-02': [[[1.2, -1.6], [2.7, -2.1]], [3, -3.5]],
-      'PC-03': [[[-1, -5.8], [-4.7, -6.6]], [-5, -8.2]],
-      'PC-04': [[[-1, -5.8], [2.7, -6.6]], [3, -8.2]],
-    };
-    for (const id of busy) {
-      const [spots, table] = at[id];
-      await evacuee.walk(spots);
-      await evacuee.face(...table);
-      await first.press('KeyE');
-      const view = await reach(first, 'evacuee', (v) => v.evacuee.computers?.some((c) => c.id === id), id);
-      await sleep(300);
-      const { activity } = view.evacuee.computers.find((c) => c.id === id);
-      const guilty = /Nothing is running|No programs are open/.test(activity);
-      if (guilty) await first.click(`Isolate ${id}`);
-      else await first.press('KeyE');
-      await sleep(200);
-      if (guilty) {
-        stands.lab.spots = [[0, -1.6], [-1, -2], spots[0]];
-        return { answer: id, confirm: 'Authorize isolation' };
-      }
-      await evacuee.walk([spots[0], [-1, -2]]);
-    }
-    throw new Error('No computer was guilty');
-  }
-
-  async function cafeteria() {
-    await first.press('KeyE');
-    const { routes } = (await reach(first, 'evacuee', (v) => v.evacuee.routes, 'the directory')).evacuee;
-    await first.press('KeyE');
-    const seen = Map.groupBy((await desk()).warden.sightings, (s) => s.badge);
-    const [answer] = [...seen].find(([, [a, b]]) => {
-      if (a.place === b.place) return false;
-      const { seconds } = routes.find((r) => [r.from, r.to].includes(a.place) && [r.from, r.to].includes(b.place));
-      return b.second - a.second < seconds;
-    });
-    await evacuee.walk([[9.4, -8.6], [8.1, -7]]);
-    await evacuee.face(6.6, -6.9);
-    await first.press('KeyE');
-    const { badges } = (await reach(first, 'evacuee', (v) => v.evacuee.badges, 'the badges')).evacuee;
-    await sleep(300);
-    await first.click('Revoke', badges.findIndex((b) => b.id === answer));
-    stands.cafeteria.spots = [[15, -1.6], [14.4, -5], [9.2, -5.2]];
-    return { answer, confirm: 'Approve revocation' };
   }
 });

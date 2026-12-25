@@ -128,6 +128,13 @@ export class Evacuee {
     }
   }
 
+  /// Uses what is in front. A very small turn of the mouse is a click for the
+  /// game, which may have opened the screen already.
+  async use() {
+    if (await this.page.box('flt-semantics[role=button]', 'Close')) return;
+    await this.page.press('KeyE');
+  }
+
   /// Walks straight from spot to spot, or runs.
   async walk(spots, { until = async () => false, run = false } = {}) {
     for (const [x, z] of spots) {

@@ -18,6 +18,7 @@ const doors = [
   ['staffRoom', -18, 0, 'upperWest', 'staffRoom', true],
   ['broadcast', 0, 0, 'upperHall', 'broadcast', true],
   ['serverRoom', 19, 0, 'upperEast', 'serverRoom', true],
+  ['gym', -16, 22, 'yard', 'gym', false],
   ['fieldGate', 0, 30, 'yard', 'field', true],
   ['mainGate', 0, 74, 'field', 'gate', true],
 ].map(([id, x, z, from, to, alongX]) => ({ id, x, z, from, to, alongX }));
@@ -31,6 +32,7 @@ export const stands = {
   staffRoom: { spots: [[-16.8, -2.4], [-16.8, -7], [-18, -8]], look: [-18, -9.8], zone: 'First West' },
   broadcast: { spots: [[0.4, -4], [0.6, -7.2]], look: [0.6, -8.7], zone: 'First West' },
   serverRoom: { spots: [[19, -5], [19, -7.8]], look: [19, -9.4], zone: 'First East' },
+  gym: { spots: [[-20, 22], [-24.8, 20]], look: [-26.4, 20] },
 };
 
 /// The rooms from one place to another through the fewest doors. [avoid] names
@@ -73,7 +75,7 @@ export function route(from, to, avoid = []) {
       const step = into * outward * 1.3;
       spots.push([door.x, door.z - step], [door.x, door.z + step]);
     } else {
-      const inHall = room === 'foyer' || room === 'upperHall';
+      const inHall = ['foyer', 'upperHall', 'yard'].includes(room);
       const away = Math.sign(door.x) * (inHall ? -1.4 : 1.4);
       spots.push([door.x + away, door.z], [door.x - away, door.z]);
     }
@@ -102,5 +104,9 @@ export const solvers = {
     const i = announcements.findIndex((item) =>
       contacts.some((c) => c.person === item.person && c.phone === item.phone && c.isOnDuty));
     return { answer: announcements[i].id, button: 'Play', place: i, confirm: 'Approve broadcast' };
+  },
+  gym: ({ networks }, { accessPoints }) => {
+    const i = networks.findIndex(({ code }) => accessPoints.find((p) => p.code === code).place !== 'Gym');
+    return { answer: networks[i].id, button: 'Block', place: i, confirm: 'Approve block' };
   },
 };
