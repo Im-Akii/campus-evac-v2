@@ -250,6 +250,208 @@ void main() {
     });
   });
 
+  group('the last level', () {
+    testWidgets('blocks a network, and names a suspect', (tester) async {
+      Future<List<String>> open(DeviceKind kind, EvacueePanel panel) async {
+        final chosen = <String>[];
+        final device = deviceOf(kind);
+        await show(
+          tester,
+          Terminal(
+            device: device,
+            view: gameView(
+              level: Level.fightBack,
+              mission: device.incident,
+              evacuee: panel,
+            ),
+            onChoose: chosen.add,
+            onClose: () {},
+            onSwitch: null,
+          ),
+          size: const Size(390, 844),
+          touch: true,
+        );
+        return chosen;
+      }
+
+      var chosen = await open(
+        DeviceKind.wifiScanner,
+        EvacueePanel(
+          networks: [
+            for (final (i, code) in ['3F-81', 'C2-07', '9A-44'].indexed)
+              NetworkClue(
+                id: 'Network ${i + 1}',
+                name: 'Westhaven-School',
+                code: code,
+              ),
+          ],
+        ),
+      );
+      expect(find.text('Westhaven-School'), findsNWidgets(3));
+      await tester.tap(find.text('Block').at(1));
+      expect(chosen, ['Network 2']);
+
+      chosen = await open(
+        DeviceKind.gateTerminal,
+        EvacueePanel(
+          suspects: ['A. Brook', 'C. Dale', 'E. Fox', 'H. Marsh'],
+          cleared: ['C. Dale'],
+        ),
+      );
+      expect(find.text('Cleared by your logs'), findsOneWidget);
+      expect(find.text('Your logs do not say'), findsNWidgets(3));
+      await tester.tap(find.text('Lock').last);
+      expect(chosen, ['H. Marsh']);
+    });
+
+    Widget decision(
+      WardenPanel panel,
+      ValueChanged<String> onAuthorize, {
+      RoomId mission = RoomId.field,
+      String? target,
+    }) => Align(
+      alignment: Alignment.topLeft,
+      child: Decision(
+        view: gameView(
+          role: PlayerRole.warden,
+          level: Level.fightBack,
+          mission: mission,
+          step: MissionStep.authorize,
+          warden: panel,
+        ),
+        target: target,
+        onPick: (_) {},
+        onAuthorize: onAuthorize,
+      ),
+    );
+
+    testWidgets('takes four digits for the gate, no more and no less', (
+      tester,
+    ) async {
+      final sent = <String>[];
+      await show(tester, decision(WardenPanel(targets: []), sent.add));
+      await tester.enterText(find.byType(TextField), '47a1');
+      await tester.pump();
+      await tester.tap(find.text('Open the gate'));
+      expect(sent, isEmpty);
+      await tester.enterText(find.byType(TextField), '4711');
+      await tester.pump();
+      await tester.tap(find.text('Open the gate'));
+      expect(sent, ['4711']);
+      // The next try starts empty, also with Enter.
+      await tester.enterText(find.byType(TextField), '0815');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(sent, ['4711', '0815']);
+    });
+
+    testWidgets('shows the fake message like one from the partner', (
+      tester,
+    ) async {
+      final panel = WardenPanel(
+        targets: ['Network 1', 'Network 2'],
+        fakeMessage: 'Network 2',
+      );
+      await show(
+        tester,
+        decision(panel, (_) {}, mission: RoomId.gym),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      expect(find.textContaining('Partner'), findsOneWidget);
+      expect(find.textContaining('it is Network 2 now'), findsOneWidget);
+    });
+
+    testWidgets('shows on the desk where each code belongs', (tester) async {
+      Future<void> records(RoomId room, WardenPanel panel) => show(
+        tester,
+        Evidence(
+          view: gameView(
+            role: PlayerRole.warden,
+            level: Level.fightBack,
+            mission: room,
+            warden: panel,
+          ),
+          onMark: (_) {},
+        ),
+        size: const Size(390, 844),
+        touch: true,
+      );
+      await records(
+        RoomId.gym,
+        WardenPanel(
+          targets: ['Network 1'],
+          accessPoints: [
+            for (final (code, place) in [
+              ('3F-81', 'Gym'),
+              ('C2-07', 'Computer Lab'),
+              ('9A-44', 'Library'),
+            ])
+              AccessPoint(code: code, place: place),
+          ],
+        ),
+      );
+      for (final text in ['3F-81', 'Gym', 'Computer Lab', '9A-44']) {
+        expect(find.text(text), findsOneWidget);
+      }
+      final names = ['A. Brook', 'C. Dale', 'E. Fox', 'H. Marsh'];
+      await records(
+        RoomId.gate,
+        WardenPanel(
+          targets: names,
+          suspects: names,
+          cleared: ['A. Brook', 'E. Fox'],
+        ),
+      );
+      expect(find.text('Cleared by your logs'), findsNWidgets(2));
+    });
+
+    testWidgets('has a plan of its own for the grounds', (tester) async {
+      final semantics = tester.ensureSemantics();
+      for (final size in const [Size(1366, 768), Size(390, 844)]) {
+        for (final grounds in [false, true]) {
+          await show(
+            tester,
+            Align(
+              alignment: Alignment.topLeft,
+              child: FloorPlan(
+                level: Level.fightBack,
+                grounds: grounds,
+                person: (x: 0, z: 20, floor: 0, yaw: 0),
+                wayOut: wayFrom(RoomId.yard, level: Level.fightBack),
+                smoke: const {RoomId.library: 0.6},
+                openDoors: DoorId.values.toSet(),
+                focus: RoomId.gym,
+                devices: grounds
+                    ? [
+                        for (final room in [RoomId.gym, RoomId.field])
+                          ...devicesFor(room),
+                      ]
+                    : const [],
+                onMark: (_) {},
+              ),
+            ),
+            size: size,
+          );
+          expect(
+            find.bySemanticsLabel(RegExp('in the Courtyard')),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Wi-Fi scanner'),
+            grounds ? findsOneWidget : findsNothing,
+          );
+        }
+      }
+      // The way ends far behind the main gate.
+      expect(
+        wayFrom(RoomId.yard, level: Level.fightBack).last.z,
+        farAssemblyZ,
+      );
+      expect(wayFrom(RoomId.foyer).last.z, courtyardAssemblyZ);
+      semantics.dispose();
+    });
+  });
+
   group('the desk', () {
     testWidgets('traffic marks each computer, and high traffic says so', (
       tester,

@@ -32,6 +32,8 @@ void main() {
     expect(opened(RoomId.lab), Cue.isolated);
     expect(opened(RoomId.cafeteria), Cue.revoked);
     expect(opened(RoomId.yard), Cue.gate);
+    expect(opened(RoomId.gym), Cue.isolated);
+    expect(opened(RoomId.field), Cue.gate);
   });
 
   test('a message is heard once, and only by the other player', () {

@@ -75,6 +75,60 @@ void main() {
     expect(way(RoomId.serverRoom), 'Backup drives');
   });
 
+  test('on the last level the way leads across the grounds', () {
+    String? way(
+      RoomId mission,
+      double x,
+      double z, {
+      MissionStep step = MissionStep.investigate,
+      Set<DoorId> open = const {DoorId.front, DoorId.fieldGate},
+    }) => waypointFor(
+      gameView(
+        level: Level.fightBack,
+        mission: mission,
+        step: step,
+      ).copyWith(openDoors: [for (final door in open) door.name]),
+      (x: x, z: z, floor: 0),
+      knowsRoutes: false,
+    )?.label;
+    expect(way(RoomId.gym, 0, 3), RoomId.gym.label);
+    expect(way(RoomId.gym, 0, 20), RoomId.gym.label);
+    expect(way(RoomId.gym, -20, 20), 'Wi-Fi scanner');
+    expect(way(RoomId.field, -20, 20), 'Courtyard');
+    // Through the open gate, and to its panel once it has locked again.
+    expect(way(RoomId.field, 0, 22), RoomId.field.label);
+    expect(way(RoomId.field, 0, 26, open: {DoorId.front}), 'Gate lock');
+    expect(way(RoomId.gate, 0, 50), 'Gate terminal');
+    expect(way(RoomId.gate, 0, 50, step: MissionStep.evacuate), 'Main Gate');
+    expect(
+      way(RoomId.gate, 0, 76, step: MissionStep.evacuate),
+      'Assembly point',
+    );
+  });
+
+  test('the gate has nothing to read until it locks again', () {
+    final panel = deviceOf(DeviceKind.gatePanel);
+    Device? near(Set<DoorId> open) => deviceInFront(
+      gameView(level: Level.fightBack, mission: RoomId.field).copyWith(
+        openDoors: [for (final door in open) door.name],
+      ),
+      panel.x,
+      panel.z - 1.2,
+      math.pi,
+    );
+    expect(near({DoorId.fieldGate}), isNull);
+    expect(near({})?.id, panel.id);
+    final view = gameView(level: Level.fightBack, mission: RoomId.field);
+    expect(promptFor(view, panel).ready, isFalse);
+    expect(
+      promptFor(
+        view.copyWith(evacuee: EvacueePanel(gateCode: '4711')),
+        panel,
+      ),
+      (label: 'Read the code', ready: true),
+    );
+  });
+
   test('nothing works without power', () {
     final drives = deviceOf(DeviceKind.backupRack);
     GameView view(PowerZone? zone) => gameView(

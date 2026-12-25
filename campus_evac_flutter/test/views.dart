@@ -59,7 +59,8 @@ GameView gameView({
   openDoors: [
     if (firstLevel.contains(mission))
       for (final id in openOnTheWayTo(mission)) id.name,
-    if (step == MissionStep.evacuate) DoorId.front.name,
+    if (step == MissionStep.evacuate)
+      (level.hasHacker ? DoorId.mainGate : DoorId.front).name,
   ],
   evacueeX: x,
   evacueeZ: z,
@@ -72,7 +73,7 @@ GameView gameView({
     MissionStep.secured when firstLevel.contains(mission) => placeOf(
       firstLevel[firstLevel.indexOf(mission) + 1],
     ),
-    MissionStep.evacuate => RoomId.yard,
+    MissionStep.evacuate => level.exitRoom,
     _ => placeOf(mission),
   }.name,
   objective: 'Do the next thing.',
