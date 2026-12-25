@@ -1,7 +1,7 @@
 # Build plan
 
 What is done, what is left, and what was decided. Last updated on 25 December
-2026. The live game is `f2b62be`, without level 3. Update it when something here changes, in the
+2026. The live game is `ecaa216`, with all three levels. Update it when something here changes, in the
 same commit.
 
 Only write **done** for something that was seen working, and say how it was
@@ -26,8 +26,8 @@ than extra features.
 
 | | |
 | --- | --- |
-| Live | https://campus-evac.serverpod.space, version `f2b62be`: the school with levels 1 and 2, deployed on 24 December at 23:30 |
-| Main branch | `main`. It has level 3 as well, which is not live yet |
+| Live | https://campus-evac.serverpod.space, version `ecaa216`: the school with all three levels, deployed on 25 December at 15:55 |
+| Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
 
 ## Done
@@ -86,16 +86,23 @@ minutes later.
 
 ## Checked on the live site
 
-Version `f2b62be`, on 24 December 2026 after 23:30, with real Chrome windows on one PC:
+Version `ecaa216`, on 25 December 2026 after 15:55, with real Chrome windows on one PC:
 
 | Check | Result |
 | --- | --- |
-| The site sends the files that were built and tested | Yes, both versions of the app compared byte by byte |
-| Level 2 with two players | Escaped, 1000 points in 150 s, 51 to 59 frames per second with two windows on the same PC |
-| Neither browser received the other one's clues | Passed |
-| Level 1 by one person at phone size, by touch | Escaped, 1000 points, 52 to 60 frames per second |
+| The site sends the files that were built and tested | Yes, both versions of the app compared by checksum |
+| Level 3 with two players | Escaped, 1000 points in 152 s, 47 to 59 frames per second with two windows on the same PC |
+| Level 2 with two players | Escaped, 1000 points in 169 s, 50 to 59 frames per second |
+| Neither browser received the other one's clues | Passed on both levels |
+| Level 1 by one person at phone size, by touch | Three games. Two escaped with 1000 points, 50 to 60 frames per second. One stopped at the front doors, see below |
 | Dropping out and coming back | Passed |
-| Link, messages, mouse and keyboard | Passed |
+| Link, messages and thumbs | Passed |
+| Errors in the server's log | None |
+
+In one phone game the evacuee's request at the front doors never took effect, and the
+test gave up after 8 seconds. The cause was not found. It did not happen in the next two
+games, nor in 27 presses in a row that were counted in the library. The button stays on
+the screen until the request has arrived, so a player would press it again.
 
 Measured on an earlier version, and not again since: opening the game while the server
 slept showed the menu after 3.3 s, and the lobby 3.9 s after pressing the button. The
@@ -110,7 +117,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 1. The empty campus. **Done on 24 December** | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
 | 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
-| 4. Level 3. **Built on 25 December. The owner has not played it yet, and it is not live** | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
+| 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
@@ -145,8 +152,7 @@ How to work on them:
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 - The new school on a real phone, and on any other computer.
-- Level 3 with real people. So far only the browser tests played it, and they never fall
-  for the hacker.
+- Level 3 with two real people. The browser tests never fall for the hacker.
 - Whether levels 1 and 2 are fun for people who do not know the game. The owner found
   both right, and everybody else who played them was a test. In random games that wait
   35 seconds at every puzzle, level 2 could always be won.
