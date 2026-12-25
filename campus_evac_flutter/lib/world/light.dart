@@ -28,6 +28,8 @@ final Map<RoomId, List<vm.Vector3>> lamps = {
 List<vm.Vector3> _lampsIn(Room room) {
   final area = room.bounds;
   if (room.id == RoomId.yard) return courtyardLamps;
+  // Next to the main gate, for the panel there.
+  if (room.id == RoomId.field) return mainGateLamps;
   if (room.id.isOutdoors) return const [];
   if (room.id.isStairs) {
     final outer = area.centerX.sign * 28.5;
@@ -50,6 +52,12 @@ List<vm.Vector3> _lampsIn(Room room) {
         ),
   ];
 }
+
+/// On posts, on either side of the main gate.
+final List<vm.Vector3> mainGateLamps = [
+  vm.Vector3(-4.4, 3.6, 72.6),
+  vm.Vector3(4.4, 3.6, 72.6),
+];
 
 /// Two at the front doors, and four on posts along the path.
 final List<vm.Vector3> courtyardLamps = [
@@ -154,7 +162,14 @@ vm.Vector3 lightAt(vm.Vector3 at, vm.Vector3 normal, RoomId room) {
       direct += facing / (math.sqrt(squared) * (1 + 0.16 * squared));
     }
   }
-  direct *= (outdoors ? 3.2 : 1.25) / 3;
+  // The lamps of the gym hang higher, and are stronger.
+  direct *=
+      (outdoors
+          ? 3.2
+          : room == RoomId.gym
+          ? 2.1
+          : 1.25) /
+      3;
 
   // Corners get less of the light that bounces around a room.
   final whole = roomById(room);
@@ -180,7 +195,7 @@ vm.Vector3 lightAt(vm.Vector3 at, vm.Vector3 normal, RoomId room) {
           ? 0.42
           : normal.y < -0.5
           ? 0.66
-          : room.isStairs
+          : room.isStairs || room == RoomId.gym
           ? 0.52
           : 0.34) *
       open;

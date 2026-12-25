@@ -11,6 +11,7 @@ import 'baked_mesh.dart';
 import 'building.dart';
 import 'fixtures.dart';
 import 'furnishings.dart';
+import 'light.dart';
 import 'outside.dart';
 import 'signs.dart';
 import 'stairwell.dart';
@@ -80,7 +81,10 @@ class CampusScene {
   late final ScreenFixture _gate;
   late final Map<String, Node> _marks;
   final CardFixture _card = CardFixture();
-  final AssemblyFixture _assembly = AssemblyFixture();
+  late final Map<RoomId, AssemblyFixture> _assemblies;
+  late final List<LampFixture> _lamps;
+  late final ScreenFixture _fieldPanel;
+  late final ScreenFixture _terminal;
   final PersonFixture _person = PersonFixture();
   late final ScreenFixture _console;
   late final List<ScreenFixture> _idle;
@@ -267,10 +271,25 @@ class CampusScene {
       _cables[key]!.update(connected: !cutOff);
     }
     _gate.show(free ? SignArt.gateOpen : SignArt.gate);
+    _fieldPanel.show(
+      open.contains(DoorId.fieldGate) ? SignArt.panelOpen : SignArt.panelLocked,
+    );
+    _terminal.show(
+      open.contains(DoorId.mainGate) ? SignArt.terminalOpen : SignArt.terminal,
+    );
     for (final MapEntry(:key, :value) in _marks.entries) {
       value.visible = view.marks.contains(key);
     }
-    _assembly.update(seconds, _time, open: free);
+    final out =
+        view.step == MissionStep.evacuate || view.phase == GamePhase.escaped;
+    for (final MapEntry(:key, :value) in _assemblies.entries) {
+      // Only the one of this level.
+      value.node.visible = key == view.level.exitRoom;
+      value.update(seconds, _time, open: out);
+    }
+    for (final lamps in _lamps) {
+      lamps.update(seconds, open: out);
+    }
     _person.node.visible = throughCamera;
     if (throughCamera) {
       _person.update(
@@ -518,7 +537,41 @@ class CampusScene {
       ).node,
     );
 
-    yard.add(_assembly.node);
+    _assemblies = {
+      RoomId.yard: AssemblyFixture(courtyardAssemblyZ, _signs),
+      RoomId.gate: AssemblyFixture(farAssemblyZ, _signs),
+    };
+    _lamps = [LampFixture(courtyardLamps), LampFixture(mainGateLamps)];
+    _fieldPanel = ScreenFixture(
+      const [SignArt.panelOpen, SignArt.panelLocked],
+      vm.Vector3(2.2, 1.35, 29.476),
+      facing(Side.north),
+      width: 0.38,
+      material: _signs.boards,
+    );
+    _terminal = ScreenFixture(
+      const [SignArt.terminal, SignArt.terminalOpen],
+      vm.Vector3(2.4, 1.35, 73.276),
+      facing(Side.north),
+      width: 0.38,
+      material: _signs.boards,
+    );
+    yard.addAll([
+      _assemblies[RoomId.yard]!.node,
+      _lamps.first.node,
+      _fieldPanel.node,
+    ]);
+    _rooms[RoomId.gate]!.node.add(_assemblies[RoomId.gate]!.node);
+    _rooms[RoomId.field]!.node.addAll([_lamps.last.node, _terminal.node]);
+    _rooms[RoomId.gym]!.node.add(
+      ScreenFixture(
+        const [SignArt.wifi],
+        vm.Vector3(-25.998, 1.16, 20),
+        facing(Side.east),
+        width: monitorWidth,
+        material: _signs.boards,
+      ).node,
+    );
 
     _console = ScreenFixture(
       const [SignArt.onAir],

@@ -50,6 +50,12 @@ enum SignArt {
   drives(448, 264),
   onAir(256, 160),
   blackboard(512, 180),
+  gymName(448, 176),
+  wifi(256, 160),
+  panelOpen(176, 220),
+  panelLocked(176, 220),
+  terminal(176, 220),
+  terminalOpen(176, 220),
   assembly(256, 256),
   pc1(256, 160),
   pc2(256, 160),
@@ -263,6 +269,23 @@ class _SignPainter {
         _monitor(Icons.campaign_outlined, 'Broadcast');
       case SignArt.blackboard:
         _blackboard();
+      case SignArt.gymName:
+        _name(Icons.sports_basketball, 'School\nGym');
+      case SignArt.wifi:
+        _monitor(Icons.wifi_find, 'Wi-Fi scanner');
+      case SignArt.panelOpen:
+        _panel(Icons.lock_open, 'Field\ngate');
+      case SignArt.panelLocked:
+        _panel(
+          Icons.lock,
+          'Read\nthe code',
+          board: _dangerBoard,
+          ink: Colors.white,
+        );
+      case SignArt.terminal:
+        _panel(Icons.person_search, 'Who\nwas it?');
+      case SignArt.terminalOpen:
+        _panel(Icons.check_circle_outline, 'Gate\nopen');
       case SignArt.assembly:
         _assembly();
       case SignArt.pc1 || SignArt.pc2 || SignArt.pc3 || SignArt.pc4:
@@ -664,14 +687,19 @@ class _SignPainter {
     );
   }
 
-  void _panel(IconData icon, String text) {
-    _fill(_screen);
-    _outline(_lit.withValues(alpha: 0.4), width: 3);
+  void _panel(
+    IconData icon,
+    String text, {
+    Color board = _screen,
+    Color ink = _lit,
+  }) {
+    _fill(board);
+    _outline(ink.withValues(alpha: 0.4), width: 3);
     final inner = _all.deflate(18);
     _icon(
       icon,
       Rect.fromLTWH(inner.left, inner.top, inner.width, inner.height * 0.6),
-      _lit,
+      ink,
     );
     _text(
       text,
@@ -681,7 +709,7 @@ class _SignPainter {
         inner.right,
         inner.bottom,
       ),
-      _lit,
+      ink,
     );
   }
 

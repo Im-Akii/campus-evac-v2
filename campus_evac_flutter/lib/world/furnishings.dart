@@ -61,6 +61,38 @@ void furnish(MeshBaker mesh) {
           ..block(area, 2.15, 2.2, Finish.steel, grow: 0.04);
       case FurnitureKind.console:
         _console(mesh, item);
+      case FurnitureKind.scannerDesk:
+        _table(mesh, item);
+        _monitor(mesh, -26.03, area.centerZ, item.height, Side.east);
+        _keyboard(mesh, -26.03, area.centerZ, item.height, Side.east);
+        // The aerials of the scanner.
+        for (final z in const [-0.62, 0.62]) {
+          mesh
+            ..box(
+              vm.Vector3(-26.2, item.height + 0.05, area.centerZ + z),
+              vm.Vector3(0.24, 0.1, 0.24),
+              Finish.dark,
+            )
+            ..prism(
+              vm.Vector3(-26.2, item.height + 0.1, area.centerZ + z),
+              radius: 0.02,
+              height: 0.7,
+              sides: 5,
+              color: Finish.steel,
+            );
+        }
+      case FurnitureKind.panelPost:
+        mesh
+          ..box(
+            vm.Vector3(area.centerX, 0.55, area.centerZ),
+            vm.Vector3(0.12, 1.1, 0.12),
+            Finish.trim,
+          )
+          ..box(
+            vm.Vector3(area.centerX, 1.35, area.centerZ - 0.02),
+            vm.Vector3(0.48, 0.58, 0.2),
+            Finish.trim,
+          );
     }
   }
   mesh.lift = 0;
@@ -616,18 +648,4 @@ void _wallFittings(MeshBaker mesh) {
   for (final x in const [1.7, -17.55, 13.45]) {
     extinguisher(x, wallThickness / 2 + 0.01);
   }
-
-  // The post and frame of the sign at the assembly point.
-  for (final x in const [-0.45, 0.45]) {
-    mesh.box(
-      vm.Vector3(assemblyX + x, 1.5, assemblySignZ),
-      vm.Vector3(0.07, 3.0, 0.07),
-      Finish.trim,
-    );
-  }
-  mesh.box(
-    vm.Vector3(assemblyX, 2.35, assemblySignZ),
-    vm.Vector3(1.28, 1.28, 0.08),
-    Finish.trim,
-  );
 }

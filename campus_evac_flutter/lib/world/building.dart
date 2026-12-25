@@ -25,6 +25,7 @@ abstract final class Finish {
   static const grass = Rgba(0.40, 0.52, 0.39);
   static const leaves = Rgba(0.27, 0.50, 0.27);
   static const red = Rgba(0.72, 0.20, 0.16);
+  static const wood = Rgba(0.68, 0.54, 0.38);
 }
 
 /// Which way a surface on this side faces.
@@ -57,7 +58,11 @@ extension BoxOn on MeshBaker {
 void buildFloors(MeshBaker floors) {
   for (final room in rooms) {
     if (room.id.isOutdoors || room.id.isStairs) continue;
-    floors.sheet(room.bounds, room.bottom, Finish.floor);
+    floors.sheet(
+      room.bounds,
+      room.bottom,
+      room.id == RoomId.gym ? Finish.wood : Finish.floor,
+    );
   }
 }
 
@@ -121,6 +126,7 @@ void buildWalls(MeshBaker mesh) {
   for (final wall in gymWalls) {
     mesh.block(wall, 0, gymHeight, Finish.wall, paintIn: _wallIn);
   }
+  if (wanted(RoomId.gym)) _court(mesh);
 
   for (final door in doors) {
     if (door.kind == DoorKind.gate) continue;
@@ -152,6 +158,68 @@ void buildWalls(MeshBaker mesh) {
       mesh
         ..block(area, room.bottom, room.top, Finish.wall)
         ..block(area, room.bottom, room.bottom + 0.3, Finish.trim, grow: 0.04);
+    }
+  }
+}
+
+/// What makes the gym a gym: the band along the walls, the lines on the floor
+/// and the two baskets.
+void _court(MeshBaker mesh) {
+  final hall = roomById(RoomId.gym).bounds;
+  for (final wall in gymWalls) {
+    mesh
+      ..block(_within(wall, hall, grow: 0.025)!, 0, 0.2, Finish.trim)
+      ..block(_within(wall, hall, grow: 0.01)!, 0.2, 1.8, Finish.band);
+  }
+  const line = Rgba(0.94, 0.94, 0.90);
+  const court = Rect2(-34, 13, -18, 27);
+  void paint(double minX, double minZ, double maxX, double maxZ) =>
+      mesh.block(Rect2(minX, minZ, maxX, maxZ), 0, 0.008, line);
+  paint(court.minX, court.minZ, court.maxX, court.minZ + 0.08);
+  paint(court.minX, court.maxZ - 0.08, court.maxX, court.maxZ);
+  paint(court.minX, court.minZ, court.minX + 0.08, court.maxZ);
+  paint(court.maxX - 0.08, court.minZ, court.maxX, court.maxZ);
+  paint(court.minX, 19.96, -27, 20.04);
+  paint(-25, 19.96, court.maxX, 20.04);
+  for (final side in const [-1.0, 1.0]) {
+    final wall = side < 0 ? hall.minZ + 0.15 : hall.maxZ - 0.15;
+    final out = -side;
+    final x = hall.centerX;
+    // The key in front of the basket.
+    paint(x - 1.8, wall + out * 4, x + 1.8, wall + out * 4 + 0.08);
+    void part(
+      double wide,
+      double near,
+      double far,
+      double low,
+      double high,
+      Rgba color,
+    ) {
+      final a = wall + out * near;
+      final b = wall + out * far;
+      mesh.block(
+        Rect2(x - wide / 2, math.min(a, b), x + wide / 2, math.max(a, b)),
+        low,
+        high,
+        color,
+      );
+    }
+
+    part(0.14, 0, 0.9, 3.3, 3.44, Finish.steel);
+    part(1.8, 0.9, 0.96, 2.9, 4, line);
+    part(0.6, 0.955, 0.965, 3.05, 3.5, Finish.red);
+    // The ring, as a square seen from the side.
+    part(0.46, 1.0, 1.04, 3.02, 3.06, Finish.red);
+    part(0.46, 1.42, 1.46, 3.02, 3.06, Finish.red);
+    for (final edge in const [-0.23, 0.19]) {
+      final a = wall + out * 1.0;
+      final b = wall + out * 1.46;
+      mesh.block(
+        Rect2(x + edge, math.min(a, b), x + edge + 0.04, math.max(a, b)),
+        3.02,
+        3.06,
+        Finish.red,
+      );
     }
   }
 }
@@ -309,6 +377,12 @@ Map<RoomId, SignMesh> buildSigns({required bool onWalls}) {
       facing(Side.east),
       width: 2.5,
     );
+    signs[RoomId.gym]!.add(
+      SignArt.gymName,
+      vm.Vector3(-36 + face, 3.6, 20),
+      facing(Side.east),
+      width: 5,
+    );
     for (final (room, side) in const [
       (RoomId.westStairs, -1.0),
       (RoomId.eastStairs, 1.0),
@@ -432,30 +506,21 @@ Map<RoomId, SignMesh> buildSigns({required bool onWalls}) {
       width: 4.2,
     );
   }
-  signs[RoomId.yard]!
-    ..add(
-      SignArt.schoolName,
-      vm.Vector3(0, 4.75, 14 + face + 0.004),
-      facing(Side.south),
-      width: 6.4,
-    )
-    ..add(
-      SignArt.assembly,
-      vm.Vector3(assemblyX, 2.35, assemblySignZ - 0.045),
-      facing(Side.north),
-      width: 1.2,
-    )
-    ..add(
-      SignArt.assembly,
-      vm.Vector3(assemblyX, 2.35, assemblySignZ + 0.045),
-      facing(Side.south),
-      width: 1.2,
-    );
+  // Over the main gate, for whoever runs towards it.
+  signs[RoomId.field]!.add(
+    SignArt.schoolName,
+    vm.Vector3(0, 3.3, 73.84),
+    facing(Side.north),
+    width: 3.6,
+  );
+  signs[RoomId.yard]!.add(
+    SignArt.schoolName,
+    vm.Vector3(0, 4.75, 14 + face + 0.004),
+    facing(Side.south),
+    width: 6.4,
+  );
   return signs;
 }
-
-/// Where the sign at the assembly point stands, behind its circle.
-const double assemblySignZ = assemblyZ + 1.9;
 
 typedef HangingSign = ({
   RoomId room,

@@ -270,6 +270,9 @@ void buildTrunk(MeshBaker mesh) {
     DeviceKind.backupRack => (Side.south, 2.7, 1.6, 0.02),
     DeviceKind.dutyBoard => (Side.south, 2.56, 1.86, 0.0),
     DeviceKind.broadcastConsole => (Side.south, 0.92, 0.66, 0.0),
+    DeviceKind.wifiScanner => (Side.east, 0.92, 0.66, 0.0),
+    DeviceKind.gatePanel ||
+    DeviceKind.gateTerminal => (Side.north, 0.56, 0.68, 0.02),
   };
   final y = switch (device.kind) {
     DeviceKind.computer || DeviceKind.mailTerminal => monitorHeight + 0.01,
@@ -278,6 +281,7 @@ void buildTrunk(MeshBaker mesh) {
     DeviceKind.gateRelease => 1.35,
     DeviceKind.dutyBoard => 1.75,
     DeviceKind.broadcastConsole => monitorHeight + 0.05,
+    DeviceKind.wifiScanner => 1.17,
     _ => device.y,
   };
   return (
@@ -363,12 +367,12 @@ class CardFixture {
   }
 }
 
-/// The circle to stand in at the end, with the lamps that guide there.
+/// The circle to stand in at the end, with its sign behind it.
 class AssemblyFixture {
-  AssemblyFixture() {
+  AssemblyFixture(double z, SignSheet signs) {
     final disc = MeshBaker.plain()
       ..prism(
-        vm.Vector3(assemblyX, 0.012, assemblyZ),
+        vm.Vector3(assemblyX, 0.032, z),
         radius: assemblyRadius,
         height: 0.02,
         sides: 40,
@@ -377,15 +381,62 @@ class AssemblyFixture {
       );
     final inner = MeshBaker.plain()
       ..prism(
-        vm.Vector3(assemblyX, 0.034, assemblyZ),
+        vm.Vector3(assemblyX, 0.054, z),
         radius: assemblyRadius - 0.14,
         height: 0.006,
         sides: 40,
         color: const Rgba(0.18, 0.40, 0.28),
         glow: 1,
       );
+    final behind = z + 1.9;
+    final frame = MeshBaker.plain()
+      ..box(
+        vm.Vector3(assemblyX, 2.35, behind),
+        vm.Vector3(1.28, 1.28, 0.08),
+        Finish.trim,
+      );
+    final faces = SignMesh();
+    for (final side in const [-1.0, 1.0]) {
+      frame.box(
+        vm.Vector3(assemblyX + side * 0.45, 1.5, behind),
+        vm.Vector3(0.07, 3, 0.07),
+        Finish.trim,
+      );
+      faces.add(
+        SignArt.assembly,
+        vm.Vector3(assemblyX, 2.35, behind + side * 0.045),
+        vm.Vector3(0, 0, side),
+        width: 1.2,
+      );
+    }
+    node.addAll([
+      disc.buildOne(_ring),
+      inner.buildOne(UnlitMaterial()),
+      frame.buildOne(UnlitMaterial()),
+      faces.build(signs.boards),
+    ]);
+  }
+
+  final Node node = Node();
+  final UnlitMaterial _ring = UnlitMaterial();
+  double _open = 0;
+
+  void update(double seconds, double time, {required bool open}) {
+    _open = open ? math.min(1, _open + seconds) : 0;
+    final pulse = open ? 1 + 0.35 * math.sin(time * 4) : 0.45;
+    _ring.baseColorFactor = _mix(_waiting, _ready, _open) * pulse;
+  }
+}
+
+const _waiting = Rgba(0.95, 0.62, 0.22);
+const _ready = Rgba(0.35, 1, 0.58);
+
+/// The bright part of the lamps outdoors. They turn green when the way out is
+/// open.
+class LampFixture {
+  LampFixture(List<vm.Vector3> lamps) {
     final heads = MeshBaker.plain();
-    for (final lamp in lampHeads) {
+    for (final lamp in lamps) {
       heads.box(
         lamp,
         vm.Vector3(0.34, 0.16, 0.34),
@@ -393,33 +444,21 @@ class AssemblyFixture {
         glow: 1,
       );
     }
-    node.addAll([
-      disc.buildOne(_ring),
-      inner.buildOne(UnlitMaterial()),
-      heads.buildOne(_lamps),
-    ]);
+    node = heads.buildOne(_material);
   }
 
-  final Node node = Node();
-  final UnlitMaterial _ring = UnlitMaterial();
-  final UnlitMaterial _lamps = UnlitMaterial();
+  late final Node node;
+  final UnlitMaterial _material = UnlitMaterial();
   double _open = 0;
 
-  void update(double seconds, double time, {required bool open}) {
+  void update(double seconds, {required bool open}) {
     _open = open ? math.min(1, _open + seconds) : 0;
-    const amber = Rgba(0.95, 0.62, 0.22);
-    const green = Rgba(0.35, 1, 0.58);
-    final pulse = open ? 1 + 0.35 * math.sin(time * 4) : 0.45;
-    _ring.baseColorFactor = _mix(amber, green, _open) * pulse;
-    _lamps.baseColorFactor = _mix(amber, green, _open) * 1.6;
+    _material.baseColorFactor = _mix(_waiting, _ready, _open) * 1.6;
   }
 }
 
-/// The bright part of each lamp in the courtyard.
-final List<vm.Vector3> lampHeads = courtyardLamps;
-
 void buildLampPosts(MeshBaker mesh) {
-  for (final lamp in lampHeads.skip(2)) {
+  for (final lamp in [...courtyardLamps.skip(2), ...mainGateLamps]) {
     mesh.box(
       vm.Vector3(lamp.x, 1.76, lamp.z),
       vm.Vector3(0.09, 3.52, 0.09),

@@ -278,6 +278,30 @@ void _grounds(MeshBaker mesh) {
       );
     }
   }
+  // Behind the main gate: paving, the pavement and the street.
+  mesh
+    ..block(const Rect2(-8, 74, 8, 84), 0, 0.02, const Rgba(0.52, 0.52, 0.48))
+    ..block(const Rect2(-90, 84, 90, 87), 0, 0.05, const Rgba(0.46, 0.46, 0.43))
+    ..block(const Rect2(-90, 87, 90, 95), 0, 0.02, const Rgba(0.17, 0.18, 0.19))
+    // The path from gate to gate.
+    ..block(
+      const Rect2(-1.4, 30, 1.4, 38),
+      0,
+      0.012,
+      const Rgba(0.5, 0.5, 0.45),
+    )
+    ..block(
+      const Rect2(-1.4, 68, 1.4, 74),
+      0,
+      0.012,
+      const Rgba(0.5, 0.5, 0.45),
+    )
+    // The arch with the name of the school.
+    ..block(const Rect2(-2, 73.86, 2, 74.14), 2.95, 3.68, brick)
+    ..block(const Rect2(-2.1, 73.8, 2.1, 74.2), 3.68, 3.8, _stone);
+  for (final x in const [-1.85, 1.75]) {
+    mesh.block(Rect2(x, 73.95, x + 0.1, 74.05), 0, 2.95, Finish.trim);
+  }
   for (final door in doors) {
     if (door.kind != DoorKind.gate) continue;
     for (final side in const [-1.12, 1.12]) {
