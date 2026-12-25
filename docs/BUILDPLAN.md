@@ -38,7 +38,7 @@ than extra features.
 | Neither player can solve a puzzle alone | Tests over many random games, for each role by itself |
 | No player is sent the other one's clues | A test on every field, and on what two real browsers received |
 | Smoke, air, clock, three levels, hints, score and results | Tests, and games won and lost in Chrome |
-| Rooms by code or link, messages, dropping out and coming back | Tests, and `rejoin.mjs` and `controls.mjs` in Chrome |
+| Rooms by code or link, messages, dropping out and coming back | Tests, and `rejoin.mjs` and `controls.mjs` in Chrome. On 24 December the owner also played the live game online with a friend: it worked, and they talked through the messages in the game |
 | One person in both seats | Whole games in Chrome |
 | Phone layout and touch | Whole games in Chrome at 390 x 844, imitating a phone, and the controls at 844 x 390. Also seen on a real phone, where the size was found right |
 | 54 to 60 frames per second | Measured in games on a laptop with Intel Iris Xe. It fell to 49 with the PC busy |
@@ -147,14 +147,14 @@ How to work on them:
 - Which kinds of phones it works on. One phone was tried, of an unknown make. No
   iPad.
 - Safari and Firefox. The JavaScript version was only tried in Chrome.
-- A whole game with a phone held sideways, and the Operator level since the
-  messages came in.
+- A whole game with a phone held sideways.
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 - The new school on a real phone, and on any other computer.
-- Level 3 with two real people. The browser tests never fall for the hacker.
+- Level 3 with two real people. It went live a day after the owner's game with a friend,
+  and the browser tests never fall for the hacker.
 - Whether levels 1 and 2 are fun for people who do not know the game. The owner found
-  both right, and everybody else who played them was a test. In random games that wait
+  both right. What the friend thought of the game is not written down. In random games that wait
   35 seconds at every puzzle, level 2 could always be won.
 - How to try an unfinished step on the friend's laptop. It can only open the live
   site so far.
