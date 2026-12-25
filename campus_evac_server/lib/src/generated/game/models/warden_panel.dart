@@ -13,6 +13,7 @@
 import 'package:campus_evac_server/src/generated/protocol.dart' as _idbngs9t;
 import 'package:serverpod/serverpod.dart' as _is;
 import '../../game/models/access_card.dart' as _imfu1xkf;
+import '../../game/models/access_point.dart' as _i2h9jp6b;
 import '../../game/models/account_row.dart' as _ia0v0yw1;
 import '../../game/models/badge_sighting.dart' as _it47xym1;
 import '../../game/models/staff_contact.dart' as _i76klao3;
@@ -30,6 +31,10 @@ abstract class WardenPanel
     this.attackBegan,
     this.accounts,
     this.contacts,
+    this.accessPoints,
+    this.suspects,
+    this.cleared,
+    this.fakeMessage,
   });
 
   factory WardenPanel({
@@ -41,6 +46,10 @@ abstract class WardenPanel
     String? attackBegan,
     List<_ia0v0yw1.AccountRow>? accounts,
     List<_i76klao3.StaffContact>? contacts,
+    List<_i2h9jp6b.AccessPoint>? accessPoints,
+    List<String>? suspects,
+    List<String>? cleared,
+    String? fakeMessage,
   }) = _WardenPanelImpl;
 
   factory WardenPanel.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -79,6 +88,22 @@ abstract class WardenPanel
           : _idbngs9t.Protocol().deserialize<List<_i76klao3.StaffContact>>(
               jsonSerialization['contacts'],
             ),
+      accessPoints: jsonSerialization['accessPoints'] == null
+          ? null
+          : _idbngs9t.Protocol().deserialize<List<_i2h9jp6b.AccessPoint>>(
+              jsonSerialization['accessPoints'],
+            ),
+      suspects: jsonSerialization['suspects'] == null
+          ? null
+          : _idbngs9t.Protocol().deserialize<List<String>>(
+              jsonSerialization['suspects'],
+            ),
+      cleared: jsonSerialization['cleared'] == null
+          ? null
+          : _idbngs9t.Protocol().deserialize<List<String>>(
+              jsonSerialization['cleared'],
+            ),
+      fakeMessage: jsonSerialization['fakeMessage'] as String?,
     );
   }
 
@@ -101,6 +126,16 @@ abstract class WardenPanel
 
   List<_i76klao3.StaffContact>? contacts;
 
+  List<_i2h9jp6b.AccessPoint>? accessPoints;
+
+  List<String>? suspects;
+
+  List<String>? cleared;
+
+  /// What a message says the partner chose. It comes from the hacker, and it is
+  /// never true.
+  String? fakeMessage;
+
   /// Returns a shallow copy of this [WardenPanel]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -118,6 +153,11 @@ abstract class WardenPanel
         const _is.$UndefinedList<_ia0v0yw1.AccountRow>(),
     List<_i76klao3.StaffContact>? contacts =
         const _is.$UndefinedList<_i76klao3.StaffContact>(),
+    List<_i2h9jp6b.AccessPoint>? accessPoints =
+        const _is.$UndefinedList<_i2h9jp6b.AccessPoint>(),
+    List<String>? suspects = const _is.$UndefinedList<String>(),
+    List<String>? cleared = const _is.$UndefinedList<String>(),
+    String? fakeMessage,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -135,6 +175,11 @@ abstract class WardenPanel
         'accounts': accounts?.toJson(valueToJson: (v) => v.toJson()),
       if (contacts != null)
         'contacts': contacts?.toJson(valueToJson: (v) => v.toJson()),
+      if (accessPoints != null)
+        'accessPoints': accessPoints?.toJson(valueToJson: (v) => v.toJson()),
+      if (suspects != null) 'suspects': suspects?.toJson(),
+      if (cleared != null) 'cleared': cleared?.toJson(),
+      if (fakeMessage != null) 'fakeMessage': fakeMessage,
     };
   }
 
@@ -157,6 +202,13 @@ abstract class WardenPanel
         'accounts': accounts?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (contacts != null)
         'contacts': contacts?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (accessPoints != null)
+        'accessPoints': accessPoints?.toJson(
+          valueToJson: (v) => v.toJsonForProtocol(),
+        ),
+      if (suspects != null) 'suspects': suspects?.toJson(),
+      if (cleared != null) 'cleared': cleared?.toJson(),
+      if (fakeMessage != null) 'fakeMessage': fakeMessage,
     };
   }
 
@@ -178,6 +230,10 @@ class _WardenPanelImpl extends WardenPanel {
     String? attackBegan,
     List<_ia0v0yw1.AccountRow>? accounts,
     List<_i76klao3.StaffContact>? contacts,
+    List<_i2h9jp6b.AccessPoint>? accessPoints,
+    List<String>? suspects,
+    List<String>? cleared,
+    String? fakeMessage,
   }) : super._(
          targets: targets,
          cards: cards,
@@ -187,6 +243,10 @@ class _WardenPanelImpl extends WardenPanel {
          attackBegan: attackBegan,
          accounts: accounts,
          contacts: contacts,
+         accessPoints: accessPoints,
+         suspects: suspects,
+         cleared: cleared,
+         fakeMessage: fakeMessage,
        );
 
   /// Returns a shallow copy of this [WardenPanel]
@@ -207,6 +267,11 @@ class _WardenPanelImpl extends WardenPanel {
         const _is.$UndefinedList<_ia0v0yw1.AccountRow>(),
     List<_i76klao3.StaffContact>? contacts =
         const _is.$UndefinedList<_i76klao3.StaffContact>(),
+    List<_i2h9jp6b.AccessPoint>? accessPoints =
+        const _is.$UndefinedList<_i2h9jp6b.AccessPoint>(),
+    List<String>? suspects = const _is.$UndefinedList<String>(),
+    List<String>? cleared = const _is.$UndefinedList<String>(),
+    Object? fakeMessage = _Undefined,
   }) {
     return WardenPanel(
       targets: targets ?? this.targets.map((e0) => e0).toList(),
@@ -229,6 +294,16 @@ class _WardenPanelImpl extends WardenPanel {
       contacts: contacts is _is.UndefinedSentinel
           ? this.contacts?.map((e0) => e0.copyWith()).toList()
           : contacts,
+      accessPoints: accessPoints is _is.UndefinedSentinel
+          ? this.accessPoints?.map((e0) => e0.copyWith()).toList()
+          : accessPoints,
+      suspects: suspects is _is.UndefinedSentinel
+          ? this.suspects?.map((e0) => e0).toList()
+          : suspects,
+      cleared: cleared is _is.UndefinedSentinel
+          ? this.cleared?.map((e0) => e0).toList()
+          : cleared,
+      fakeMessage: fakeMessage is String? ? fakeMessage : this.fakeMessage,
     );
   }
 }

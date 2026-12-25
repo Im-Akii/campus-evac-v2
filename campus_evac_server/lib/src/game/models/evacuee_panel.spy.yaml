@@ -13,3 +13,10 @@ fields:
   drives: List<DriveClue>?
   duties: List<DutyRow>?
   announcements: List<AnnouncementClue>?
+  networks: List<NetworkClue>?
+  ### The digits on the gate that locked again.
+  gateCode: String?
+  ### Everybody who may have lost their account, and whom this player's own
+  ### logs clear. The warden's logs clear others.
+  suspects: List<String>?
+  cleared: List<String>?

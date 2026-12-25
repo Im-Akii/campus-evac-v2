@@ -18,6 +18,7 @@ import '../../game/models/computer_clue.dart' as _ihdaye47;
 import '../../game/models/drive_clue.dart' as _i6upxswh;
 import '../../game/models/duty_row.dart' as _ivfmbjqe;
 import '../../game/models/email_clue.dart' as _ivrqznpt;
+import '../../game/models/network_clue.dart' as _iama230g;
 import '../../game/models/route_time.dart' as _i3a7qrum;
 
 /// Only ever sent to the evacuee. Clues are left out until the evacuee stands
@@ -34,6 +35,10 @@ abstract class EvacueePanel
     this.drives,
     this.duties,
     this.announcements,
+    this.networks,
+    this.gateCode,
+    this.suspects,
+    this.cleared,
   });
 
   factory EvacueePanel({
@@ -46,6 +51,10 @@ abstract class EvacueePanel
     List<_i6upxswh.DriveClue>? drives,
     List<_ivfmbjqe.DutyRow>? duties,
     List<_iegxtbdc.AnnouncementClue>? announcements,
+    List<_iama230g.NetworkClue>? networks,
+    String? gateCode,
+    List<String>? suspects,
+    List<String>? cleared,
   }) = _EvacueePanelImpl;
 
   factory EvacueePanel.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -87,6 +96,22 @@ abstract class EvacueePanel
           : _idbngs9t.Protocol().deserialize<List<_iegxtbdc.AnnouncementClue>>(
               jsonSerialization['announcements'],
             ),
+      networks: jsonSerialization['networks'] == null
+          ? null
+          : _idbngs9t.Protocol().deserialize<List<_iama230g.NetworkClue>>(
+              jsonSerialization['networks'],
+            ),
+      gateCode: jsonSerialization['gateCode'] as String?,
+      suspects: jsonSerialization['suspects'] == null
+          ? null
+          : _idbngs9t.Protocol().deserialize<List<String>>(
+              jsonSerialization['suspects'],
+            ),
+      cleared: jsonSerialization['cleared'] == null
+          ? null
+          : _idbngs9t.Protocol().deserialize<List<String>>(
+              jsonSerialization['cleared'],
+            ),
     );
   }
 
@@ -110,6 +135,17 @@ abstract class EvacueePanel
 
   List<_iegxtbdc.AnnouncementClue>? announcements;
 
+  List<_iama230g.NetworkClue>? networks;
+
+  /// The digits on the gate that locked again.
+  String? gateCode;
+
+  /// Everybody who may have lost their account, and whom this player's own
+  /// logs clear. The warden's logs clear others.
+  List<String>? suspects;
+
+  List<String>? cleared;
+
   /// Returns a shallow copy of this [EvacueePanel]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -130,6 +166,11 @@ abstract class EvacueePanel
         const _is.$UndefinedList<_ivfmbjqe.DutyRow>(),
     List<_iegxtbdc.AnnouncementClue>? announcements =
         const _is.$UndefinedList<_iegxtbdc.AnnouncementClue>(),
+    List<_iama230g.NetworkClue>? networks =
+        const _is.$UndefinedList<_iama230g.NetworkClue>(),
+    String? gateCode,
+    List<String>? suspects = const _is.$UndefinedList<String>(),
+    List<String>? cleared = const _is.$UndefinedList<String>(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -151,6 +192,11 @@ abstract class EvacueePanel
         'duties': duties?.toJson(valueToJson: (v) => v.toJson()),
       if (announcements != null)
         'announcements': announcements?.toJson(valueToJson: (v) => v.toJson()),
+      if (networks != null)
+        'networks': networks?.toJson(valueToJson: (v) => v.toJson()),
+      if (gateCode != null) 'gateCode': gateCode,
+      if (suspects != null) 'suspects': suspects?.toJson(),
+      if (cleared != null) 'cleared': cleared?.toJson(),
     };
   }
 
@@ -178,6 +224,11 @@ abstract class EvacueePanel
         'announcements': announcements?.toJson(
           valueToJson: (v) => v.toJsonForProtocol(),
         ),
+      if (networks != null)
+        'networks': networks?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (gateCode != null) 'gateCode': gateCode,
+      if (suspects != null) 'suspects': suspects?.toJson(),
+      if (cleared != null) 'cleared': cleared?.toJson(),
     };
   }
 
@@ -200,6 +251,10 @@ class _EvacueePanelImpl extends EvacueePanel {
     List<_i6upxswh.DriveClue>? drives,
     List<_ivfmbjqe.DutyRow>? duties,
     List<_iegxtbdc.AnnouncementClue>? announcements,
+    List<_iama230g.NetworkClue>? networks,
+    String? gateCode,
+    List<String>? suspects,
+    List<String>? cleared,
   }) : super._(
          cardId: cardId,
          chosen: chosen,
@@ -210,6 +265,10 @@ class _EvacueePanelImpl extends EvacueePanel {
          drives: drives,
          duties: duties,
          announcements: announcements,
+         networks: networks,
+         gateCode: gateCode,
+         suspects: suspects,
+         cleared: cleared,
        );
 
   /// Returns a shallow copy of this [EvacueePanel]
@@ -233,6 +292,11 @@ class _EvacueePanelImpl extends EvacueePanel {
         const _is.$UndefinedList<_ivfmbjqe.DutyRow>(),
     List<_iegxtbdc.AnnouncementClue>? announcements =
         const _is.$UndefinedList<_iegxtbdc.AnnouncementClue>(),
+    List<_iama230g.NetworkClue>? networks =
+        const _is.$UndefinedList<_iama230g.NetworkClue>(),
+    Object? gateCode = _Undefined,
+    List<String>? suspects = const _is.$UndefinedList<String>(),
+    List<String>? cleared = const _is.$UndefinedList<String>(),
   }) {
     return EvacueePanel(
       cardId: cardId is String? ? cardId : this.cardId,
@@ -258,6 +322,16 @@ class _EvacueePanelImpl extends EvacueePanel {
       announcements: announcements is _is.UndefinedSentinel
           ? this.announcements?.map((e0) => e0.copyWith()).toList()
           : announcements,
+      networks: networks is _is.UndefinedSentinel
+          ? this.networks?.map((e0) => e0.copyWith()).toList()
+          : networks,
+      gateCode: gateCode is String? ? gateCode : this.gateCode,
+      suspects: suspects is _is.UndefinedSentinel
+          ? this.suspects?.map((e0) => e0).toList()
+          : suspects,
+      cleared: cleared is _is.UndefinedSentinel
+          ? this.cleared?.map((e0) => e0).toList()
+          : cleared,
     );
   }
 }

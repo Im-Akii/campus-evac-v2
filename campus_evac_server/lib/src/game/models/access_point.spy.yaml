@@ -1,0 +1,5 @@
+### Where an access point of the school belongs, as the warden sees it.
+class: AccessPoint
+fields:
+  code: String
+  place: String

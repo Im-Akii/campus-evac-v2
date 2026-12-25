@@ -1,0 +1,7 @@
+### A wireless network that the scanner in the gym hears.
+class: NetworkClue
+fields:
+  id: String
+  name: String
+  ### The code of the access point it comes from.
+  code: String

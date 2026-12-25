@@ -14,6 +14,7 @@
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'game/models/access_card.dart' as _iirho818;
+import 'game/models/access_point.dart' as _igjgia3g;
 import 'game/models/account_row.dart' as _inzhj6mh;
 import 'game/models/announcement_clue.dart' as _ihg6j5xs;
 import 'game/models/badge_clue.dart' as _im4thxnc;
@@ -31,6 +32,7 @@ import 'game/models/game_view.dart' as _itf7rpw0;
 import 'game/models/incident_result.dart' as _i8vri3cs;
 import 'game/models/input_type.dart' as _iu31mge8;
 import 'game/models/mission_step.dart' as _id4tygpj;
+import 'game/models/network_clue.dart' as _ip1fv37o;
 import 'game/models/notice.dart' as _i64d2hor;
 import 'game/models/player_input.dart' as _i2lawo63;
 import 'game/models/player_role.dart' as _izprdf8z;
@@ -41,6 +43,7 @@ import 'game/models/staff_contact.dart' as _iiopg6sw;
 import 'game/models/traffic_row.dart' as _ileok0r1;
 import 'game/models/warden_panel.dart' as _ii36jw3w;
 export 'game/models/access_card.dart';
+export 'game/models/access_point.dart';
 export 'game/models/account_row.dart';
 export 'game/models/announcement_clue.dart';
 export 'game/models/badge_clue.dart';
@@ -58,6 +61,7 @@ export 'game/models/game_view.dart';
 export 'game/models/incident_result.dart';
 export 'game/models/input_type.dart';
 export 'game/models/mission_step.dart';
+export 'game/models/network_clue.dart';
 export 'game/models/notice.dart';
 export 'game/models/player_input.dart';
 export 'game/models/player_role.dart';
@@ -82,6 +86,7 @@ class Protocol extends _is.DatabaseSerializationManager
         this,
         types: const [
           _is.getType<_iirho818.AccessCard>,
+          _is.getType<_igjgia3g.AccessPoint>,
           _is.getType<_inzhj6mh.AccountRow>,
           _is.getType<_ihg6j5xs.AnnouncementClue>,
           _is.getType<_im4thxnc.BadgeClue>,
@@ -99,6 +104,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i8vri3cs.IncidentResult>,
           _is.getType<_iu31mge8.InputType>,
           _is.getType<_id4tygpj.MissionStep>,
+          _is.getType<_ip1fv37o.NetworkClue>,
           _is.getType<_i64d2hor.Notice>,
           _is.getType<_i2lawo63.PlayerInput>,
           _is.getType<_izprdf8z.PlayerRole>,
@@ -109,6 +115,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ileok0r1.TrafficRow>,
           _is.getType<_ii36jw3w.WardenPanel>,
           _is.getType<_iirho818.AccessCard?>,
+          _is.getType<_igjgia3g.AccessPoint?>,
           _is.getType<_inzhj6mh.AccountRow?>,
           _is.getType<_ihg6j5xs.AnnouncementClue?>,
           _is.getType<_im4thxnc.BadgeClue?>,
@@ -126,6 +133,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i8vri3cs.IncidentResult?>,
           _is.getType<_iu31mge8.InputType?>,
           _is.getType<_id4tygpj.MissionStep?>,
+          _is.getType<_ip1fv37o.NetworkClue?>,
           _is.getType<_i64d2hor.Notice?>,
           _is.getType<_i2lawo63.PlayerInput?>,
           _is.getType<_izprdf8z.PlayerRole?>,
@@ -150,13 +158,15 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_ivvsatdm.DutyRow>?>,
           _is.getType<List<_ihg6j5xs.AnnouncementClue>>,
           _is.getType<List<_ihg6j5xs.AnnouncementClue>?>,
+          _is.getType<List<_ip1fv37o.NetworkClue>>,
+          _is.getType<List<_ip1fv37o.NetworkClue>?>,
+          _is.getType<List<String>?>,
           _is.getType<List<_iu3rntme.ScorePart>>,
           _is.getType<List<_i8vri3cs.IncidentResult>>,
           _is.getType<Map<String, double>>,
           _is.getType<List<_ic0a6nkv.ChatMessage>>,
           _is.getType<List<_iirho818.AccessCard>>,
           _is.getType<List<_iirho818.AccessCard>?>,
-          _is.getType<List<String>?>,
           _is.getType<List<_ileok0r1.TrafficRow>>,
           _is.getType<List<_ileok0r1.TrafficRow>?>,
           _is.getType<List<_iikff0c4.BadgeSighting>>,
@@ -165,10 +175,13 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_inzhj6mh.AccountRow>?>,
           _is.getType<List<_iiopg6sw.StaffContact>>,
           _is.getType<List<_iiopg6sw.StaffContact>?>,
+          _is.getType<List<_igjgia3g.AccessPoint>>,
+          _is.getType<List<_igjgia3g.AccessPoint>?>,
         ],
         modules: const [_isp.Protocol.new],
         classNames: const [
           'AccessCard',
+          'AccessPoint',
           'AccountRow',
           'AnnouncementClue',
           'BadgeClue',
@@ -186,6 +199,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'IncidentResult',
           'InputType',
           'MissionStep',
+          'NetworkClue',
           'Notice',
           'PlayerInput',
           'PlayerRole',
@@ -231,6 +245,9 @@ class Protocol extends _is.DatabaseSerializationManager
 
     if (t == _iirho818.AccessCard) {
       return _iirho818.AccessCard.fromJson(data) as T;
+    }
+    if (t == _igjgia3g.AccessPoint) {
+      return _igjgia3g.AccessPoint.fromJson(data) as T;
     }
     if (t == _inzhj6mh.AccountRow) {
       return _inzhj6mh.AccountRow.fromJson(data) as T;
@@ -283,6 +300,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _id4tygpj.MissionStep) {
       return _id4tygpj.MissionStep.fromJson(data) as T;
     }
+    if (t == _ip1fv37o.NetworkClue) {
+      return _ip1fv37o.NetworkClue.fromJson(data) as T;
+    }
     if (t == _i64d2hor.Notice) {
       return _i64d2hor.Notice.fromJson(data) as T;
     }
@@ -312,6 +332,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_iirho818.AccessCard?>()) {
       return (data != null ? _iirho818.AccessCard.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_igjgia3g.AccessPoint?>()) {
+      return (data != null ? _igjgia3g.AccessPoint.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_inzhj6mh.AccountRow?>()) {
       return (data != null ? _inzhj6mh.AccountRow.fromJson(data) : null) as T;
@@ -367,6 +390,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_id4tygpj.MissionStep?>()) {
       return (data != null ? _id4tygpj.MissionStep.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ip1fv37o.NetworkClue?>()) {
+      return (data != null ? _ip1fv37o.NetworkClue.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_i64d2hor.Notice?>()) {
       return (data != null ? _i64d2hor.Notice.fromJson(data) : null) as T;
@@ -496,6 +522,26 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == List<_ip1fv37o.NetworkClue>) {
+      return (data as List)
+              .map((e) => deserialize<_ip1fv37o.NetworkClue>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_ip1fv37o.NetworkClue>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_ip1fv37o.NetworkClue>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == _is.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
+          as T;
+    }
     if (t == List<_iu3rntme.ScorePart>) {
       return (data as List)
               .map((e) => deserialize<_iu3rntme.ScorePart>(e))
@@ -531,12 +577,6 @@ class Protocol extends _is.DatabaseSerializationManager
               ? (data as List)
                     .map((e) => deserialize<_iirho818.AccessCard>(e))
                     .toList()
-              : null)
-          as T;
-    }
-    if (t == _is.getType<List<String>?>()) {
-      return (data != null
-              ? (data as List).map((e) => deserialize<String>(e)).toList()
               : null)
           as T;
     }
@@ -596,6 +636,20 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == List<_igjgia3g.AccessPoint>) {
+      return (data as List)
+              .map((e) => deserialize<_igjgia3g.AccessPoint>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_igjgia3g.AccessPoint>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_igjgia3g.AccessPoint>(e))
+                    .toList()
+              : null)
+          as T;
+    }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
       className: rawDataClassName,
@@ -612,6 +666,7 @@ class Protocol extends _is.DatabaseSerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _iirho818.AccessCard => 'AccessCard',
+      _igjgia3g.AccessPoint => 'AccessPoint',
       _inzhj6mh.AccountRow => 'AccountRow',
       _ihg6j5xs.AnnouncementClue => 'AnnouncementClue',
       _im4thxnc.BadgeClue => 'BadgeClue',
@@ -629,6 +684,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i8vri3cs.IncidentResult => 'IncidentResult',
       _iu31mge8.InputType => 'InputType',
       _id4tygpj.MissionStep => 'MissionStep',
+      _ip1fv37o.NetworkClue => 'NetworkClue',
       _i64d2hor.Notice => 'Notice',
       _i2lawo63.PlayerInput => 'PlayerInput',
       _izprdf8z.PlayerRole => 'PlayerRole',
@@ -654,6 +710,8 @@ class Protocol extends _is.DatabaseSerializationManager
     switch (data) {
       case _iirho818.AccessCard():
         return 'AccessCard';
+      case _igjgia3g.AccessPoint():
+        return 'AccessPoint';
       case _inzhj6mh.AccountRow():
         return 'AccountRow';
       case _ihg6j5xs.AnnouncementClue():
@@ -688,6 +746,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'InputType';
       case _id4tygpj.MissionStep():
         return 'MissionStep';
+      case _ip1fv37o.NetworkClue():
+        return 'NetworkClue';
       case _i64d2hor.Notice():
         return 'Notice';
       case _i2lawo63.PlayerInput():
@@ -722,6 +782,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'AccessCard') {
       return deserialize<_iirho818.AccessCard>(data['data']);
+    }
+    if (dataClassName == 'AccessPoint') {
+      return deserialize<_igjgia3g.AccessPoint>(data['data']);
     }
     if (dataClassName == 'AccountRow') {
       return deserialize<_inzhj6mh.AccountRow>(data['data']);
@@ -773,6 +836,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'MissionStep') {
       return deserialize<_id4tygpj.MissionStep>(data['data']);
+    }
+    if (dataClassName == 'NetworkClue') {
+      return deserialize<_ip1fv37o.NetworkClue>(data['data']);
     }
     if (dataClassName == 'Notice') {
       return deserialize<_i64d2hor.Notice>(data['data']);

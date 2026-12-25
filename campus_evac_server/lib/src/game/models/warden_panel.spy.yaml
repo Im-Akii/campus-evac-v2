@@ -12,3 +12,9 @@ fields:
   attackBegan: String?
   accounts: List<AccountRow>?
   contacts: List<StaffContact>?
+  accessPoints: List<AccessPoint>?
+  suspects: List<String>?
+  cleared: List<String>?
+  ### What a message says the partner chose. It comes from the hacker, and it is
+  ### never true.
+  fakeMessage: String?

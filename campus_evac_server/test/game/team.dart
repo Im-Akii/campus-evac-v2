@@ -91,7 +91,7 @@ class Team {
       _walk((spot) => roomAt(spot.x, spot.z, spot.floor) == id, id.name);
 
   void goToAssemblyPoint() =>
-      _walk((spot) => isAtAssemblyPoint(spot.x, spot.z), 'assembly');
+      _walk((spot) => room.level.isOut(spot.x, spot.z), 'assembly');
 
   /// Does everything needed to secure the current room.
   void solve() {

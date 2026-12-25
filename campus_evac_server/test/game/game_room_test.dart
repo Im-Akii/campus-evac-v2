@@ -363,6 +363,11 @@ void main() {
       'needs',
       'announcements',
       'phone',
+      'networks',
+      'name',
+      'gateCode',
+      'suspects',
+      'cleared',
     };
     const forWarden = {
       'warden',
@@ -384,6 +389,10 @@ void main() {
       'contacts',
       'phone',
       'isOnDuty',
+      'accessPoints',
+      'suspects',
+      'cleared',
+      'fakeMessage',
     };
 
     /// Every key and every piece of text in a message.
@@ -616,7 +625,7 @@ void main() {
     test('teleports, walls, bad numbers and the warden are refused', () {
       final room = (Team.started()..wait(1)).room;
       final before = room.viewFor(Team.evacuee).correctionId;
-      expectRefused(room, moveTo(assemblyX, assemblyZ));
+      expectRefused(room, moveTo(assemblyX, courtyardAssemblyZ));
       expect(room.viewFor(Team.evacuee).correctionId, greaterThan(before));
       expectRefused(room, moveTo(double.nan, 0));
       expectRefused(room, moveTo(double.infinity, 0));
@@ -861,6 +870,230 @@ void main() {
       expect(left.first, greaterThan(40));
       // But the smoke is felt.
       expect(left.first, lessThan(100));
+    });
+  });
+
+  group('the last level', () {
+    Team finale({int seed = 1}) {
+      final team = Team.started(seed: seed, level: Level.fightBack);
+      while (team.mission != RoomId.gate) {
+        team.solve();
+      }
+      return team;
+    }
+
+    /// Solves everything before the incident in [mission].
+    Team before(RoomId mission, {int seed = 1}) {
+      final team = Team.started(seed: seed, level: Level.fightBack);
+      while (team.mission != mission) {
+        team.solve();
+      }
+      return team;
+    }
+
+    test('only goes forward, without the stairs', () {
+      final pairs = <String>{};
+      for (var seed = 0; seed < 40; seed++) {
+        final plan = Team.started(seed: seed, level: Level.fightBack).plan;
+        expect(plan.first, RoomId.foyer);
+        expect(plan.skip(3), [
+          RoomId.yard,
+          RoomId.gym,
+          RoomId.field,
+          RoomId.gate,
+        ]);
+        expect(plan.toSet().length, 7);
+        pairs.add('${plan.skip(1).take(2)}');
+      }
+      expect(pairs.length, 3);
+    });
+
+    test('has light everywhere, and nothing to switch', () {
+      final team = before(RoomId.gym);
+      expect(team.act(Team.warden, InputType.power, 'groundWest'), isFalse);
+      expect(team.act(Team.warden, InputType.stairs, 'eastStairs'), isFalse);
+    });
+
+    test('locks the gate again in front of the evacuee', () {
+      for (var seed = 0; seed < 10; seed++) {
+        final team = before(RoomId.field, seed: seed);
+        final gate = DoorId.fieldGate.name;
+        expect(team.desk.openDoors, contains(gate));
+        team.goTo(deviceOf(DeviceKind.gatePanel));
+        expect(team.desk.openDoors, isNot(contains(gate)));
+        expect(team.desk.notice!.good, isFalse);
+        // On the right side of it, where the panel is.
+        expect(team.inside.evacueeZ, lessThan(30));
+        expect(team.inside.evacuee!.gateCode, team.answer);
+      }
+    });
+
+    test('opens the gate only with the code that the evacuee reads', () {
+      final team = before(RoomId.field)..goTo(deviceOf(DeviceKind.gatePanel));
+      final code = team.answer;
+      expect(code, matches(r'^\d{4}$'));
+      // Not before the evacuee has read it, and the warden never sees it.
+      expect(team.act(Team.warden, InputType.authorize, code), isFalse);
+      expect(team.act(Team.evacuee, InputType.choose, code), isTrue);
+      expect('${team.desk.toJson()}', isNot(contains(code)));
+      expect(team.desk.warden!.targets, isEmpty);
+      for (final wrong in [
+        '12',
+        'open',
+        '',
+        code == '1234' ? '4321' : '1234',
+      ]) {
+        team.act(Team.warden, InputType.authorize, wrong);
+        expect(team.desk.step, MissionStep.authorize, reason: wrong);
+      }
+      expect(team.desk.wrongChoices, 0);
+      team.wait(2);
+      expect(team.act(Team.warden, InputType.authorize, code), isTrue);
+      expect(team.desk.openDoors, contains(DoorId.fieldGate.name));
+    });
+
+    test('sends the warden one fake message, which names the wrong target', () {
+      final when = <RoomId>{};
+      var rightByChance = 0;
+      for (var seed = 0; seed < 60; seed++) {
+        final team = Team.started(seed: seed, level: Level.fightBack);
+        final seen = <RoomId>[];
+        while (team.mission != team.plan.last) {
+          if (team.mission == RoomId.foyer) {
+            team.solve();
+            continue;
+          }
+          // At the doors and the gate there is nothing to get wrong.
+          final chosen = team.targets.length > 1
+              ? team.wrongTarget
+              : team.answer;
+          team
+            ..choose(chosen)
+            ..wait(3);
+          final message = team.desk.warden!.fakeMessage;
+          if (message != null) {
+            seen.add(team.mission);
+            expect(message, isNot(chosen));
+            expect(team.targets, contains(message));
+            if (message == team.answer) rightByChance++;
+          }
+          expect('${team.inside.toJson()}', isNot(contains('fakeMessage')));
+          team.solve();
+        }
+        expect(seen, hasLength(1), reason: 'seed $seed');
+        when.addAll(seen);
+      }
+      // It comes at different times, and is as often right as any other name.
+      expect(when.length, greaterThanOrEqualTo(3));
+      expect(rightByChance, inInclusiveRange(8, 40));
+    });
+
+    test('forgives a team that falls for the message, but tells them', () {
+      for (var seed = 0; seed < 40; seed++) {
+        final team = Team.started(seed: seed, level: Level.fightBack)..solve();
+        final smoke = team.desk.smokeByRoom;
+        team
+          ..choose(team.answer)
+          ..wait(3);
+        final message = team.desk.warden!.fakeMessage;
+        if (message == null) continue;
+        expect(team.act(Team.warden, InputType.authorize, message), isTrue);
+        expect(team.desk.notice!.title, 'That message was a fake');
+        expect(team.desk.wrongChoices, 0);
+        expect(team.desk.smokeByRoom.keys, smoke.keys);
+        expect(team.desk.step, MissionStep.investigate);
+        expect(team.desk.warden!.fakeMessage, isNull);
+        team.solve();
+        return;
+      }
+      fail('The message never came first');
+    });
+
+    test('takes time for a wrong choice where there is no smoke', () {
+      for (final mission in [RoomId.gym, RoomId.gate]) {
+        final team = before(mission);
+        final wrong = team.wrongTarget;
+        team.choose(wrong);
+        final left = team.desk.secondsLeft;
+        team.act(Team.warden, InputType.authorize, wrong);
+        expect(team.desk.wrongChoices, 1);
+        expect(team.desk.secondsLeft, closeTo(left - outdoorPenalty, 0.01));
+      }
+    });
+
+    test('leaves each player alone with several suspects, both with one', () {
+      final alone = <int, int>{};
+      final thieves = <int>{};
+      for (var seed = 0; seed < 60; seed++) {
+        final team = finale(seed: seed)
+          ..goTo(deviceOf(DeviceKind.gateTerminal));
+        final inside = team.inside.evacuee!;
+        final desk = team.desk.warden!;
+        expect(inside.suspects, desk.suspects);
+        expect(inside.suspects, hasLength(4));
+        expect(desk.targets, desk.suspects);
+        final forInside = inside.suspects!.toSet()..removeAll(inside.cleared!);
+        final forDesk = desk.suspects!.toSet()..removeAll(desk.cleared!);
+        expect(forInside.length, inInclusiveRange(2, 3));
+        expect(forDesk.length, inInclusiveRange(2, 3));
+        expect(forInside.intersection(forDesk), {team.answer});
+        alone.update(forInside.length, (n) => n + 1, ifAbsent: () => 1);
+        thieves.add(inside.suspects!.indexOf(team.answer));
+      }
+      // Sometimes the evacuee knows more, sometimes the warden.
+      expect(alone.keys, containsAll([2, 3]));
+      expect(thieves, {0, 1, 2, 3});
+    });
+
+    test('never tells a player whom only the other one cleared', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final team = Team.started(seed: seed, level: Level.fightBack);
+        final told = {Team.evacuee: <String>{}, Team.warden: <String>{}};
+        final name = RegExp(r'Your logs clear ([A-Z]\. \w+):');
+        void listen() {
+          for (final (token, view) in [
+            (Team.evacuee, team.inside),
+            (Team.warden, team.desk),
+          ]) {
+            final match = name.firstMatch(view.notice?.text ?? '');
+            if (match != null) told[token]!.add(match.group(1)!);
+          }
+        }
+
+        while (team.mission != RoomId.gate) {
+          if (team.inside.step == MissionStep.takeCard) {
+            team.solve();
+            continue;
+          }
+          team.choose(team.answer);
+          team.act(Team.warden, InputType.authorize, team.answer);
+          listen();
+          team.wait(securedSeconds + 0.1);
+        }
+        expect(told[Team.evacuee]!.intersection(told[Team.warden]!), isEmpty);
+        expect(told.values.expand((names) => names).length, 3);
+        expect(team.inside.evacuee!.cleared!.toSet(), told[Team.evacuee]);
+        expect(team.desk.warden!.cleared!.toSet(), told[Team.warden]);
+      }
+    });
+
+    test('can be won at a normal pace', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final team = Team.started(seed: seed, level: Level.fightBack);
+        while (team.mission != team.plan.last) {
+          if (team.mission != RoomId.foyer && team.mission != RoomId.yard) {
+            team
+              ..goTo(room(team))
+              ..wait(40);
+          }
+          team.solve();
+        }
+        team
+          ..solve()
+          ..goToAssemblyPoint();
+        expect(team.room.phase, GamePhase.escaped, reason: 'seed $seed');
+        expect(team.inside.air, greaterThan(30));
+      }
     });
   });
 

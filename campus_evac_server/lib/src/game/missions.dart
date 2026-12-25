@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import '../generated/protocol.dart';
+import 'theft.dart';
 
 /// One room's job. The evacuee acts on a target there, then the warden
 /// authorizes the same target from the desk.
@@ -18,18 +19,29 @@ abstract class Mission {
 
   /// The puzzle of one place. The way out through the front doors goes by the
   /// courtyard it leads to.
-  factory Mission.of(RoomId room, Random random, {int decoys = 0}) =>
-      switch (room) {
-        RoomId.foyer => AccessMission(random),
-        RoomId.library => PhishingMission(random, decoys: decoys),
-        RoomId.lab => NetworkMission(random, decoys: decoys),
-        RoomId.cafeteria => BadgeMission(random, decoys: decoys),
-        RoomId.serverRoom => BackupMission(random, decoys: decoys),
-        RoomId.staffRoom => PrivilegeMission(random, decoys: decoys),
-        RoomId.broadcast => AnnouncementMission(random, decoys: decoys),
-        RoomId.yard => FrontDoorMission(),
-        _ => throw ArgumentError.value(room, 'room', 'Has no incident'),
-      };
+  ///
+  /// Only the last level needs [theft], and only there the front doors lead
+  /// [onward].
+  factory Mission.of(
+    RoomId room,
+    Random random, {
+    int decoys = 0,
+    bool onward = false,
+    Theft? theft,
+  }) => switch (room) {
+    RoomId.foyer => AccessMission(random),
+    RoomId.library => PhishingMission(random, decoys: decoys),
+    RoomId.lab => NetworkMission(random, decoys: decoys),
+    RoomId.cafeteria => BadgeMission(random, decoys: decoys),
+    RoomId.serverRoom => BackupMission(random, decoys: decoys),
+    RoomId.staffRoom => PrivilegeMission(random, decoys: decoys),
+    RoomId.broadcast => AnnouncementMission(random, decoys: decoys),
+    RoomId.yard => FrontDoorMission(onward: onward),
+    RoomId.gym => WifiMission(random),
+    RoomId.field => GateLockMission(random),
+    RoomId.gate => TheftMission(theft!),
+    _ => throw ArgumentError.value(room, 'room', 'Has no incident'),
+  };
 
   /// The place the incident is named after.
   RoomId get room;
@@ -37,6 +49,13 @@ abstract class Mission {
   /// Everything the players can choose from. Both see the same names, so they
   /// can say them to each other.
   List<String> get targets;
+
+  /// The targets that the warden is shown. For all but one mission these are
+  /// the same.
+  List<String> get shownTargets => targets;
+
+  /// Whether the warden can authorize [target] at all.
+  bool accepts(String? target) => targets.contains(target);
 
   /// The right target. It must never reach a player while the room is open.
   String get answer;
@@ -72,6 +91,14 @@ abstract class Mission {
           threat: 'Fake announcement',
           skill: 'Calling back on a known number',
         ),
+        RoomId.gym => (
+          threat: 'Fake Wi-Fi',
+          skill: 'Checking whose network it is',
+        ),
+        RoomId.gate => (
+          threat: 'Stolen account',
+          skill: 'Putting two halves together',
+        ),
         _ => null,
       };
 
@@ -93,6 +120,10 @@ abstract class Mission {
 }
 
 const _again = 'The smoke is closer. Compare your screens and try again.';
+
+final _late =
+    'It cost you ${outdoorPenalty.round()} seconds. Compare your screens and '
+    'try again.';
 
 /// The tutorial. The evacuee holds a card, the warden holds the record of
 /// trusted cards, and the door needs both.
@@ -1044,6 +1075,11 @@ class AnnouncementMission extends Mission {
 /// The way out. There is nothing to work out here, only a last thing to do
 /// together.
 class FrontDoorMission extends Mission {
+  FrontDoorMission({this.onward = false});
+
+  /// Whether the doors are only a part of the way, and not its end.
+  final bool onward;
+
   @override
   RoomId get room => RoomId.yard;
 
@@ -1099,11 +1135,282 @@ class FrontDoorMission extends Mission {
   @override
   ({String title, String text}) get success => (
     title: 'Front doors open',
-    text: 'The way out is clear. Get to the assembly point.',
+    text: onward
+        ? 'Get out. The gym is on the right of the courtyard.'
+        : 'The way out is clear. Get to the assembly point.',
   );
 
   @override
   ({String title, String text}) get failure => success;
+}
+
+/// Networks with the same name in the gym. One comes from an access point that
+/// belongs somewhere else. Only the scanner hears the codes, and only the
+/// warden knows where each one belongs.
+class WifiMission extends Mission {
+  WifiMission(Random random) {
+    const count = 4;
+    final codes = <String>{};
+    while (codes.length < count + 4) {
+      codes.add(
+        '${_letters[random.nextInt(_letters.length)]}'
+        '${2 + random.nextInt(8)}-${10 + random.nextInt(90)}',
+      );
+    }
+    final all = codes.toList();
+    final fake = random.nextInt(count);
+    networks = [
+      for (var i = 0; i < count; i++)
+        NetworkClue(id: 'Network ${i + 1}', name: _name, code: all[i]),
+    ];
+    answer = networks[fake].id;
+    final places = [..._places]..shuffle(random);
+    accessPoints = [
+      for (var i = 0; i < count; i++)
+        AccessPoint(code: all[i], place: i == fake ? places.first : _gym),
+      // One of the gym that is silent, so that counting says nothing.
+      AccessPoint(code: all[count], place: _gym),
+      for (var i = 1; i <= 3; i++)
+        AccessPoint(code: all[count + i], place: places[i]),
+    ]..sort((a, b) => a.code.compareTo(b.code));
+  }
+
+  static const _name = 'Northgate-WiFi';
+  static const _letters = 'ACEHKMPRTX';
+  static const _gym = 'Gym';
+  static const _places = ['Library', 'Cafeteria', 'Main Hall', 'Staff Room'];
+
+  late final List<NetworkClue> networks;
+  late final List<AccessPoint> accessPoints;
+
+  @override
+  RoomId get room => RoomId.gym;
+
+  @override
+  late final String answer;
+
+  @override
+  List<String> get targets => [for (final network in networks) network.id];
+
+  @override
+  Device deviceFor(String target) => deviceOf(DeviceKind.wifiScanner);
+
+  @override
+  void addEvacueeClues(
+    EvacueePanel panel,
+    bool Function(Device device) isNear,
+  ) {
+    if (isNear(deviceOf(DeviceKind.wifiScanner))) panel.networks = networks;
+  }
+
+  @override
+  void addWardenClues(WardenPanel panel) => panel.accessPoints = accessPoints;
+
+  @override
+  String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
+    (PlayerRole.evacuee, MissionStep.investigate) =>
+      'Find the fake network at the scanner in the gym.',
+    (PlayerRole.evacuee, MissionStep.authorize) =>
+      'Tell your warden which network you blocked.',
+    (PlayerRole.warden, MissionStep.investigate) =>
+      'Find out which code does not belong in the gym.',
+    (PlayerRole.warden, MissionStep.authorize) =>
+      'Approve the network your partner blocked.',
+    _ => '',
+  };
+
+  @override
+  List<String> hints(PlayerRole role, MissionStep step) => switch ((
+    role,
+    step,
+  )) {
+    (PlayerRole.evacuee, MissionStep.investigate) => const [
+      'The names are all the same. Read out the codes.',
+      'Block the network whose code belongs to another place.',
+    ],
+    (PlayerRole.evacuee, _) => const ['Say the number of the network.'],
+    (PlayerRole.warden, MissionStep.investigate) => const [
+      'Ask for the code of each network, and look it up in your list.',
+      'A code from your list can still be in the wrong place.',
+    ],
+    (PlayerRole.warden, _) => const [
+      'Ask which network they blocked, then choose the same one.',
+    ],
+  };
+
+  @override
+  ({String title, String text}) get success => (
+    title: '$answer blocked',
+    text:
+        'Tip: anybody can copy the name of a network. The name does not prove '
+        'whose it is.',
+  );
+
+  @override
+  ({String title, String text}) get failure => (
+    title: 'Wrong network',
+    text: _late,
+  );
+}
+
+/// The gate to the sports field, which the hacker locks again right in front of
+/// the evacuee. Its panel shows a code, and only the warden can enter it.
+class GateLockMission extends Mission {
+  GateLockMission(Random random) {
+    answer = '${1000 + random.nextInt(9000)}';
+  }
+
+  /// Whether the gate has shut. Before that there is nothing to do.
+  bool isShut = false;
+
+  @override
+  RoomId get room => RoomId.field;
+
+  @override
+  late final String answer;
+
+  @override
+  List<String> get targets => isShut ? [answer] : const [];
+
+  /// The warden has to hear the code from the evacuee.
+  @override
+  List<String> get shownTargets => const [];
+
+  @override
+  bool accepts(String? target) =>
+      target != null && RegExp(r'^\d{4}$').hasMatch(target);
+
+  @override
+  Device deviceFor(String target) => deviceOf(DeviceKind.gatePanel);
+
+  @override
+  void addEvacueeClues(
+    EvacueePanel panel,
+    bool Function(Device device) isNear,
+  ) {
+    if (isShut && isNear(deviceOf(DeviceKind.gatePanel))) {
+      panel.gateCode = answer;
+    }
+  }
+
+  @override
+  String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
+    (PlayerRole.evacuee, MissionStep.investigate) =>
+      isShut
+          ? 'Read the code on the panel next to the gate.'
+          : 'Run through the gate to the sports field.',
+    (PlayerRole.evacuee, MissionStep.authorize) =>
+      'Tell your warden the four digits.',
+    (PlayerRole.warden, MissionStep.investigate) =>
+      isShut
+          ? 'The hacker locked the gate again. Ask for the code on its panel.'
+          : 'The gate to the field is open. Send your partner through.',
+    (PlayerRole.warden, MissionStep.authorize) =>
+      'Enter the code that your partner reads out.',
+    _ => '',
+  };
+
+  @override
+  List<String> hints(PlayerRole role, MissionStep step) => switch ((
+    role,
+    step,
+  )) {
+    (PlayerRole.evacuee, MissionStep.investigate) => const [
+      'The panel stands to the left of the gate.',
+    ],
+    (PlayerRole.evacuee, _) => const [
+      'The code is on your screen. Say it digit by digit.',
+    ],
+    (PlayerRole.warden, MissionStep.investigate) => const [
+      'Your partner has to use the panel next to the gate first.',
+    ],
+    (PlayerRole.warden, _) => const [
+      'Type the four digits, then press Open the gate.',
+    ],
+  };
+
+  @override
+  ({String title, String text}) get success => (
+    title: 'Gate open',
+    text: 'Now run, all the way across the field to the main gate.',
+  );
+
+  @override
+  ({String title, String text}) get failure => (
+    title: 'Not that code',
+    text: 'The gate stays shut. Ask for the four digits again.',
+  );
+}
+
+/// The end of the last level: whose account did the hacker steal? Each player
+/// can only rule out some of the suspects.
+class TheftMission extends Mission {
+  TheftMission(this._theft);
+
+  final Theft _theft;
+
+  @override
+  RoomId get room => RoomId.gate;
+
+  @override
+  String get answer => _theft.thief;
+
+  @override
+  List<String> get targets => _theft.suspects;
+
+  @override
+  Device deviceFor(String target) => deviceOf(DeviceKind.gateTerminal);
+
+  @override
+  String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
+    (PlayerRole.evacuee, MissionStep.evacuate) =>
+      'Run through the main gate to the assembly point.',
+    (PlayerRole.evacuee, MissionStep.authorize) =>
+      'Tell your warden whom you named.',
+    (PlayerRole.evacuee, _) =>
+      'Run to the main gate and name the stolen account.',
+    (PlayerRole.warden, MissionStep.evacuate) =>
+      'Guide your partner through the main gate.',
+    (PlayerRole.warden, MissionStep.authorize) =>
+      'Confirm the name that your partner gave.',
+    (PlayerRole.warden, _) =>
+      'Tell your partner whom your logs clear, and ask whom theirs clear.',
+  };
+
+  @override
+  List<String> hints(PlayerRole role, MissionStep step) => switch ((
+    role,
+    step,
+  )) {
+    (PlayerRole.evacuee, MissionStep.evacuate) => const [
+      'The assembly point is straight ahead, behind the gate.',
+    ],
+    (PlayerRole.evacuee, MissionStep.authorize) => const [
+      'Say the name you chose.',
+    ],
+    (PlayerRole.warden, MissionStep.evacuate) => const [
+      'The assembly point is right behind the main gate.',
+    ],
+    (PlayerRole.warden, MissionStep.authorize) => const [
+      'Ask whom they named, then choose the same name.',
+    ],
+    _ => const [
+      'Each of you can clear some of the four. Compare who is left.',
+      'Only one name is cleared by neither of you. That is the stolen account.',
+    ],
+  };
+
+  @override
+  ({String title, String text}) get success => (
+    title: 'It was the account of $answer',
+    text: 'The hacker is locked out, and the main gate is open. Run!',
+  );
+
+  @override
+  ({String title, String text}) get failure => (
+    title: 'Not that account',
+    text: _late,
+  );
 }
 
 /// [count] different whole numbers, each at least [from] and below [to].

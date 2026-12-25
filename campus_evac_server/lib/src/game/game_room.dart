@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
 
 import '../generated/protocol.dart';
+import 'hacker.dart';
 import 'missions.dart';
+import 'theft.dart';
 
 /// How long a dropped player has to come back before the game ends.
 const double rejoinSeconds = 10;
@@ -11,6 +13,10 @@ const double rejoinSeconds = 10;
 /// How long the team sees that a room is secured before the next incident, if
 /// the evacuee does not walk on sooner.
 const double securedSeconds = 4;
+
+/// How close to the sports field the evacuee gets before the gate locks again.
+/// Far enough that nobody can still slip through.
+const double _slamDistance = 8;
 
 /// Marks the warden can have up at once: enough to compare two devices.
 const int maxMarks = 2;
@@ -99,6 +105,10 @@ class GameRoom {
 
   /// The staircase the warden sends the evacuee to.
   RoomId? _stairs;
+
+  /// Only on the last level.
+  Hacker? _hacker;
+  Theft? _theft;
   final Set<RoomId> _secured = {};
   final Map<RoomId, int> _wrongIn = {};
 
@@ -113,6 +123,9 @@ class GameRoom {
 
   Notice? _notice;
   int _noticeId = 0;
+
+  /// Whom the last solved puzzle cleared, and the only player who is told.
+  ({String person, PlayerRole role})? _clearedNow;
   GameResult? _result;
 
   void _reset() {
@@ -141,14 +154,15 @@ class GameRoom {
   void _prepare() {
     const ground = [RoomId.library, RoomId.lab, RoomId.cafeteria];
     const first = [RoomId.staffRoom, RoomId.broadcast, RoomId.serverRoom];
-    // Smoke fills one of the staircases. The other one is the way round.
-    final west = _random.nextBool();
+    // Smoke fills one of the staircases. The other one is the way round. On the
+    // last level it comes from the west.
+    final west = level.hasHacker || _random.nextBool();
 
     // Half of the incidents on each floor, so that the stairs are climbed once.
     // The rooms near the smoke come first, and the way ends at the safe stairs.
-    List<RoomId> some(List<RoomId> rooms) {
+    List<RoomId> two(List<RoomId> rooms) {
       double fromWest(RoomId room) => roomById(room).bounds.centerX;
-      final picked = ([...rooms]..shuffle(_random)).take(level.incidents ~/ 2);
+      final picked = ([...rooms]..shuffle(_random)).take(2);
       return picked.toList()..sort(
         (a, b) => west
             ? fromWest(a).compareTo(fromWest(b))
@@ -158,13 +172,22 @@ class GameRoom {
 
     _plan = [
       RoomId.foyer,
-      if (level.hasBlackout) ...[
-        ...some(ground),
-        ...some(first),
-      ] else
-        ...ground,
-      RoomId.yard,
+      ...switch (level) {
+        Level.lockdown => [...ground, RoomId.yard],
+        Level.blackout => [...two(ground), ...two(first), RoomId.yard],
+        // Out through the front doors, and on across the grounds.
+        Level.fightBack => [
+          ...two(ground),
+          RoomId.yard,
+          RoomId.gym,
+          RoomId.field,
+          RoomId.gate,
+        ],
+      },
     ];
+    _hacker = level.hasHacker ? Hacker(_random, incidents: 3) : null;
+    _theft = level.hasHacker ? Theft(_random) : null;
+    _clearedNow = null;
     _zone = null;
     _powerIn = 0;
     _stairs = null;
@@ -178,7 +201,7 @@ class GameRoom {
         : SmokeSpread(
             RoomId.westCorridor,
             open: level.openRooms,
-            startsAfter: 100,
+            startsAfter: level.hasHacker ? 80 : 100,
           );
     _begin(_plan.first);
   }
@@ -222,7 +245,14 @@ class GameRoom {
   }
 
   void _begin(RoomId room) {
-    _mission = Mission.of(room, _random, decoys: level.extraDecoys);
+    _mission = Mission.of(
+      room,
+      _random,
+      decoys: level.extraDecoys,
+      onward: _plan.last != RoomId.yard,
+      theft: _theft,
+    );
+    _hacker?.forget();
     _step = room == RoomId.foyer
         ? MissionStep.takeCard
         : MissionStep.investigate;
@@ -312,6 +342,7 @@ class GameRoom {
     if (phase != GamePhase.playing) return;
 
     _powerIn = max(0, _powerIn - seconds);
+    _hacker?.tick(seconds);
     _moveBudget = min(
       _moveBudget + seconds * runSpeed * 1.3,
       runSpeed * 1.5,
@@ -467,7 +498,17 @@ class GameRoom {
         _idle = 0;
       }
     }
-    if (_step == MissionStep.evacuate && isAtAssemblyPoint(_x, _z)) {
+    if (_mission case final GateLockMission lock
+        when !lock.isShut && _isNearField) {
+      lock.isShut = true;
+      _openDoors.remove(DoorId.fieldGate);
+      _forgetHints();
+      _say((
+        title: 'The gate locked again',
+        text: 'The hacker is still in the system. Read the code on its panel.',
+      ), good: false);
+    }
+    if (_step == MissionStep.evacuate && level.isOut(_x, _z)) {
       _finish(
         escaped: true,
         headline: 'You both made it',
@@ -475,6 +516,13 @@ class GameRoom {
       );
     }
     return true;
+  }
+
+  bool get _isNearField {
+    final gate = doorById(DoorId.fieldGate);
+    final dx = _x - gate.x;
+    final dz = _z - gate.z;
+    return dx * dx + dz * dz < _slamDistance * _slamDistance;
   }
 
   bool _takeCard() {
@@ -496,6 +544,9 @@ class GameRoom {
     if (target == null || !_mission.targets.contains(target)) return false;
     if (!_isInReach(_mission.deviceFor(target))) return false;
     _chosen = target;
+    if (Mission.incidentIn(_mission.room) != null) {
+      _hacker?.evacueeChose(target, _mission.targets, at: _incidentsDone);
+    }
     if (_step == MissionStep.investigate) {
       _step = MissionStep.authorize;
       _forgetHints();
@@ -506,19 +557,29 @@ class GameRoom {
   /// The warden authorizes a target. It only counts when the evacuee has acted
   /// on the same one first.
   bool _authorize(String? target) {
-    if (_step != MissionStep.authorize || !_mission.targets.contains(target)) {
+    if (_step != MissionStep.authorize || !_mission.accepts(target)) {
       return false;
     }
+    final wasFooled = target == _hacker?.message;
     if (target == _chosen && target == _mission.answer) {
       _secure();
       return true;
     }
     if (Mission.incidentIn(_mission.room) == null) {
-      // The tutorial costs nothing, and the card stays on the reader.
+      // The tutorial and the gate cost nothing, and what the evacuee did there
+      // still counts.
       _say(_mission.failure, good: false);
       return true;
     }
-    if (target != _chosen) {
+    _hacker?.forget();
+    if (wasFooled) {
+      _say((
+        title: 'That message was a fake',
+        text:
+            'The hacker sent it, not your partner. Ask each other before you '
+            'approve, then act again.',
+      ), good: false);
+    } else if (target != _chosen) {
       // It must not say which of them, if any, was right.
       _say((
         title: 'You chose differently',
@@ -528,7 +589,11 @@ class GameRoom {
       ), good: false);
     } else {
       _wrongIn.update(_mission.room, (n) => n + 1, ifAbsent: () => 1);
-      _smoke.tick(level.wrongChoiceSmoke, _drafty);
+      if (canFill(_placeOf(_mission.room))) {
+        _smoke.tick(level.wrongChoiceSmoke, _drafty);
+      } else {
+        _elapsed += outdoorPenalty;
+      }
       _say(_mission.failure, good: false);
     }
     // Same evidence, fresh start: both players have to act again.
@@ -558,8 +623,13 @@ class GameRoom {
     _chosen = null;
     _forgetHints();
     _say(_mission.success, good: true);
+    if (Mission.incidentIn(room) != null) {
+      _clearedNow = _theft?.clearedBy(_incidentsDone);
+    }
+    _hacker?.forget();
     if (room == _plan.last) {
-      _openDoors.add(DoorId.front);
+      _secured.add(room);
+      _openDoors.add(level.hasHacker ? DoorId.mainGate : DoorId.front);
       _step = MissionStep.evacuate;
       return;
     }
@@ -571,6 +641,8 @@ class GameRoom {
       )!)
         door.id,
       if (level.hasBlackout) ..._passages(roomById(_placeOf(_next)).floor),
+      // Open for now. It locks again when the evacuee gets there.
+      if (_next == RoomId.field) DoorId.fieldGate,
     ]);
     if (room == RoomId.lab) _isolated = _mission.answer;
     _secured.add(room);
@@ -624,6 +696,19 @@ class GameRoom {
       good: good,
       title: news.title,
       text: news.text,
+    );
+    _clearedNow = null;
+  }
+
+  /// The latest news for one player. When a puzzle clears a suspect, only one of
+  /// them learns who it is.
+  Notice? _noticeFor(PlayerRole role) {
+    final cleared = _clearedNow;
+    if (cleared == null) return _notice;
+    return _notice?.copyWith(
+      text: cleared.role == role
+          ? 'Your logs clear ${cleared.person}: not the stolen account.'
+          : 'Your partner\'s logs clear one of the suspects.',
     );
   }
 
@@ -688,6 +773,10 @@ class GameRoom {
     );
   }
 
+  /// How many incidents are solved so far.
+  int get _incidentsDone =>
+      _secured.where((room) => Mission.incidentIn(room) != null).length;
+
   int get _wrongChoices => _wrongIn.values.fold(0, (sum, n) => sum + n);
 
   /// Builds what one player may see. The other role's evidence is never read
@@ -715,8 +804,18 @@ class GameRoom {
         );
       }
     } else if (running) {
-      warden = WardenPanel(targets: _mission.targets);
+      warden = WardenPanel(targets: _mission.shownTargets);
       _mission.addWardenClues(warden);
+      warden.fakeMessage = _hacker?.message;
+    }
+    if (_mission.room == RoomId.gate) {
+      final cleared = _theft?.clearedFor(seat.role, _incidentsDone);
+      evacuee
+        ?..suspects = _theft?.suspects
+        ..cleared = cleared;
+      warden
+        ?..suspects = _theft?.suspects
+        ..cleared = cleared;
     }
 
     return GameView(
@@ -748,7 +847,7 @@ class GameRoom {
       step: _step,
       heading: switch (_step) {
         MissionStep.secured => _placeOf(_next),
-        MissionStep.evacuate => RoomId.yard,
+        MissionStep.evacuate => level.exitRoom,
         _ => _placeOf(_mission.room),
       }.name,
       objective: !running
@@ -766,9 +865,7 @@ class GameRoom {
           ? hints[min(_hintLevel, hints.length) - 1]
           : null,
       hintsLeft: limit == null ? null : limit - _hintsAsked,
-      roomsSecured: _secured
-          .where((room) => Mission.incidentIn(room) != null)
-          .length,
+      roomsSecured: _incidentsDone,
       wrongChoices: _wrongChoices,
       marks: [..._marks],
       cardTaken: _cardTaken,
@@ -776,7 +873,7 @@ class GameRoom {
       poweredZone: _zone?.name,
       powerIn: _powerIn > 0 ? _powerIn : null,
       stairs: _stairs?.name,
-      notice: _notice,
+      notice: _noticeFor(seat.role),
       messages: [
         for (final message in _messages)
           ChatMessage(
@@ -814,10 +911,20 @@ class GameRoom {
           ? 'Take the $stairs $way.'
           : 'Guide your partner to the $stairs, and $way.';
     }
-    if (incident == _plan.last) {
+    if (incident == RoomId.yard) {
       return evacuee
           ? 'Run back to the front doors in the main hall.'
           : 'Bring your partner back to the front doors.';
+    }
+    if (incident == RoomId.field) {
+      return evacuee
+          ? 'Run through the gate to the sports field.'
+          : 'The gate to the field is open. Send your partner through.';
+    }
+    if (incident == RoomId.gate) {
+      return evacuee
+          ? 'Run across the field to the main gate.'
+          : 'Send your partner across the field to the main gate.';
     }
     final place = _placeOf(incident);
     if (level.hasBlackout) {

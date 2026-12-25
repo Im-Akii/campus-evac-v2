@@ -189,6 +189,50 @@ void main() {
     });
   }
 
+  group('the networks in the gym', () {
+    String placeOf(WardenPanel warden, String code) =>
+        warden.accessPoints!.singleWhere((point) => point.code == code).place;
+
+    test('hold exactly one that belongs somewhere else', () {
+      for (var seed = 0; seed < games; seed++) {
+        final mission = WifiMission(Random(seed));
+        final (evacuee, warden) = evidence(mission);
+        expect(evacuee.networks!.map((n) => n.name).toSet(), hasLength(1));
+        expect(
+          [
+            for (final network in evacuee.networks!)
+              if (placeOf(warden, network.code) != 'Gym') network.id,
+          ],
+          [mission.answer],
+        );
+        // More codes than the scanner hears, in the gym and elsewhere.
+        expect(warden.accessPoints, hasLength(8));
+        expect(warden.accessPoints!.where((p) => p.place == 'Gym').length, 4);
+      }
+    });
+
+    test('leave each player alone with a guess', () {
+      for (final pick in [0, 3]) {
+        expect(
+          successOf(RoomId.gym, (evacuee, _) => evacuee.networks![pick].id),
+          closeTo(1 / 4, 0.06),
+        );
+        expect(
+          successOf(RoomId.gym, (_, warden) => warden.targets[pick]),
+          closeTo(1 / 4, 0.06),
+        );
+      }
+      expect(
+        successOf(RoomId.gym, (evacuee, _) {
+          final byCode = [...evacuee.networks!]
+            ..sort((a, b) => a.code.compareTo(b.code));
+          return byCode.first.id;
+        }),
+        closeTo(1 / 4, 0.06),
+      );
+    });
+  });
+
   group('one player alone is left guessing upstairs', () {
     void expectGuess(
       RoomId room,
