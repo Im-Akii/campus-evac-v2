@@ -10,26 +10,30 @@ import 'theme.dart';
 typedef Pose = ({double x, double z, int floor, double yaw});
 
 /// Where everything goes on the plan of one level. With two floors, the first
-/// floor is drawn above the ground floor.
+/// floor is drawn above the ground floor. The grounds have a plan of their own.
 class PlanLayout {
   PlanLayout._(this.areas);
 
-  static final Map<Level, PlanLayout> _made = {};
+  static final Map<(Level, bool), PlanLayout> _made = {};
 
-  factory PlanLayout.of(Level level) =>
-      _made.putIfAbsent(level, () => PlanLayout._(_areasOf(level)));
+  factory PlanLayout.of(Level level, {bool grounds = false}) =>
+      _made.putIfAbsent(
+        (level, grounds),
+        () => PlanLayout._(_areasOf(level, grounds: grounds)),
+      );
 
   /// What part of each floor is shown, from top to bottom.
   final List<(int floor, Rect2 area)> areas;
 
   static const _gap = 2.6;
 
-  static List<(int, Rect2)> _areasOf(Level level) {
+  static List<(int, Rect2)> _areasOf(Level level, {required bool grounds}) {
     const edge = 0.7;
     Rect2 around(int floor) {
       final here = [
         for (final room in rooms)
-          if (room.isOn(floor) && _isShown(room.id, level)) room.bounds,
+          if (room.isOn(floor) && _isShown(room.id, level, grounds: grounds))
+            room.bounds,
       ];
       double least(double Function(Rect2 area) of) =>
           here.map(of).reduce(math.min) - edge;
@@ -70,8 +74,13 @@ class PlanLayout {
 }
 
 /// The staircases are on the plan of every level, as they are closed on the
-/// first.
-bool _isShown(RoomId room, Level level) => level.opens(room) || room.isStairs;
+/// first. On the plan of the [grounds] only the main hall is left of the school.
+bool _isShown(RoomId room, Level level, {required bool grounds}) {
+  final isOutside = room.isOutdoors || room == RoomId.gym;
+  if (grounds) return level.opens(room) && (isOutside || room == RoomId.foyer);
+  return room == RoomId.yard ||
+      !isOutside && (level.opens(room) || room.isStairs);
+}
 
 /// The campus as the kind of plan that hangs next to a fire exit, except that
 /// the doors, the smoke and the person on it are live.
@@ -79,6 +88,7 @@ class FloorPlan extends StatelessWidget {
   const FloorPlan({
     super.key,
     this.level = Level.lockdown,
+    this.grounds = false,
     required this.person,
     required this.smoke,
     required this.openDoors,
@@ -93,6 +103,9 @@ class FloorPlan extends StatelessWidget {
   });
 
   final Level level;
+
+  /// Whether it shows what lies around the school instead of the inside.
+  final bool grounds;
   final Pose person;
   final Map<RoomId, double> smoke;
   final Set<DoorId> openDoors;
@@ -118,7 +131,7 @@ class FloorPlan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final layout = PlanLayout.of(level);
+    final layout = PlanLayout.of(level, grounds: grounds);
     final at = roomAt(person.x, person.z, person.floor)?.label ?? 'doorway';
     return AspectRatio(
       aspectRatio: layout.width / layout.height,
@@ -134,6 +147,7 @@ class FloorPlan extends StatelessWidget {
                     child: CustomPaint(
                       painter: _BuildingPainter(
                         level: level,
+                        grounds: grounds,
                         dark: dark,
                         scale: scale,
                         openDoors: openDoors,
@@ -205,15 +219,16 @@ class FloorPlan extends StatelessWidget {
 /// and halls, and through the doors. With [stairs], by that staircase.
 List<Spot> wayFrom(
   RoomId from, {
-  RoomId to = RoomId.yard,
+  RoomId? to,
   Level level = Level.lockdown,
   RoomId? stairs,
 }) {
   final way = <Spot>[];
+  final goal = to ?? level.exitRoom;
   final route =
       routeBetween(
         from,
-        to,
+        goal,
         usable: (door) =>
             level.uses(door) && isByStairs(door, stairs, from: from),
       ) ??
@@ -235,7 +250,7 @@ List<Spot> wayFrom(
     add(door.x, door.z, door.floor);
     room = door.across(room);
   }
-  if (to == RoomId.yard) add(assemblyX, assemblyZ, 0);
+  if (goal == level.exitRoom) add(assemblyX, level.assemblyZ, 0);
   return way;
 }
 
@@ -279,16 +294,22 @@ class _DeviceLayout extends MultiChildLayoutDelegate {
         DeviceKind.cardReader ||
         DeviceKind.gateRelease ||
         DeviceKind.badgeTerminal => at.dx - pin,
+        // Beside whoever stands in front of it.
+        DeviceKind.gatePanel || DeviceKind.gateTerminal => at.dx + 14,
         _ => at.dx - child.width / 2,
       };
       positionChild(
         device.id,
         Offset(
           left.clamp(0, math.max(0, size.width - child.width)),
-          (device.kind == DeviceKind.gateRelease
-                  ? at.dy + 0.5 * scale
-                  : at.dy - child.height / 2)
-              .clamp(0, size.height - child.height),
+          (switch (device.kind) {
+            DeviceKind.gateRelease => at.dy + 0.5 * scale,
+            // Clear of the lock in the gate, or of whoever stands there.
+            DeviceKind.gatePanel ||
+            DeviceKind.gateTerminal => at.dy - 2 - child.height,
+            DeviceKind.wifiScanner => at.dy - 12 - child.height,
+            _ => at.dy - child.height / 2,
+          }).clamp(0, size.height - child.height),
         ),
       );
     }
@@ -407,11 +428,15 @@ const _labels = {
   RoomId.lab: Offset(-1, -5.7),
   RoomId.cafeteria: Offset(14.6, -4.4),
   RoomId.yard: Offset(0, 28),
+  RoomId.gym: Offset(-26, 25.6),
+  RoomId.field: Offset(-15, 52),
+  RoomId.gate: Offset(0, 82.9),
 };
 
 class _BuildingPainter extends CustomPainter {
   _BuildingPainter({
     required this.level,
+    required this.grounds,
     required this.dark,
     required this.scale,
     required this.openDoors,
@@ -420,6 +445,7 @@ class _BuildingPainter extends CustomPainter {
   });
 
   final Level level;
+  final bool grounds;
   final Set<RoomId> dark;
   final double scale;
   final Set<DoorId> openDoors;
@@ -428,11 +454,12 @@ class _BuildingPainter extends CustomPainter {
 
   static const _smokeColor = Color(0xFFA9B4AE);
 
-  late final PlanLayout _layout = PlanLayout.of(level);
+  late final PlanLayout _layout = PlanLayout.of(level, grounds: grounds);
   late final List<Room> _shown = [
     for (final room in rooms)
-      if (_isShown(room.id, level)) room,
+      if (_isShown(room.id, level, grounds: grounds)) room,
   ];
+  late final Set<RoomId> _shownIds = {for (final room in _shown) room.id};
 
   Rect _box(Rect2 area, [int floor = 0]) => Rect.fromPoints(
     _layout.at(area.minX, area.minZ, floor) * scale,
@@ -441,6 +468,8 @@ class _BuildingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The school goes on beyond the plan of its grounds.
+    if (grounds) canvas.clipRect(Offset.zero & size);
     final fill = Paint();
     final outline = Paint()
       ..style = PaintingStyle.stroke
@@ -458,7 +487,7 @@ class _BuildingPainter extends CustomPainter {
     for (final item in furniture) {
       final area = item.bounds;
       final room = roomAt(area.centerX, area.centerZ, item.floor);
-      if (room == null || !level.opens(room)) continue;
+      if (!_shownIds.contains(room) || !level.opens(room!)) continue;
       final box = _box(area, item.floor);
       final soft = switch (item.kind) {
         FurnitureKind.tree => Radius.circular(box.longestSide),
@@ -495,7 +524,7 @@ class _BuildingPainter extends CustomPainter {
         canvas.drawRect(_box(wall, floor), fill);
       }
     }
-    if (level.opens(RoomId.gym)) {
+    if (_shownIds.contains(RoomId.gym)) {
       for (final wall in gymWalls) {
         canvas.drawRect(_box(wall), fill);
       }
@@ -504,7 +533,7 @@ class _BuildingPainter extends CustomPainter {
       canvas.drawRect(_box(const Rect2(-16.15, 13.85, -15.85, 30.15)), fill);
     }
     fill.color = Sign.green;
-    final outside = level.opens(RoomId.field);
+    final outside = _shownIds.contains(RoomId.field);
     for (final low in [
       ...yardWalls,
       if (outside) ...fences,
@@ -516,15 +545,30 @@ class _BuildingPainter extends CustomPainter {
     ]) {
       canvas.drawRect(_box(low), fill);
     }
+    if (_shownIds.contains(RoomId.field)) _drawPitch(canvas);
     _drawAssemblyPoint(canvas);
     for (final door in doors) {
       if (!_layout.areas.any((part) => part.$1 == door.floor)) continue;
-      if (!_isShown(door.from, level) && !_isShown(door.to, level)) continue;
+      if (!_shownIds.contains(door.from) && !_shownIds.contains(door.to)) {
+        continue;
+      }
       _drawDoor(canvas, door, open: openDoors.contains(door.id));
     }
     for (final (floor, room) in onFloors) {
       _drawLabel(canvas, room, floor);
     }
+  }
+
+  void _drawPitch(Canvas canvas) {
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Sign.line;
+    final pitch = _box(const Rect2(-25, 40, 25, 66));
+    canvas
+      ..drawRect(pitch, line)
+      ..drawLine(pitch.topCenter, pitch.bottomCenter, line)
+      ..drawCircle(pitch.center, 4.2 * scale, line);
   }
 
   void _drawDark(Canvas canvas, Rect area) {
@@ -624,7 +668,9 @@ class _BuildingPainter extends CustomPainter {
 
   /// Four arrows pointing inward, as on a real assembly point sign.
   void _drawAssemblyPoint(Canvas canvas) {
-    final center = _layout.at(assemblyX, assemblyZ) * scale;
+    // The one of the last level is not on the plan of the school.
+    if (level.hasHacker && !grounds) return;
+    final center = _layout.at(assemblyX, level.assemblyZ) * scale;
     final radius = assemblyRadius * scale;
     canvas.drawCircle(center, radius, Paint()..color = Sign.green);
     final arrow = Path()
@@ -709,6 +755,7 @@ class _BuildingPainter extends CustomPainter {
   bool shouldRepaint(_BuildingPainter old) =>
       old.scale != scale ||
       old.level != level ||
+      old.grounds != grounds ||
       old.focus != focus ||
       !setEquals(old.dark, dark) ||
       !setEquals(old.openDoors, openDoors) ||

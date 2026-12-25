@@ -1366,13 +1366,13 @@ class TheftMission extends Mission {
     (PlayerRole.evacuee, MissionStep.evacuate) =>
       'Run through the main gate to the assembly point.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
-      'Tell your warden whom you named.',
+      'Tell your warden whose account you locked.',
     (PlayerRole.evacuee, _) =>
-      'Run to the main gate and name the stolen account.',
+      'Run to the main gate and lock the stolen account.',
     (PlayerRole.warden, MissionStep.evacuate) =>
       'Guide your partner through the main gate.',
     (PlayerRole.warden, MissionStep.authorize) =>
-      'Confirm the name that your partner gave.',
+      'Approve the account that your partner locked.',
     (PlayerRole.warden, _) =>
       'Tell your partner whom your logs clear, and ask whom theirs clear.',
   };
@@ -1386,13 +1386,13 @@ class TheftMission extends Mission {
       'The assembly point is straight ahead, behind the gate.',
     ],
     (PlayerRole.evacuee, MissionStep.authorize) => const [
-      'Say the name you chose.',
+      'Say whose account you locked.',
     ],
     (PlayerRole.warden, MissionStep.evacuate) => const [
       'The assembly point is right behind the main gate.',
     ],
     (PlayerRole.warden, MissionStep.authorize) => const [
-      'Ask whom they named, then choose the same name.',
+      'Ask whose account they locked, then choose the same name.',
     ],
     _ => const [
       'Each of you can clear some of the four. Compare who is left.',

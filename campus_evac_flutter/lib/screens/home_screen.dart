@@ -301,7 +301,7 @@ class _EscapeDrillState extends State<_EscapeDrill>
     Offset(15, 2),
     Offset(0, 2),
     Offset(0, 14),
-    Offset(assemblyX, assemblyZ),
+    Offset(assemblyX, courtyardAssemblyZ),
   ];
 
   final _smoke = SmokeSpread(

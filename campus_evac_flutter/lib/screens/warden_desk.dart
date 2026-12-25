@@ -139,6 +139,8 @@ class _WardenDeskState extends State<WardenDesk> {
     widget.connection.act(InputType.authorize, target);
   }
 
+  static bool _isOutside(RoomId room) => room.isOutdoors || room == RoomId.gym;
+
   Widget _blackoutPanel(GameView view) => BlackoutPanel(
     view,
     onPower: _switchPower,
@@ -148,8 +150,12 @@ class _WardenDeskState extends State<WardenDesk> {
   /// What the plan shows as the way: out of the school on the first level, and
   /// to the next place on the others, once the stairs are chosen.
   static List<Spot> _way(GameView view) {
-    if (!view.level.hasBlackout || view.step == MissionStep.evacuate) {
-      return wayFrom(view.evacueeRoom, level: view.level);
+    if (view.level == Level.lockdown || view.step == MissionStep.evacuate) {
+      return wayFrom(
+        view.evacueeRoom,
+        to: view.level.exitRoom,
+        level: view.level,
+      );
     }
     if (view.changesFloor && view.safeStairs == null) return const [];
     return wayFrom(
@@ -167,6 +173,8 @@ class _WardenDeskState extends State<WardenDesk> {
     final map = Center(
       child: FloorPlan(
         level: view.level,
+        // The plan follows the team out of the school.
+        grounds: view.level.hasHacker && _isOutside(view.headingRoom),
         person: (
           x: view.evacueeX,
           z: view.evacueeZ,
@@ -489,7 +497,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final free = view.doors.contains(DoorId.front);
+    final free = view.step == MissionStep.evacuate;
     final late = view.clockRunning && view.secondsLeft < 60;
     final color = free ? Sign.bright : Sign.amber;
     final state = Container(
@@ -507,7 +515,7 @@ class _TopBar extends StatelessWidget {
             color: color,
             size: 20,
           ),
-          Text(free ? 'Doors open' : 'Lockdown', style: strong(17, color)),
+          Text(free ? 'Way out open' : 'Lockdown', style: strong(17, color)),
         ],
       ),
     );

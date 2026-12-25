@@ -1,5 +1,6 @@
 import 'package:campus_evac_client/campus_evac_client.dart';
 import 'package:campus_evac_shared/campus_evac_shared.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../game/read_view.dart';
 import '../ui/material.dart';
@@ -16,6 +17,9 @@ String incidentTitle(RoomId room) => switch (room) {
   RoomId.serverRoom => 'Files damaged',
   RoomId.staffRoom => 'Account with too much access',
   RoomId.broadcast => 'Fake announcements',
+  RoomId.gym => 'Fake Wi-Fi',
+  RoomId.field => 'Gate to the field',
+  RoomId.gate => 'Whose account was stolen?',
   _ => room.label,
 };
 
@@ -129,6 +133,8 @@ class Evidence extends StatelessWidget {
     final attackBegan = panel?.attackBegan;
     final accounts = panel?.accounts;
     final contacts = panel?.contacts;
+    final accessPoints = panel?.accessPoints;
+    final suspects = panel?.suspects;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -145,6 +151,8 @@ class Evidence extends StatelessWidget {
         if (attackBegan != null) _Attack(attackBegan),
         if (accounts != null) _Accounts(accounts),
         if (contacts != null) _Contacts(contacts),
+        if (accessPoints != null) _AccessPoints(accessPoints),
+        if (suspects != null) _Suspects(suspects, panel?.cleared ?? const []),
         // The lab has its mark buttons in the table. Once the evacuee has
         // acted, there is nothing left to find.
         if (traffic == null &&
@@ -525,6 +533,176 @@ class _Contacts extends StatelessWidget {
   );
 }
 
+class _AccessPoints extends StatelessWidget {
+  const _AccessPoints(this.points);
+  final List<AccessPoint> points;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('Where the school\'s access points belong'),
+      // Two to a line, so that all of them are in sight.
+      for (var first = 0; first < points.length; first += 2)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              for (final point in points.skip(first).take(2)) ...[
+                SizedBox(width: 72, child: Text(point.code, style: strong(18))),
+                Expanded(child: Text(point.place, style: plain(16))),
+              ],
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// The four suspects, with those that the warden's own logs clear.
+class _Suspects extends StatelessWidget {
+  const _Suspects(this.suspects, this.cleared);
+  final List<String> suspects;
+  final List<String> cleared;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('Your logs clear some. Your partner\'s clear others.'),
+      for (final person in suspects)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                cleared.contains(person)
+                    ? Icons.check_circle
+                    : Icons.help_outline,
+                color: cleared.contains(person) ? Sign.bright : Sign.muted,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              SizedBox(width: 112, child: Text(person, style: strong(18))),
+              Expanded(
+                child: Text(
+                  cleared.contains(person)
+                      ? 'Cleared by your logs'
+                      : 'Your logs do not say',
+                  style: plain(
+                    16,
+                    cleared.contains(person) ? Sign.text : Sign.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// A message that looks like it came from the partner. It did not.
+class _FakeMessage extends StatelessWidget {
+  const _FakeMessage(this.target);
+  final String target;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+    decoration: BoxDecoration(
+      color: Sign.raised,
+      borderRadius: BorderRadius.circular(7),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 10,
+      children: [
+        const Icon(Icons.chat_bubble, color: Sign.bright, size: 19),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('New message, from "Partner"', style: plain(14, Sign.muted)),
+              Text(
+                'Changed my mind, it is $target now. Approve it, quick!',
+                style: strong(16.5),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Where the warden types the digits that the evacuee reads out.
+class _CodeEntry extends StatefulWidget {
+  const _CodeEntry({required this.onEnter});
+  final ValueChanged<String> onEnter;
+
+  @override
+  State<_CodeEntry> createState() => _CodeEntryState();
+}
+
+class _CodeEntryState extends State<_CodeEntry> {
+  final _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _enter() {
+    if (_code.text.length != 4) return;
+    widget.onEnter(_code.text);
+    _code.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 10,
+    children: [
+      SizedBox(
+        width: 124,
+        child: Semantics(
+          label: 'Gate code',
+          child: TextField(
+            controller: _code,
+            autofocus: !usesTouch.value,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            maxLength: 4,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: strong(24, Sign.bright).copyWith(letterSpacing: 6),
+            decoration: const InputDecoration(
+              counterText: '',
+              hintText: '0000',
+              isDense: true,
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _enter(),
+          ),
+        ),
+      ),
+      Flexible(
+        child: FilledButton.icon(
+          onPressed: _code.text.length == 4 ? _enter : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: Sign.amber,
+            foregroundColor: Sign.night,
+          ),
+          icon: const Icon(Icons.lock_open, size: 20),
+          label: const Text('Open the gate'),
+        ),
+      ),
+    ],
+  );
+}
+
 /// The warden's half of the action. It opens once the evacuee has done theirs,
 /// and asks which target that was: only talking tells.
 class Decision extends StatelessWidget {
@@ -585,6 +763,21 @@ class Decision extends StatelessWidget {
       ask: 'Which announcement did your partner pick?',
       button: 'Approve broadcast',
     ),
+    RoomId.gym => (
+      waiting: 'When your partner blocks a network, you approve it here.',
+      ask: 'Which network did your partner block?',
+      button: 'Approve block',
+    ),
+    RoomId.field => (
+      waiting: 'When your partner reads the code, you enter it here.',
+      ask: 'Which four digits are on the gate?',
+      button: 'Open the gate',
+    ),
+    RoomId.gate => (
+      waiting: 'When your partner locks an account, you approve it here.',
+      ask: 'Whose account did your partner lock?',
+      button: 'Approve lock',
+    ),
     _ => (
       waiting: 'When your partner has chosen, you approve it here.',
       ask: 'What did your partner choose?',
@@ -605,7 +798,9 @@ class Decision extends StatelessWidget {
       MissionStep.evacuate => (
         Icons.directions_run,
         Sign.bright,
-        'The front doors are open',
+        view.level.hasHacker
+            ? 'The main gate is open'
+            : 'The front doors are open',
       ),
       MissionStep.authorize => (
         Icons.notification_important,
@@ -634,7 +829,14 @@ class Decision extends StatelessWidget {
               Expanded(child: Text(text, style: strong(16.5, color))),
             ],
           ),
-          if (deciding) ...[
+          if (view.warden?.fakeMessage case final claim? when deciding) ...[
+            const SizedBox(height: 10),
+            _FakeMessage(claim),
+          ],
+          if (deciding && view.missionRoom == RoomId.field) ...[
+            const SizedBox(height: 11),
+            _CodeEntry(onEnter: onAuthorize),
+          ] else if (deciding) ...[
             const SizedBox(height: 11),
             Wrap(
               spacing: 8,

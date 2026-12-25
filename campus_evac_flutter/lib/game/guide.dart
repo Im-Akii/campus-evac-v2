@@ -56,7 +56,7 @@ Waypoint? waypointFor(
       label: 'Assembly point',
       x: assemblyX,
       y: 1.5,
-      z: assemblyZ,
+      z: view.level.assemblyZ,
     ),
     (MissionStep.investigate, RoomId.foyer) => device(DeviceKind.cardReader),
     (MissionStep.investigate, RoomId.library) => device(
@@ -66,6 +66,18 @@ Waypoint? waypointFor(
       knowsRoutes ? DeviceKind.badgeTerminal : DeviceKind.directory,
     ),
     (MissionStep.investigate, RoomId.yard) => device(DeviceKind.gateRelease),
+    (MissionStep.investigate, RoomId.gym) => device(DeviceKind.wifiScanner),
+    // Through the gate, until it locks again.
+    (MissionStep.investigate, RoomId.field)
+        when view.doors.contains(DoorId.fieldGate) =>
+      (
+        label: RoomId.field.label,
+        x: doorById(DoorId.fieldGate).x,
+        y: 2.1,
+        z: doorById(DoorId.fieldGate).z,
+      ),
+    (MissionStep.investigate, RoomId.field) => device(DeviceKind.gatePanel),
+    (MissionStep.investigate, RoomId.gate) => device(DeviceKind.gateTerminal),
     (MissionStep.investigate, RoomId.serverRoom) => device(
       DeviceKind.backupRack,
     ),
@@ -97,6 +109,10 @@ Device? deviceInFront(
   var bestScore = double.infinity;
   for (final device in devicesFor(view.missionRoom)) {
     if (device.kind == DeviceKind.accessCard && view.cardTaken) continue;
+    if (device.kind == DeviceKind.gatePanel &&
+        view.doors.contains(DoorId.fieldGate)) {
+      continue;
+    }
     if (!canUse(device, x, z, floor: floor)) continue;
     final dx = device.x - x;
     final dz = device.z - z;
@@ -154,6 +170,21 @@ Device? deviceInFront(
         DeviceKind.dutyBoard => (label: 'Read the duty board', ready: true),
         DeviceKind.broadcastConsole => (
           label: 'Open the broadcast console',
+          ready: true,
+        ),
+        DeviceKind.wifiScanner => (
+          label: 'Open the Wi-Fi scanner',
+          ready: true,
+        ),
+        DeviceKind.gatePanel =>
+          view.step == MissionStep.investigate
+              ? (
+                  label: 'Read the code',
+                  ready: view.evacuee?.gateCode != null,
+                )
+              : (label: 'Tell your warden the code', ready: false),
+        DeviceKind.gateTerminal => (
+          label: 'Open the gate terminal',
           ready: true,
         ),
         DeviceKind.gateRelease =>

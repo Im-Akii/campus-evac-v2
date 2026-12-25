@@ -346,6 +346,24 @@ class Mission extends StatelessWidget {
               ],
             ),
           ),
+        // The code of the gate stays readable, wherever the evacuee stands.
+        if (view.evacuee?.chosen case final code?
+            when view.missionRoom == RoomId.field)
+          Plate(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.dialpad, color: Sign.bright, size: 24),
+                const SizedBox(width: 10),
+                Text('Gate code ', style: strong(17)),
+                Text(
+                  code.split('').join(' '),
+                  semanticsLabel: code,
+                  style: strong(24, Sign.bright),
+                ),
+              ],
+            ),
+          ),
         if (hint != null && !done)
           Plate(
             edge: Sign.amber,

@@ -131,7 +131,11 @@ class _EvacueeViewState extends State<EvacueeView> {
         _view.step == MissionStep.secured ||
         // A screen goes black with the lights.
         open != null && !_view.hasPower(open.room);
-    if (over || _open?.incident != _view.missionRoom) _open = null;
+    if (over ||
+        _view.step == MissionStep.evacuate ||
+        _open?.incident != _view.missionRoom) {
+      _open = null;
+    }
     _shareMouse();
   }
 
@@ -225,6 +229,10 @@ class _EvacueeViewState extends State<EvacueeView> {
         widget.connection.act(InputType.choose, _view.evacuee?.cardId);
       case DeviceKind.gateRelease:
         _choose('Front doors');
+      case DeviceKind.gatePanel:
+        playCue(Cue.scan);
+        _walker.report();
+        widget.connection.act(InputType.choose, _view.evacuee?.gateCode);
       case DeviceKind.directory:
         _knowsRoutes = true;
         _openScreen(device);
@@ -233,7 +241,9 @@ class _EvacueeViewState extends State<EvacueeView> {
           DeviceKind.badgeTerminal ||
           DeviceKind.backupRack ||
           DeviceKind.dutyBoard ||
-          DeviceKind.broadcastConsole:
+          DeviceKind.broadcastConsole ||
+          DeviceKind.wifiScanner ||
+          DeviceKind.gateTerminal:
         _openScreen(device);
     }
   }

@@ -101,6 +101,9 @@ List<String> _fromInside(GameView view, EvacueePanel panel) => [
       '${row.person}, ${row.job.toLowerCase()}: ${row.needs.join(', ')}',
     for (final item in panel.announcements ?? const <AnnouncementClue>[])
       '${item.id}: ${item.person}, number ${item.phone}',
+    for (final network in panel.networks ?? const <NetworkClue>[])
+      '${network.id} has the code ${network.code}',
+    ..._clearing(panel.cleared),
   ],
   if (view.level.hasBlackout) 'I need light here',
   if (view.changesFloor) 'Which stairs are safe?',
@@ -126,7 +129,14 @@ List<String> _fromTheDesk(GameView view, WardenPanel panel) => [
         '${row.isOnDuty ? 'on duty' : 'off duty'}',
   if (view.changesFloor)
     if (view.safeStairs case final stairs?) 'Take the ${stairs.label}',
+  for (final point in panel.accessPoints ?? const <AccessPoint>[])
+    '${point.code} belongs in the ${point.place}',
+  ..._clearing(panel.cleared),
   if (view.step == MissionStep.investigate) 'What do you see?',
+];
+
+Iterable<String> _clearing(List<String>? cleared) => [
+  for (final person in cleared ?? const <String>[]) 'My logs clear $person',
 ];
 
 Iterable<String> _sightings(List<BadgeSighting> sightings) {

@@ -73,7 +73,8 @@ class SoundEffects {
       play(switch (now.mission) {
         'lab' => Cue.isolated,
         'cafeteria' => Cue.revoked,
-        'yard' => Cue.gate,
+        'yard' || 'field' || 'gate' => Cue.gate,
+        'gym' => Cue.isolated,
         _ => Cue.secured,
       });
     }

@@ -419,7 +419,8 @@ class _LevelCard extends StatelessWidget {
       Level.lockdown =>
         '$time on the ground floor. Hints appear by themselves.',
       Level.blackout => '$time on both floors, with the power out.',
-      Level.fightBack => '$time on the whole campus. Nothing stays safe.',
+      Level.fightBack =>
+        '$time to the main gate. Do not trust your own screens.',
     };
     return Semantics(
       selected: chosen,

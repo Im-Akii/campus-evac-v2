@@ -51,6 +51,11 @@ class Terminal extends StatelessWidget {
           for (final item in panel?.announcements ?? const <AnnouncementClue>[])
             item.id,
         ],
+        DeviceKind.wifiScanner => [
+          for (final network in panel?.networks ?? const <NetworkClue>[])
+            network.id,
+        ],
+        DeviceKind.gateTerminal => panel?.suspects ?? const [],
         _ => const [],
       };
 
@@ -94,6 +99,21 @@ class Terminal extends StatelessWidget {
         Icons.campaign_outlined,
         'Broadcast console',
         _Announcements(panel?.announcements, panel?.chosen, onChoose),
+      ),
+      DeviceKind.wifiScanner => (
+        Icons.wifi_find,
+        'Wi-Fi scanner',
+        _Networks(panel?.networks, panel?.chosen, onChoose),
+      ),
+      DeviceKind.gateTerminal => (
+        Icons.person_search,
+        'Whose account was stolen?',
+        _Suspects(
+          panel?.suspects,
+          panel?.cleared ?? const [],
+          panel?.chosen,
+          onChoose,
+        ),
       ),
       _ => (
         Icons.badge_outlined,
@@ -244,6 +264,12 @@ class _Status extends StatelessWidget {
                           DeviceKind.broadcastConsole =>
                             'Your warden has the staff list with the real '
                                 'numbers. Read yours out.',
+                          DeviceKind.wifiScanner =>
+                            'Your warden knows where each code belongs. Read '
+                                'yours out.',
+                          DeviceKind.gateTerminal =>
+                            'Your warden\'s logs clear others than yours. Ask '
+                                'who is left.',
                           _ =>
                             'Your warden saw where each badge was used. '
                                 'Compare with the directory.',
@@ -668,6 +694,109 @@ class _Announcements extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text('"${item.text}"', style: plain(15.5, Sign.faded)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Networks extends StatelessWidget {
+  const _Networks(this.networks, this.chosen, this.onChoose);
+
+  final List<NetworkClue>? networks;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final networks = this.networks;
+    if (networks == null) return const _Loading();
+    return Column(
+      children: [
+        for (final (i, network) in networks.indexed)
+          _Card(
+            number: i + 1,
+            of: networks.length,
+            chosen: chosen == network.id,
+            action: 'Block',
+            done: 'Blocking',
+            onPressed: () => onChoose(network.id),
+            child: Wrap(
+              spacing: 18,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(network.name, style: strong(18, Sign.ink)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Text('Code', style: plain(16, Sign.faded)),
+                    Text(
+                      network.code,
+                      style: strong(20, const Color(0xFF1B6646)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The same four names as on the warden's desk. Whom these logs clear is only
+/// known here.
+class _Suspects extends StatelessWidget {
+  const _Suspects(this.suspects, this.cleared, this.chosen, this.onChoose);
+
+  final List<String>? suspects;
+  final List<String> cleared;
+  final String? chosen;
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final suspects = this.suspects;
+    if (suspects == null) return const _Loading();
+    return Column(
+      children: [
+        for (final (i, person) in suspects.indexed)
+          _Card(
+            number: i + 1,
+            of: suspects.length,
+            chosen: chosen == person,
+            action: 'Lock',
+            done: 'Locking',
+            onPressed: () => onChoose(person),
+            child: Wrap(
+              spacing: 16,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(person, style: strong(20, Sign.ink)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    Icon(
+                      cleared.contains(person)
+                          ? Icons.check_circle
+                          : Icons.help_outline,
+                      size: 18,
+                      color: cleared.contains(person)
+                          ? const Color(0xFF1B6646)
+                          : Sign.faded,
+                    ),
+                    Text(
+                      cleared.contains(person)
+                          ? 'Cleared by your logs'
+                          : 'Your logs do not say',
+                      style: plain(16, Sign.faded),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
