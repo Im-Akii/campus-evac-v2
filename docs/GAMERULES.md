@@ -1,12 +1,11 @@
 # Game rules
 
 What happens in the game, with the exact numbers. Checked against the code on
-24 December 2026. If this file and the code disagree, the code
+25 December 2026. If this file and the code disagree, the code
 is right: fix this file in the same commit.
 
 The [README](../README.md) has the controls, the levels at a glance and the score.
-This file has what is behind them. Level 3 is still a plan, see
-[CAMPUS.md](CAMPUS.md).
+This file has what is behind them.
 
 ## The idea
 
@@ -17,7 +16,8 @@ could look up the answer alone.
 
 Every game starts at the front doors, which are locked. The tutorial opens the
 corridors, each incident brings the team closer, and the front doors are the way
-out.
+out. On level 3 they are only half of it: the way out is the main gate, behind the
+sports field.
 
 ## The incidents
 
@@ -33,10 +33,13 @@ puzzle that is on screen.
 | Server Room | Backup drives, when each was saved and whether it is complete | When the attack began | The newest complete backup from before the attack | A backup made after an attack may carry the problem with it |
 | Staff Room | Who has which job, and what that job needs | What each account may use | The account with access its job does not need | Give people only the access their job needs |
 | Broadcast Room | Announcements with a sender and a number to call back | The staff list with the real numbers, and who is on duty | The one with the right number from somebody on duty | Check an urgent request through a number you already know |
+| Gym | Four networks with the same name, each with its code | Which code belongs to which place in the school | The one whose code belongs somewhere else | A familiar network name does not prove whose it is |
+| Main Gate | Four suspects, some of them cleared | The same four, others of them cleared | The one that neither player's logs clear | None |
 | Main Hall, front doors | The front door release | The final approval | There is only one | None |
+| Gate to the sports field | Four digits on the gate | Nothing. They type in what they are told | Those four digits | None |
 
-The tutorial and the front doors are not incidents. They cost nothing and score
-nothing.
+The tutorial, the front doors and the gate to the field are not incidents. They cost
+nothing and score nothing.
 
 How the evidence stays split:
 
@@ -53,26 +56,31 @@ How the evidence stays split:
 - **Broadcast Room:** one announcement has the right number of somebody who is off
   duty.
 
+- **Gym:** the wrong code is on the warden's list too, for another place. The list has
+  four codes of the gym, and one of them is heard nowhere.
+- **Main Gate:** see *The hacker*.
+
 All mail domains end in `.test`, which can never belong to anybody. No real
 people, companies, malware or attacks. The puzzles teach how to spot and stop an
 attack, never how to make one.
 
 ## The levels
 
-| | Level 1: Lockdown | Level 2: Blackout |
-| --- | --- | --- |
-| Name in the code | `lockdown` | `blackout` |
-| Open | Ground floor and courtyard | Both floors and the courtyard |
-| Incidents | Library, lab, cafeteria, always in this order | 2 of the 3 on the ground floor, then 2 of the 3 upstairs. Other rooms every game |
-| Stairs | None | Up once and down once |
-| Power | On | One zone at a time |
-| Clock | 420 s | 540 s |
-| Smoke clock | 0.75 as fast as the real one | As fast as the real one |
-| Smoke added by a wrong choice | 20 s | 30 s |
-| Extra decoys | 0 | 1 |
-| Hints by themselves | After 25 s without progress, and after a failed try | No |
-| Hints to ask for | No limit | No limit |
-| The next place is marked in the view | Yes | Yes. Before the stairs, the warden has to choose which ones |
+| | Level 1: Lockdown | Level 2: Blackout | Level 3: Fight Back |
+| --- | --- | --- | --- |
+| Name in the code | `lockdown` | `blackout` | `fightBack` |
+| Open | Ground floor and courtyard | Both floors and the courtyard | Ground floor and all the grounds |
+| Incidents | Library, lab, cafeteria, always in this order | 2 of the 3 on the ground floor, then 2 of the 3 upstairs. Other rooms every game | 2 of the 3 on the ground floor, the gym, the main gate |
+| Stairs | None | Up once and down once | None |
+| Power | On | One zone at a time | On |
+| Clock | 420 s | 540 s | 600 s |
+| Smoke clock | 0.75 as fast as the real one | As fast as the real one | As fast as the real one |
+| Smoke added by a wrong choice | 20 s | 30 s | 35 s. Outdoors and in the gym it costs 30 s of the clock instead |
+| Extra decoys | 0 | 1 | 2 |
+| Hints by themselves | After 25 s without progress, and after a failed try | No | No |
+| Hints to ask for | No limit | No limit | 3 in the game |
+| The next place is marked in the view | Yes | Yes. Before the stairs, the warden has to choose which ones | Yes |
+| Assembly point | In the courtyard | In the courtyard | Behind the main gate |
 
 From level 2 on, a badge was also used twice at one door, which is normal.
 
@@ -94,6 +102,27 @@ From level 2 on, a badge was also used twice at one door, which is normal.
   corridors upstairs once the ground floor is done. The rooms with incidents open one
   after the other. Those nearer to the smoke come first.
 
+## The hacker
+
+Only on level 3. The one new thing is not to trust your own screens. The team only ever
+moves forward: main hall, two rooms, front doors, gym, field, main gate.
+
+- **A fake message**, once in every game. In one of the three puzzles, at random, a
+  message appears on the warden's desk 2 seconds after the evacuee has chosen. It says
+  that the partner changed their choice, and names another target. Which one is drawn
+  from all the others, right or wrong, so it gives nothing away.
+- Whoever approves what the message says has approved something else than the evacuee
+  chose. That costs no smoke and no points: the notice says that the message was a fake,
+  and both act again.
+- **The gate to the sports field** stands open when the gym is done, and locks again when
+  the evacuee is within 8 metres of it. The evacuee reads four digits on its panel, and
+  the warden types them in. A wrong code costs nothing. The server never sends the code
+  to the warden.
+- **The finale:** the hacker used a stolen account. Both players see the same four
+  suspects. Each of the three puzzles clears one of them, on one player's screen only:
+  two on one screen and one on the other, at random. The evacuee locks an account at the
+  main gate, and the warden approves the same one.
+
 ## Walking
 
 3.4 metres a second, and 5.4 when running. On a phone, the pad runs when it is
@@ -109,7 +138,8 @@ pushed to its edge. Running costs nothing.
 - Level 1: it breaks out in the west corridor after 100 s. It also follows the team
   into a room 12 s after they secured it.
 - Level 2: it breaks out in the west or the east stairs after 30 s, at random.
-- The classrooms and everything outdoors stay clear.
+- Level 3: it breaks out in the west corridor after 80 s.
+- The classrooms, the gym and everything outdoors stay clear.
 - The evacuee loses air only in smoke thicker than 0.25, up to 3.2 points a
   second, and gets 2 a second back in clean air. Air starts at 100.
 - The game is lost when the air or the clock runs out, or when a player who
@@ -120,10 +150,13 @@ pushed to its edge. Running costs nothing.
 | What happens | Smoke | Counted | Evidence |
 | --- | --- | --- | --- |
 | Both pick the same target, and it is wrong | Jumps ahead | Yes | Stays the same |
+| The same, in the gym or at the main gate | Nothing, but 30 s of the clock are gone | Yes | Stays the same |
 | They pick different targets | Nothing | No | Stays the same |
+| The warden follows the fake message | Nothing | No | Stays the same |
+| The warden types a wrong code at the gate | Nothing | No | The gate stays shut |
 | The warden picks another card in the tutorial | Nothing | No | The card stays on the reader |
 
-After the first two, both have to act again. The message never says who was right.
+After all but the last two, both have to act again. The message never says who was right.
 
 ## Hints and marks
 

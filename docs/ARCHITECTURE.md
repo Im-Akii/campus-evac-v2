@@ -1,10 +1,8 @@
 # Architecture
 
 How the game works inside, and which file decides what. Checked against the code
-on 24 December 2026. If this file and the code disagree, the
+on 25 December 2026. If this file and the code disagree, the
 code is right: fix this file in the same commit.
-
-The last section is about level 3, which is planned and not built.
 
 ## The packages
 
@@ -93,6 +91,8 @@ did anything. There can be 300 rooms at once.
 | Walking and bumping into things | `campus_evac_shared/lib/src/movement.dart` |
 | The score and grades | `campus_evac_shared/lib/src/score.dart` |
 | A puzzle, its words, hints and tips | `campus_evac_server/lib/src/game/missions.dart` |
+| The hacker's fake message | `campus_evac_server/lib/src/game/hacker.dart` |
+| The suspects of the finale, and who clears whom | `campus_evac_server/lib/src/game/theft.dart` |
 | The order of play, and what each player is sent | `campus_evac_server/lib/src/game/game_room.dart` |
 | Rooms, codes and dropped connections | `campus_evac_server/lib/src/game/room_manager.dart` |
 | What travels between app and server | `campus_evac_server/lib/src/game/models/*.spy.yaml`, then `serverpod generate` |
@@ -129,44 +129,28 @@ did anything. There can be 300 rooms at once.
   walk, and everything uses it: which doors open next, the markers, the plan.
 - **The order of play** is a list made at the start of each game
   (`GameRoom._prepare`). An incident is named after its place. The way out goes by the
-  courtyard, although its release is in the main hall (`Device.incident`).
+  courtyard, although its release is in the main hall (`Device.incident`). In the same
+  way the panel at the field gate stands in the courtyard, and the terminal of the main
+  gate on the field.
+- **The end** depends on the level: `Level.exitRoom` and `Level.assemblyZ`.
+- **The hacker** (`hacker.dart`) hears what the evacuee chose and answers once with a
+  message for the warden. It only knows the targets, never which one is right. The gate
+  is locked by `GameRoom` itself, which takes its door out of the open ones.
+- **The suspects** (`theft.dart`): `clearedFor(role, solved)` is the only way they
+  reach a player, so nobody is sent whom the other one's logs clear.
 - **Smoke** spreads from room to room through the doors (`SmokeSpread`). The server
   moves it, and sends how thick it is in the rooms that have any.
 - **Power** (`power.dart`): which room is in which zone, and which doors its power
   holds open.
 - **The way by the stairs:** the warden's choice (`GameRoom._stairs`) goes to both
   players. `isByStairs` keeps the marker and the line on the plan to that staircase.
-- **Drawing.** `CampusScene` builds only the rooms of its level. It draws the rooms that
+- **Drawing.** `CampusScene` builds the rooms of all levels once, in pieces, in
+  the lobby. It draws the rooms that
   can be seen through at most three open doors in a row, and the outside only when
   something outdoors is among them. The windows show a painted view, so nobody indoors
-  pays for the grounds.
+  pays for the grounds. Those are one mesh with its light painted on
+  (`outside.dart`). Only the courtyard and the gym have lamps that light them.
+- **The plan** shows the school, or the grounds once the team of level 3 has to go
+  outside. `PlanLayout.of(level, grounds:)` has both.
 - **The dark** is dark fog and a darker room, with a black layer over the view that is
   clear in the middle (`torch.dart`).
-
-## Planned: level 3
-
-**Not built yet.** The design is in [CAMPUS.md](CAMPUS.md), and the order of work in
-[BUILDPLAN.md](BUILDPLAN.md). There is still one incident at a time, so `GameRoom`
-keeps its one `_mission`, `_step` and `_chosen`.
-
-The code of today assumes three things that will no longer be true:
-
-1. **Every level after the first is dark.** `Level.hasBlackout` is true for level 3 as
-   well, and has to hold for level 2 only.
-2. **The front doors are the end.** `GameRoom` opens them for the last incident, and the
-   assembly point is always the one in the courtyard.
-3. **A higher level opens at least what the one before it opens.** Level 3 leaves out the
-   first floor. A test checks this rule and has to change.
-
-| File | Change |
-| --- | --- |
-| `level.dart` | Level 3 opens the ground floor and the grounds, without the blackout. Whether a level has the hacker |
-| `layout.dart` | An assembly point for each level. What stands on the field and in the gym |
-| `devices.dart` | The Wi-Fi scanner in the gym, the panel at the field gate, the terminal at the main gate |
-| `missions.dart` | The fake Wi-Fi and the finale |
-| New `hacker.dart`, server | The two tricks and when they come. It takes its randomness from the caller, like the puzzles, so that tests can replay it |
-| `game_room.dart` | The plan of the level, what a wrong choice costs outdoors, and which suspect is cleared for whom. `viewFor` sends each seat only its own cleared suspects |
-| `building.dart`, `furnishings.dart`, `light.dart` | The gym from the inside. The field and the main gate are drawn already, in `outside.dart` |
-| `floor_plan.dart` | The grounds on the plan of level 3 |
-| `terminal.dart`, `evidence.dart` | The screens of the Wi-Fi and the finale, and the fake message on the desk |
-| New `e2e/hacker.mjs` | Plays level 3 in the browser |

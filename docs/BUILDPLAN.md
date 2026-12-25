@@ -1,7 +1,7 @@
 # Build plan
 
-What is done, what is left, and what was decided. Last updated on 24 December
-2026. The live game is `f2b62be`. Update it when something here changes, in the
+What is done, what is left, and what was decided. Last updated on 25 December
+2026. The live game is `f2b62be`, without level 3. Update it when something here changes, in the
 same commit.
 
 Only write **done** for something that was seen working, and say how it was
@@ -27,7 +27,7 @@ than extra features.
 | | |
 | --- | --- |
 | Live | https://campus-evac.serverpod.space, version `f2b62be`: the school with levels 1 and 2, deployed on 24 December at 23:30 |
-| Main branch | `main` |
+| Main branch | `main`. It has level 3 as well, which is not live yet |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
 
 ## Done
@@ -63,6 +63,27 @@ Iris Xe), against a server on the same PC:
 | Speed of level 1, one window | 53 to 60 frames per second. 54 to 60 with two windows on the same PC, and now and then 18 to 51 there |
 | Longest pause in the lobby | 1.7 s, when the browser prepares the 3D engine. The live game had 1.7 s in the same test |
 
+## Checked on level 3
+
+On 25 December 2026, on the same laptop, against a server on the same PC:
+
+| Check | Result |
+| --- | --- |
+| Tests | 38 for the rules, 121 for the server, 83 for the app, all passed. Format and analysis clean |
+| Level 3, two players | Escaped, 1000 points in 131 s |
+| Level 3, one person, phone size, by touch | Escaped, 1000 points in 127 s |
+| Speed in the gym and on the sports field | 59 to 60 frames per second, with two windows on the same PC. The goal was 50, so the scenery stays |
+| Neither browser received the other one's clues | Passed. Whom the other player's logs clear is checked by a test over 20 games |
+| The fake message | Came once in each of the browser games. Tests over 60 games: never the evacuee's own choice, and sometimes the right answer by chance |
+| Level 2, two players | Escaped, 1000 points in 132 s, 57 to 60 frames per second |
+| Level 1, two players, one wrong choice | Escaped, 960 points, 59 to 60 frames per second |
+| Dropping out and coming back, messages, mouse and keys | Passed |
+
+Twice in a row the app did not start within a minute in a test browser, once each for
+levels 1 and 2. The server answered normally, and the same build passed every run
+after that. The cause was not found. The PC had about 800 MB of memory free a few
+minutes later.
+
 ## Checked on the live site
 
 Version `f2b62be`, on 24 December 2026 after 23:30, with real Chrome windows on one PC:
@@ -89,20 +110,8 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 1. The empty campus. **Done on 24 December** | 26 December | Somebody can walk and run through both floors, up and down both staircases and across the grounds, on a laptop and at phone size. Speed and loading time are measured and written down here |
 | 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
-| 4. Level 3, in the parts below. **Waits for the owner's go** | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
+| 4. Level 3. **Built on 25 December. The owner has not played it yet, and it is not live** | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
-
-The parts of step 4. Each one is tested and pushed before the next begins, and the level
-stays hidden (`isReady: false`) until the last one is done.
-
-| Part | What gets built | Finished when |
-| --- | --- | --- |
-| 4.1 The field | The grounds can be walked on, up to the main gate. Goals and the stand block the way | The speed on the field is measured. **Below 50 frames per second on the building laptop, the scenery gets simpler before anything else is built** |
-| 4.2 The way forward | The level's plan: two rooms, front doors, gym, main gate, with the arrow, the plan of the grounds and the second assembly point | A game can be walked from start to finish, with the finale left empty |
-| 4.3 The gym | The hall from the inside, and the fake Wi-Fi with both screens | Tests show that neither player alone can do better than a guess |
-| 4.4 The finale | Four suspects, cleared on one screen each, and the main gate | The same tests, and no player is sent whom the other one cleared |
-| 4.5 The hacker | The fake message and the gate that locks again | Tests for both tricks, and that they never give an answer away |
-| 4.6 The whole level | Browser games with two players, alone and on a phone, and levels 1 and 2 once more | Everything passes. Then the owner plays it |
 
 How to work on them:
 
@@ -121,7 +130,6 @@ How to work on them:
 
 | Risk | What to do about it |
 | --- | --- |
-| The sports field draws too slowly once people walk on it | Part 4.1 measures it before anything is built on top. See the speed goals in [TECHSTACK.md](TECHSTACK.md) |
 | The fake message confuses people instead of surprising them | It comes once, costs only time, and the results explain it |
 | A big map feels empty | Running, incidents close together, and smoke that decides the route |
 | The smoke closes the only way out | A test plays many random games and checks that there is a way |
@@ -137,6 +145,8 @@ How to work on them:
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 - The new school on a real phone, and on any other computer.
+- Level 3 with real people. So far only the browser tests played it, and they never fall
+  for the hacker.
 - Whether levels 1 and 2 are fun for people who do not know the game. The owner found
   both right, and everybody else who played them was a test. In random games that wait
   35 seconds at every puzzle, level 2 could always be won.

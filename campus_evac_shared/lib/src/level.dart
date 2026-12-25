@@ -25,13 +25,14 @@ enum Level {
     isReady: true,
   ),
   fightBack(
-    'The hacker fights back',
+    'Fight Back',
     incidents: 4,
     seconds: 600,
     smokeSpeed: 1,
     wrongChoiceSmoke: 35,
     extraDecoys: 2,
     hintLimit: 3,
+    isReady: true,
   );
 
   const Level(

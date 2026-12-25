@@ -25,6 +25,9 @@ the 3D view, and [Serverpod](https://serverpod.dev) for the live game server.
 | Staff Room, level 2 | What each job needs | What each account may use | Remove access that nobody needs |
 | Broadcast Room, level 2 | Announcements and their call-back numbers | The staff list with the real numbers | Play the genuine one |
 | Main Hall, again | The front door release | The final approval | Open the front doors and get out |
+| Gym, level 3 | A scanner with four networks of one name | Which code belongs where | Block the fake network |
+| Field gate, level 3 | Four digits | A place to type them | Open the gate that the hacker locked |
+| Main Gate, level 3 | Four suspects, some cleared | The same four, others cleared | Lock the stolen account and run |
 
 The evacuee picks a target and acts on it, then the warden confirms the same
 one. Both see the clues for their own seat only. A wrong choice brings the smoke
@@ -74,6 +77,7 @@ stays lit during a game.
 | --- | --- | --- | --- | --- |
 | 1: Lockdown | Ground floor | Learn to work together. Hints appear by themselves | 3 | 7 min |
 | 2: Blackout | Both floors | The power is out. The evacuee has a torch, and the warden can light one part of the school at a time. Smoke blocks one of the staircases, and the warden chooses the safe one | 2 on each floor, other ones every game | 9 min |
+| 3: Fight Back | Ground floor and all the grounds, out through the main gate | The hacker interferes: one message on the warden's desk is a fake, and a gate locks again. 3 hints in the game | 2 on the ground floor, the gym, the main gate | 10 min |
 
 **Score out of 1000:** 200 for getting out, 300 for the incidents, 300 for accuracy
 (every wrong choice costs 40% of what its incident is worth), up to 120 for speed
@@ -158,6 +162,7 @@ each player was sent. It needs Node 22 or newer, Chrome and a running server:
     node e2e/playthrough.mjs --solo --mistakes   one player, some wrong choices
     node e2e/playthrough.mjs --lose              out of air
     node e2e/blackout.mjs                        the second level
+    node e2e/hacker.mjs                          the third level
     node e2e/rejoin.mjs                          dropping out and coming back
     node e2e/controls.mjs                        links, messages, keys and mouse
     node e2e/controls.mjs --phone                the same with thumbs

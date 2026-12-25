@@ -1,8 +1,7 @@
 # The new campus and its three levels
 
-**The campus and levels 1 and 2 are built.** Level 3 and the
-inside of the gym are not. This is the design they were built from, agreed on
-24 December 2026. The rules and numbers as they are in the code are in
+**The campus and its three levels are built.** This is the design they were built
+from, agreed on 24 December 2026. The rules and numbers as they are in the code are in
 [GAMERULES.md](GAMERULES.md), and the order of work is in
 [BUILDPLAN.md](BUILDPLAN.md).
 
@@ -28,7 +27,7 @@ doors along them, two staircases, a broadcast room, a gym, a sports field, and
 something behind you that keeps coming. Here that is the smoke. Do not copy the
 name, the badge or the exact look of any school from a film or series.
 
-| | Level 1: Lockdown | Level 2: Blackout | Level 3: The hacker fights back |
+| | Level 1: Lockdown | Level 2: Blackout | Level 3: Fight Back |
 | --- | --- | --- | --- |
 | Name in the code | `lockdown` | `blackout` | `fightBack` |
 | Opens | Ground floor and courtyard | Both floors and courtyard | Ground floor and all the grounds |
@@ -190,10 +189,9 @@ The first version had five incidents in random order over both floors, no marker
 a warden who could not see the evacuee in the dark. The owner played it on
 24 December and found it too complicated: too much up and down.
 
-## Level 3: The hacker fights back
+## Level 3: Fight Back
 
-**Not built yet.** This simpler version was written on 24 December 2026 and waits for
-the owner's go. It replaces an earlier plan with both floors, darkness, six incidents
+Built on 25 December 2026. This simpler version replaces an earlier plan with both floors, darkness, six incidents
 and two of them open at once, which had the same problem as the first level 2.
 
 **The one new thing: do not trust your own screens.** The power is back, so there is no
@@ -226,7 +224,7 @@ other targets, whether they are right or wrong, so it gives nothing away.
 
 Both players see the same four suspects. Each of the three puzzles clears one of them,
 but on one player's screen only: two on one screen and one on the other, at random. At
-the gate the evacuee names somebody, and the warden approves the same name.
+the gate the evacuee locks somebody's account, and the warden approves the same one.
 
 One player alone is left with two or three names, both together with one. A test checks
 that over many games.
@@ -248,7 +246,7 @@ the puzzles of today.
 | **Server room**: clean backup | The backup drives with their time and a status light | When the attack began | The newest good backup from before the attack | A backup made after the attack may carry the problem with it |
 | **Staff room**: too much access | The duty board: who has which job, and what that job needs | What each account is allowed to do | The account with access its job does not need | Give people only the access their job needs |
 | **Broadcast room**: genuine announcement | Announcements waiting to go out, each with a name and a number to call back | The staff list with the real numbers, and who is on duty | The one with the right number from somebody on duty | Check an urgent request through a number you already know |
-| **Gym**: fake Wi-Fi, not built yet | A scanner with four networks of the same name, each with its code | Which code belongs to which place in the school | The one whose code does not belong in the gym | A familiar network name does not prove whose it is |
+| **Gym**: fake Wi-Fi | A scanner with four networks of the same name, each with its code | Which code belongs to which place in the school | The one whose code does not belong in the gym | A familiar network name does not prove whose it is |
 
 Decoys that keep the evidence split:
 
