@@ -11,6 +11,7 @@ import { sleep } from './browser.mjs';
 import { route, stands } from './campus.mjs';
 import { solve } from './incidents.mjs';
 import { check, createRoom, Evacuee, joinRoom, pickLevel, reach, test } from './players.mjs';
+import { spokenIn } from './spoken.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -55,6 +56,7 @@ await test(options, async (arrive) => {
   await first.click('Start the escape');
   await reach(first, 'evacuee', (v) => v.phase === 'playing', 'the game');
   await sleep(1500);
+  await shot(first, '04-hall');
 
   let lie;
   const turnOfWarden = async (name) => {
@@ -135,6 +137,8 @@ await test(options, async (arrive) => {
 
   // The gym.
   await evacuee.walk([[0, 20], ...route('yard', 'gym')], { run: true });
+  await sleep(600);
+  await shot(first, '30-gym-name');
   await evacuee.face(-26, 20);
   await shot(first, '30-gym');
   const speeds = { gym: (await first.measure(1000)).fps };
@@ -158,6 +162,7 @@ await test(options, async (arrive) => {
   check('then it locks again', !(await inside()).openDoors.includes('fieldGate'));
   await sleep(300);
   await shot(first, '40-gate-locked');
+  await shot(second, '40-gate-locked-desk');
   await evacuee.walk([[2.2, 28.4]]);
   await evacuee.face(2.2, 29.5);
   await evacuee.use();
@@ -221,6 +226,17 @@ await test(options, async (arrive) => {
   check('both escape', result.escaped && result.roomsSecured === 4,
     `${result.score}, grade ${result.grade}, ${result.secondsUsed} s, ${result.air}% air`);
   check('the hacker sent one message, and it was not true', lie && fooled !== false, lie);
+  const heard = await spokenIn(first);
+  if (heard) {
+    const hacker = ['You opened one door. I own all the others.', 'Going somewhere?', 'No. No! That account was mine!'];
+    const school = ['Attention. The campus is in lockdown. All doors are locked.', 'The front doors are open. Leave the building.', 'Gym.', 'Sports Field.'];
+    check('the evacuee hears the school and the hacker, each line once',
+      [...school, ...hacker].every((line) => heard.includes(line)) && new Set(heard).size === heard.length, heard.join(' | '));
+    if (!options.solo) {
+      const atDesk = await spokenIn(second);
+      check('the warden hears only the hacker', atDesk.join() === hacker.join(), atDesk.join(' | '));
+    }
+  }
   check('it runs smoothly outdoors', Math.min(...Object.values(speeds)) >= 30, JSON.stringify(speeds));
   if (!options.solo) {
     const inEvacuee = await first.js('watcher.received()');

@@ -18,10 +18,16 @@ const chromePath =
 /// Runs in every page before the app starts. It keeps the latest game state
 /// each seat was sent and the last position the app reported, both read off
 /// the app's own connection. It can also break that connection, and it counts
-/// the tones the app plays.
+/// the tones the app plays and notes which part of a recording is played.
 const watcher = `(() => {
   const seats = {}, keys = new Set(), open = new Set(), dead = new Set();
   let own = null, tones = 0;
+  const spoken = [];
+  const startSource = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, from, length) {
+    if (length) spoken.push({ from, deep: this.playbackRate.value < 1 });
+    return startSource.apply(this, arguments);
+  };
   const makeTone = AudioContext.prototype.createOscillator;
   AudioContext.prototype.createOscillator = function () {
     tones++;
@@ -64,6 +70,7 @@ const watcher = `(() => {
     received: () => [...keys],
     own: () => own,
     tones: () => tones,
+    spoken: () => spoken,
     close: () => open.forEach((socket) => socket.close()),
     // Nothing gets through any more, and nobody is told, as when the internet
     // goes away behind the router.
@@ -117,7 +124,8 @@ export async function launch({ width = 1366, height = 700, scale = 1, phone = fa
     /// not describe its screen, which is how most people run it, and nothing
     /// can be found by its label. Without [wasm] it takes this for a browser
     /// that needs the JavaScript version of the app.
-    async open(url, { semantics = true, wasm = true } = {}) {
+    /// Without [app] it is any page, and nobody waits for the game.
+    async open(url, { semantics = true, wasm = true, app = true } = {}) {
       const { targetId } = await browser.send('Target.createTarget', {
         url: 'about:blank',
         newWindow: true,
@@ -125,7 +133,7 @@ export async function launch({ width = 1366, height = 700, scale = 1, phone = fa
       const tabs = await fetch(at).then((r) => r.json());
       const { webSocketDebuggerUrl } = tabs.find((tab) => tab.id === targetId);
       const page = new (phone ? Phone : Page)(await connect(webSocketDebuggerUrl), width, height);
-      await page.start(url, { scale, semantics, wasm });
+      await page.start(url, { scale, semantics, wasm, app });
       return page;
     },
     async close() {
@@ -181,7 +189,7 @@ class Page {
     this.problems = [];
   }
 
-  async start(url, { scale, semantics, wasm }) {
+  async start(url, { scale, semantics, wasm, app }) {
     const { send, listeners } = this.link;
     listeners.push((method, params) => {
       if (method === 'Runtime.exceptionThrown') {
@@ -217,6 +225,7 @@ class Page {
       source: wasm ? watcher : `${watcher} delete window.ImageDecoder;`,
     });
     await send('Page.navigate', { url });
+    if (!app) return;
     await this.started();
     if (semantics) await this.describe();
   }
