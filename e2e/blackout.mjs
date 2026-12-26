@@ -11,6 +11,7 @@ import { sleep } from './browser.mjs';
 import { route, stands } from './campus.mjs';
 import { solve } from './incidents.mjs';
 import { check, createRoom, Evacuee, joinRoom, pickLevel, reach, test } from './players.mjs';
+import { spokenIn } from './spoken.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -172,6 +173,13 @@ await test(options, async (arrive) => {
   await first.shot(options.shots, '90-result');
   check('both escape', result.escaped && result.roomsSecured === 4,
     `${result.score}, grade ${result.grade}, ${result.secondsUsed} s, ${result.air}% air`);
+  const heard = await spokenIn(first);
+  if (heard) {
+    const upstairs = ['Staff Room.', 'Broadcast Room.', 'Server Room.'].filter((line) => heard.includes(line));
+    check('the evacuee hears about the power, and the names of the rooms',
+      heard[0]?.startsWith('Power failure.') && upstairs.length === 2 && new Set(heard).size === heard.length, heard.join(' | '));
+    if (!options.solo) check('the warden hears nobody', !(await spokenIn(second)).length);
+  }
   if (!options.solo) {
     const inEvacuee = await first.js('watcher.received()');
     const inWarden = await second.js('watcher.received()');
