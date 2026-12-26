@@ -3,6 +3,10 @@ import 'layout.dart';
 /// Seconds a wrong choice costs where there is no smoke to come closer.
 const double outdoorPenalty = 30;
 
+/// What the players read after they fell for the hacker's fake message. The app
+/// recognises it by this title.
+const String fakeMessageTitle = 'That message was a fake';
+
 /// The three levels, on different parts of the same campus.
 enum Level {
   lockdown(

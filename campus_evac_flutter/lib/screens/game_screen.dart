@@ -13,6 +13,7 @@ import '../game/read_view.dart';
 import '../game/seat_store.dart';
 import '../game/sound.dart';
 import '../game/talk.dart';
+import '../game/voice.dart';
 import '../ui/material.dart';
 import '../ui/panels.dart';
 import '../ui/phone_size.dart';
@@ -60,6 +61,9 @@ class _GameScreenState extends State<GameScreen> {
     roles: () => {for (final seat in _seats) ?seat.view?.role},
   );
 
+  final _voices = VoicePlayer();
+  late final _guide = VoiceGuide(roles: _sounds.roles, say: _voices.say);
+
   bool get _solo => _seats.length > 1;
 
   @override
@@ -73,6 +77,7 @@ class _GameScreenState extends State<GameScreen> {
     Timer(const Duration(milliseconds: 400), () {
       if (mounted) _campus;
     });
+    _voices.load().ignore();
   }
 
   @override
@@ -80,6 +85,7 @@ class _GameScreenState extends State<GameScreen> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     keepScreenOn(false);
     _talk?.dispose();
+    _voices.dispose();
     for (final seat in _seats) {
       seat.dispose();
     }
@@ -89,7 +95,10 @@ class _GameScreenState extends State<GameScreen> {
 
   void _onChange() {
     final view = _seats.first.view;
-    if (view != null) _sounds.follow(view);
+    if (view != null) {
+      _sounds.follow(view);
+      _guide.follow(view);
+    }
     keepScreenOn(_running);
     // A new game starts in the evacuee's seat, where the tutorial begins.
     if (_solo && view?.phase == GamePhase.lobby) {
@@ -243,6 +252,7 @@ class _GameScreenState extends State<GameScreen> {
                 spacing: 8,
                 children: [
                   NoticeHolder(notice: view.notice),
+                  VoiceCaption(_voices.speaking),
                   if (_talk case final talk?) PartnerSays(talk, key: _news),
                 ],
               ),

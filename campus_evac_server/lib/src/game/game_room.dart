@@ -574,7 +574,7 @@ class GameRoom {
     _hacker?.forget();
     if (wasFooled) {
       _say((
-        title: 'That message was a fake',
+        title: fakeMessageTitle,
         text:
             'The hacker sent it, not your partner. Ask each other before you '
             'approve, then act again.',

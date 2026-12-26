@@ -1,5 +1,7 @@
 import 'package:campus_evac_client/campus_evac_client.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 
+import '../game/voice.dart';
 import 'material.dart';
 import 'theme.dart';
 import 'touch.dart';
@@ -162,6 +164,52 @@ class NoticeCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The words of whoever is speaking, for as long as they speak.
+class VoiceCaption extends StatelessWidget {
+  const VoiceCaption(this.speaking, {super.key});
+
+  final ValueListenable<VoiceLine?> speaking;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ValueListenableBuilder(
+      valueListenable: speaking,
+      builder: (context, line, _) {
+        if (line == null) return const SizedBox.shrink();
+        final hacker = line.voice == Voice.hacker;
+        // The name of a room is a label, not a sentence.
+        final words = line.room?.label ?? line.words;
+        return Container(
+          constraints: const BoxConstraints(maxWidth: 560),
+          padding: const EdgeInsets.fromLTRB(12, 8, 14, 7),
+          decoration: BoxDecoration(
+            color: Sign.night.withValues(alpha: 0.86),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 9,
+            children: [
+              Icon(
+                hacker ? Icons.record_voice_over : Icons.campaign,
+                color: hacker ? Sign.red : Sign.bright,
+                size: 20,
+                semanticLabel: hacker ? 'The hacker says' : 'School speakers',
+              ),
+              Flexible(
+                child: Text(
+                  words,
+                  style: strong(15.5, hacker ? Sign.red : Sign.text),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Shows each new notice for a few seconds.

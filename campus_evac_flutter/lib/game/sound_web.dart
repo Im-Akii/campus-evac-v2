@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
 import 'sound.dart';
+import 'voice.dart';
 
 final web.AudioContext _audio = web.AudioContext();
 
@@ -73,6 +74,64 @@ void play(Cue cue) {
         _tone(note, note * 0.97, after: i * 0.24, length: 0.5);
       }
   }
+}
+
+final Map<Voice, web.AudioBuffer> _recordings = {};
+web.AudioBufferSourceNode? _speech;
+
+Future<void> loadVoice(Voice voice, ByteData recording) async {
+  final bytes = Uint8List.sublistView(recording);
+  // A copy, because the browser takes what it decodes away.
+  final copy = Uint8List.fromList(bytes).buffer.toJS;
+  _recordings[voice] = await _audio.decodeAudioData(copy).toDart;
+}
+
+/// Plays one line out of the recording of [voice].
+void speak(Voice voice, double start, double length) {
+  final recording = _recordings[voice];
+  if (recording == null) return;
+  if (_audio.state == 'suspended') _audio.resume().toDart.ignore();
+  hush();
+  final source = _audio.createBufferSource()..buffer = recording;
+  switch (voice) {
+    case Voice.school:
+      // Two tones, and then small loudspeakers in a long corridor.
+      _tone(784, 784, length: 0.22, volume: 0.05, shape: 'sine');
+      _tone(587, 587, after: 0.2, length: 0.3, volume: 0.05, shape: 'sine');
+      final low = _audio.createBiquadFilter()..type = 'highpass';
+      low.frequency.value = 380;
+      final high = _audio.createBiquadFilter()..type = 'lowpass';
+      high.frequency.value = 3600;
+      final echo = _audio.createDelay()..delayTime.value = 0.13;
+      final faint = _audio.createGain()..gain.value = 0.28;
+      source.connect(low);
+      low.connect(high);
+      high.connect(_audio.destination);
+      high.connect(echo);
+      echo.connect(faint);
+      faint.connect(_audio.destination);
+    case Voice.hacker:
+      // Close to the ear, and a little too deep.
+      source.playbackRate.value = _hackerPace;
+      source.connect(_audio.destination);
+  }
+  source.start(
+    _audio.currentTime + (voice == Voice.school ? 0.45 : 0),
+    start,
+    length,
+  );
+  _speech = source;
+}
+
+const _hackerPace = 0.93;
+
+void hush() {
+  try {
+    _speech?.stop();
+  } catch (_) {
+    // It was over already.
+  }
+  _speech = null;
 }
 
 void _tone(
