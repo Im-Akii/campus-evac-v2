@@ -17,10 +17,23 @@ than extra features.
 | --- | --- |
 | 2 January 2027 | Last day for new features |
 | 6 January 2027 | Record the demo and submit |
-| 7 January 2027 | Submission deadline |
+| 7 January 2027 | Submission deadline. The event page ends at **04:30 Indian time**, so the last evening is the 6th |
 | 8 January 2027 | Judging |
 | 10 January 2027 | Winners |
 | 22 January 2027 | The Serverpod Cloud trial ends |
+
+### What the organisers look for
+
+From the event page, read on 26 December. It gives no points or weights.
+
+1. It works: deployed and reachable.
+2. It uses Serverpod properly, not only as a thin wrapper around an API.
+3. A clean, usable Flutter interface.
+4. A clear idea, something a real person would open twice.
+5. Bonus for creative use of the partner tools: ElevenLabs, Fish Audio, n8n, Adaption.
+
+The game uses none of the partner tools. Submissions happen on the AppStorm Discord, so
+being in it is required. Solo and team entries are both allowed.
 
 ## Where it stands
 
@@ -166,7 +179,8 @@ Ask on the AppStorm Discord. Nothing here has been confirmed.
 - May an entry build on an existing project? Until that is confirmed, **copy no
   code or assets from the old campus-evac project.**
 - How large may a team be?
-- What are the judging criteria?
+- Is there a rubric with points, beyond the list on the event page?
+- At what time on 7 January do submissions close?
 - What are the rules on tools and outside help?
 
 ## Decisions
