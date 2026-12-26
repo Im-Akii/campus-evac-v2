@@ -32,7 +32,8 @@ From the event page, read on 26 December. It gives no points or weights.
 4. A clear idea, something a real person would open twice.
 5. Bonus for creative use of the partner tools: ElevenLabs, Fish Audio, n8n, Adaption.
 
-The game uses none of the partner tools. Submissions happen on the AppStorm Discord, so
+The voices of the school and the hacker are made for ElevenLabs. They still have to be
+recorded, so the live game uses none of the partner tools yet. Submissions happen on the AppStorm Discord, so
 being in it is required. Solo and team entries are both allowed.
 
 ## Where it stands
@@ -131,6 +132,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
 | 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
+| 4b. Voices for the school speakers and the hacker. **Built on 27 December**, and tested with stand-in voices that are not in the repository. The owner has to record the real ones with ElevenLabs | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
@@ -192,7 +194,9 @@ Ask on the AppStorm Discord. Nothing here has been confirmed.
 | A wrong choice keeps the same puzzle | Players learn from it instead of starting over |
 | The puzzles are never trivia | One player could look up the answer |
 | `flutter_scene` for 3D, not a flat map | It runs smoothly in a browser. The logic does not depend on it, so a flat map stays possible |
-| Everything drawn and played from code, no asset files | Small download, and no questions about who owns it |
+| Everything drawn and played from code, no asset files but two voices | Small download, and no questions about who owns it |
+| Recorded voices, not made during a game | Nothing to pay for, wait for or fail while the judges play. The organisers give a bonus for creative use of partner tools (27 December) |
+| The name of a room is said once | The owner's idea. Every time would get in the way of the players talking |
 | Rooms in memory, one server | Simple, and enough for the judging. A deploy ends the games being played |
 | No accounts | Judges can play from a link at once |
 | One person can hold both seats | Judges may be alone |

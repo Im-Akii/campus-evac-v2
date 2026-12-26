@@ -141,7 +141,7 @@ After changing a `.spy.yaml` model or an endpoint, run `serverpod generate` in
 
 ## How it looks and sounds
 
-There are no model, texture or audio files. `lib/world` builds the campus from
+There are no model or texture files, and no audio files but the voices. `lib/world` builds the campus from
 the shared map and works out the light once, while the players are in the lobby.
 Signs are painted from text, and `lib/game/sound_web.dart` makes the sounds.
 The warden's camera shows that same campus, from the same game state. The 3D
@@ -163,6 +163,7 @@ each player was sent. It needs Node 22 or newer, Chrome and a running server:
     node e2e/playthrough.mjs --lose              out of air
     node e2e/blackout.mjs                        the second level
     node e2e/hacker.mjs                          the third level
+    node e2e/voices.mjs                          finds the lines in new recordings
     node e2e/rejoin.mjs                          dropping out and coming back
     node e2e/controls.mjs                        links, messages, keys and mouse
     node e2e/controls.mjs --phone                the same with thumbs

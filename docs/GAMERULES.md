@@ -164,6 +164,24 @@ After all but the last two, both have to act again. The message never says who w
 - The warden can mark up to 2 devices, only of the incident being worked on. A mark
   shows the evacuee where something is, not whether it is right.
 
+## Voices
+
+Two voices speak in the game, once there are recordings of them. The lines, and how to
+record them, are in
+[the folder of the recordings](../campus_evac_flutter/assets/voices/README.md). Without
+recordings nobody speaks and nothing else changes.
+
+- **The school speakers** are heard by the evacuee only. They speak when the game starts,
+  when the smoke comes, when the front doors open, when the air falls below 40, one
+  minute before the end, and after the escape.
+- They also say the name of a room when the evacuee walks in for the first time. The
+  halls, corridors and stairs have no name to hear.
+- **The hacker** is heard by both, on level 3 only: after the tutorial, when the gate
+  locks again, after the warden fell for the fake message, and at the end. Nothing is
+  said while the fake message is on the desk, because that would give it away.
+- The words are on the screen while they are spoken, also with the sound off. Only one
+  line is spoken at a time, and the name of a room gives way to anything else.
+
 ## Messages
 
 For teams without a call, and only for them: one person in both seats has no

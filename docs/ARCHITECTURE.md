@@ -98,6 +98,7 @@ did anything. There can be 300 rooms at once.
 | What travels between app and server | `campus_evac_server/lib/src/game/models/*.spy.yaml`, then `serverpod generate` |
 | Caching and compression for the browser | `campus_evac_server/lib/src/web` |
 | The live link in the app | `campus_evac_flutter/lib/game/game_connection.dart` |
+| What is said out loud, and when | `lib/game/voice.dart` in the app. After new recordings, run `e2e/voices.mjs` |
 | Messages between the players | `lib/game/talk.dart` and `lib/ui/talk_panel.dart` in the app |
 | What the evacuee sees | `lib/screens/evacuee_view.dart`, `evacuee_hud.dart` and `terminal.dart` in the app |
 | What the warden sees | `lib/screens/warden_desk.dart` and `evidence.dart` in the app |
