@@ -25,8 +25,8 @@ const { values: options } = parseArgs({
   },
 });
 
-const evacueeOnly = ['emails', 'computers', 'badges', 'routes', 'networks', 'gateCode', 'chosen'];
-const wardenOnly = ['trustedDomains', 'traffic', 'sightings', 'accessPoints', 'fakeMessage', 'targets'];
+const evacueeOnly = ['emails', 'computers', 'people', 'logins', 'networks', 'gateCode', 'chosen'];
+const wardenOnly = ['realSites', 'traffic', 'signIns', 'accessPoints', 'fakeMessage', 'targets'];
 
 await test(options, async (arrive) => {
   const first = await arrive('01-menu');
@@ -110,7 +110,9 @@ await test(options, async (arrive) => {
     await evacuee.walk([...way, ...spots], { run: true });
     await evacuee.face(...look);
     here = mission;
-    const { answer, confirm: button, back } = await solve(mission, { first, evacuee, desk });
+    const { answer, confirm: button, back } = await solve(mission, {
+      first, evacuee, desk, shot: () => shot(first, `1${done}-${mission}-screen`),
+    });
     if (await turnOfWarden(`1${done}-${mission}`)) fooled = lie !== answer;
     await confirm(answer, button);
     const view = await reach(first, 'evacuee', (v) => v.roomsSecured === done + 1, `${mission} to be secured`);

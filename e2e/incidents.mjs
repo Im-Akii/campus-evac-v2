@@ -48,22 +48,17 @@ async function lab(first, evacuee, desk) {
   throw new Error('No computer was guilty');
 }
 
-/// Reads the walking times, and revokes the badge that was too quick.
+/// Reads who is where, and resets the password that is used somewhere else.
 async function cafeteria(first, evacuee, desk) {
   await first.press('KeyE');
-  const { routes } = (await reach(first, 'evacuee', (v) => v.evacuee.routes, 'the directory')).evacuee;
+  const { people } = (await reach(first, 'evacuee', (v) => v.evacuee.people, 'the people board')).evacuee;
   await first.press('KeyE');
-  const seen = Map.groupBy((await desk()).warden.sightings, (s) => s.badge);
-  const [answer] = [...seen].find(([, [a, b]]) => {
-    if (a.place === b.place) return false;
-    const { seconds } = routes.find((r) => [r.from, r.to].includes(a.place) && [r.from, r.to].includes(b.place));
-    return b.second - a.second < seconds;
-  });
   await evacuee.walk([[9.4, -8.6], [8.1, -7]]);
   await evacuee.face(6.6, -6.9);
   await first.press('KeyE');
-  const { badges } = (await reach(first, 'evacuee', (v) => v.evacuee.badges, 'the badges')).evacuee;
+  const { logins } = (await reach(first, 'evacuee', (v) => v.evacuee.logins, 'the accounts')).evacuee;
   await sleep(300);
-  await first.click('Revoke', badges.findIndex((b) => b.id === answer));
-  return { answer, confirm: 'Approve revocation', back: [[9.2, -5.2], [14.4, -5], [15, -1.6]] };
+  const { answer, button, place, confirm } = solvers.cafeteria({ people, logins }, (await desk()).warden);
+  await first.click(button, place);
+  return { answer, confirm, back: [[9.2, -5.2], [14.4, -5], [15, -1.6]] };
 }

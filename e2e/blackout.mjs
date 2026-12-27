@@ -26,8 +26,8 @@ const { values: options } = parseArgs({
   },
 });
 
-const evacueeOnly = ['emails', 'computers', 'badges', 'routes', 'drives', 'duties', 'announcements', 'chosen'];
-const wardenOnly = ['trustedDomains', 'traffic', 'sightings', 'attackBegan', 'accounts', 'contacts', 'targets'];
+const evacueeOnly = ['emails', 'computers', 'people', 'logins', 'drives', 'duties', 'calls', 'chosen'];
+const wardenOnly = ['realSites', 'traffic', 'signIns', 'attackBegan', 'accounts', 'contacts', 'targets'];
 
 await test(options, async (arrive) => {
   const first = await arrive('01-menu');

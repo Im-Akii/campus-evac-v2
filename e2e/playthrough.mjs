@@ -14,6 +14,7 @@
 import { parseArgs } from 'node:util';
 
 import { sleep } from './browser.mjs';
+import { solvers } from './campus.mjs';
 import { check, createRoom, Evacuee, joinRoom, reach, test } from './players.mjs';
 
 const { values: options } = parseArgs({
@@ -31,8 +32,8 @@ const { values: options } = parseArgs({
 });
 
 /// What only one of the two players may ever receive.
-const evacueeOnly = ['emails', 'computers', 'badges', 'routes', 'cardId', 'chosen'];
-const wardenOnly = ['cards', 'trustedDomains', 'traffic', 'sightings', 'targets'];
+const evacueeOnly = ['emails', 'computers', 'people', 'logins', 'cardId', 'chosen'];
+const wardenOnly = ['cards', 'realSites', 'traffic', 'signIns', 'targets'];
 
 await test(options, play);
 
@@ -127,7 +128,7 @@ async function play(arrive) {
   await sit('evacuee');
   if (options.lose) return lose({ first, second, evacuee });
 
-  // Library: the message whose domain the warden does not know.
+  // Library: the email that leads to a website the warden does not know.
   await evacuee.walk([[-4.6, 2.2], [-7.4, 2], [-15.6, 2.2]]);
   await evacuee.face(-28, 2);
   await evacuee.page.shot(options.shots, '08b-corridor');
@@ -137,35 +138,35 @@ async function play(arrive) {
   await evacuee.face(-13.8, -9.35);
   await evacuee.page.shot(options.shots, '09-library');
   await first.press('KeyE');
-  view = await reach(first, 'evacuee', (v) => v.evacuee.emails, 'the messages');
+  view = await reach(first, 'evacuee', (v) => v.evacuee.emails, 'the emails');
   await sleep(500);
-  await evacuee.page.shot(options.shots, '10-messages');
-  const trusted = (await desk()).warden.trustedDomains;
-  const messages = view.evacuee.emails;
-  const fake = messages.filter((m) => !trusted.includes(m.senderAddress.split('@')[1]));
-  check('exactly one message has an unknown domain', fake.length === 1);
+  await evacuee.page.shot(options.shots, '10-emails');
+  const { realSites } = (await desk()).warden;
+  const { emails } = view.evacuee;
+  const fake = emails.filter((email) => !realSites.includes(email.link));
+  check('exactly one email leads to an unknown website', fake.length === 1);
   if (options.mistakes) {
-    const real = messages.find((m) => m !== fake[0]);
-    await first.click('Report', messages.indexOf(real));
-    await confirm(fake[0].id, 'Approve quarantine', '11-disagree');
+    const real = emails.find((email) => email !== fake[0]);
+    await first.click('Report', emails.indexOf(real));
+    await confirm(fake[0].id, 'Block email', '11-disagree');
     view = await reach(first, 'evacuee', (v) => v.notice?.good === false, 'the answer');
     check('disagreeing costs nothing', view.wrongChoices === 0, view.notice.title);
     await sit('evacuee');
     // The state arrives a moment before the screen shows it.
-    await first.until(() => first.place('Report', messages.length - 1), 'every message to be open again');
-    await first.click('Report', messages.indexOf(real));
-    await confirm(real.id, 'Approve quarantine', '12-wrong');
+    await first.until(() => first.place('Report', emails.length - 1), 'every email to be open again');
+    await first.click('Report', emails.indexOf(real));
+    await confirm(real.id, 'Block email', '12-wrong');
     view = await reach(first, 'evacuee', (v) => v.wrongChoices === 1, 'the mistake');
-    check('a wrong choice keeps the same messages',
-      JSON.stringify(view.evacuee.emails) === JSON.stringify(messages), view.notice.text);
+    check('a wrong choice keeps the same emails',
+      JSON.stringify(view.evacuee.emails) === JSON.stringify(emails), view.notice.text);
     await sit('evacuee');
     await sleep(500);
     await evacuee.page.shot(options.shots, '13-wrong-inside');
   }
-  await first.click('Report', messages.indexOf(fake[0]));
+  await first.click('Report', emails.indexOf(fake[0]));
   await sleep(400);
   await evacuee.page.shot(options.shots, '14-reported');
-  await confirm(fake[0].id, 'Approve quarantine', '15-library-desk');
+  await confirm(fake[0].id, 'Block email', '15-library-desk');
   view = await reach(first, 'evacuee', (v) => v.roomsSecured === 1, 'the library');
   check('the library is secured', view.openDoors.includes('lab'), view.notice.text);
   await sit('evacuee');
@@ -234,32 +235,32 @@ async function play(arrive) {
   await sleep(500);
   await evacuee.page.shot(options.shots, '22-isolated');
 
-  // Cafeteria: the badge that was quicker than the route allows.
+  // Cafeteria: the account that is used where its owner is not.
   await evacuee.walk([spots[compromised][0], [-0.2, -2], [0, 1.4], [4.4, 2], [7.6, 2], [14.8, 2], [15, -1.4], [14.4, -5.4], [14, -8]]);
   await evacuee.face(14, -9.8);
   await evacuee.page.shot(options.shots, '23-cafeteria');
   await first.press('KeyE');
-  view = await reach(first, 'evacuee', (v) => v.evacuee.routes, 'the directory');
-  const { routes } = view.evacuee;
+  view = await reach(first, 'evacuee', (v) => v.evacuee.people, 'the people board');
+  const { people } = view.evacuee;
   await sleep(400);
-  await evacuee.page.shot(options.shots, '24-directory');
+  await evacuee.page.shot(options.shots, '24-people');
   await first.press('KeyE');
   await sit('warden');
   await sleep(700);
   await warden.shot(options.shots, '25-cafeteria-desk');
-  const { sightings } = (await desk()).warden;
   await sit('evacuee');
-  const badge = copiedBadge(sightings, routes);
   await evacuee.walk([[9.4, -8.6], [8.1, -7]]);
   await evacuee.face(6.6, -6.9);
   await first.press('KeyE');
-  view = await reach(first, 'evacuee', (v) => v.evacuee.badges, 'the badges');
+  view = await reach(first, 'evacuee', (v) => v.evacuee.logins, 'the accounts');
   await sleep(400);
-  await evacuee.page.shot(options.shots, '26-badges');
-  await first.click('Revoke', view.evacuee.badges.findIndex((b) => b.id === badge));
-  await confirm(badge, 'Approve revocation', '27-badge-desk');
+  await evacuee.page.shot(options.shots, '26-accounts');
+  // It throws unless exactly one account is used in the wrong room.
+  const stolen = solvers.cafeteria({ people, logins: view.evacuee.logins }, (await desk()).warden);
+  await first.click(stolen.button, stolen.place);
+  await confirm(stolen.answer, stolen.confirm, '27-reset-desk');
   view = await reach(first, 'evacuee', (v) => v.roomsSecured === 3, 'the cafeteria');
-  check('the copied badge is revoked', !view.openDoors.includes('front'), view.notice.text);
+  check('the stolen password is reset', !view.openDoors.includes('front'), view.notice.text);
   await sit('evacuee');
   await sleep(600);
 
@@ -329,18 +330,4 @@ async function lose({ first, second, evacuee }) {
   if (second === first) return;
   const theirs = await reach(second, 'warden', (v) => v.phase === 'failed', 'the same end');
   check('both see the same result', JSON.stringify(theirs.result) === JSON.stringify(result));
-}
-
-/// The badge that was seen in two places sooner than the route between them
-/// can be walked.
-function copiedBadge(sightings, routes) {
-  const found = [...new Set(sightings.map((s) => s.badge))].filter((id) => {
-    const [a, b] = sightings.filter((s) => s.badge === id);
-    const route = routes.find(
-      (r) => [r.from, r.to].includes(a.place) && [r.from, r.to].includes(b.place) && a.place !== b.place,
-    );
-    return route && Math.abs(b.second - a.second) < route.seconds;
-  });
-  check('exactly one badge was too quick', found.length === 1, found.join(', '));
-  return found[0];
 }

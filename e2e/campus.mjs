@@ -86,9 +86,9 @@ export function route(from, to, avoid = []) {
 
 /// What the two players find out together, for each incident.
 export const solvers = {
-  library: ({ emails }, { trustedDomains }) => {
-    const i = emails.findIndex((m) => !trustedDomains.includes(m.senderAddress.split('@')[1]));
-    return { answer: emails[i].id, button: 'Report', place: i, confirm: 'Approve quarantine' };
+  library: ({ emails }, { realSites }) => {
+    const i = emails.findIndex((email) => !realSites.includes(email.link));
+    return { answer: emails[i].id, button: 'Report', place: i, confirm: 'Block email' };
   },
   serverRoom: ({ drives }, { attackBegan }) => {
     const usable = drives.filter((d) => d.isComplete && d.made < attackBegan);
@@ -98,12 +98,18 @@ export const solvers = {
   staffRoom: ({ duties }, { accounts }) => {
     const i = duties.findIndex(({ person, needs }) =>
       accounts.find((a) => a.person === person).allowed.some((area) => !needs.includes(area)));
-    return { answer: duties[i].person, button: 'Remove access', place: i, confirm: 'Approve removal' };
+    return { answer: duties[i].person, button: 'Remove rights', place: i, confirm: 'Approve removal' };
   },
-  broadcast: ({ announcements }, { contacts }) => {
-    const i = announcements.findIndex((item) =>
-      contacts.some((c) => c.person === item.person && c.phone === item.phone && c.isOnDuty));
-    return { answer: announcements[i].id, button: 'Play', place: i, confirm: 'Approve broadcast' };
+  broadcast: ({ calls }, { contacts }) => {
+    const i = calls.findIndex((call) =>
+      contacts.some((c) => c.person === call.person && c.phone === call.phone && c.isOnDuty));
+    return { answer: calls[i].id, button: 'Put through', place: i, confirm: 'Approve caller' };
+  },
+  cafeteria: ({ people, logins }, { signIns }) => {
+    const wrong = signIns.filter(({ person, place }) => people.find((p) => p.person === person).place !== place);
+    if (wrong.length !== 1) throw new Error(`${wrong.length} accounts look stolen`);
+    const answer = wrong[0].person;
+    return { answer, button: 'Reset password', place: logins?.indexOf(answer), confirm: 'Approve reset' };
   },
   gym: ({ networks }, { accessPoints }) => {
     const i = networks.findIndex(({ code }) => accessPoints.find((p) => p.code === code).place !== 'Gym');
