@@ -1,7 +1,7 @@
 # Game rules
 
 What happens in the game, with the exact numbers. Checked against the code on
-25 December 2026. If this file and the code disagree, the code
+27 December 2026. If this file and the code disagree, the code
 is right: fix this file in the same commit.
 
 The [README](../README.md) has the controls, the levels at a glance and the score.
@@ -19,6 +19,14 @@ corridors, each incident brings the team closer, and the front doors are the way
 out. On level 3 they are only half of it: the way out is the main gate, behind the
 sports field.
 
+## The attack
+
+The whole game is one attack. Somebody clicked a link in an email, the hacker got in,
+and every place is one more step: files stolen, a password used, files locked, rights
+handed out, calls faked, a fake Wi-Fi. Each place has an alert in one line, the same for
+both players (`campus_evac_shared/lib/src/alerts.dart`). After solving it, both read what
+they stopped and what to do about it in real life. The results list all of them.
+
 ## The incidents
 
 Every new game draws new names, numbers and answers. A wrong choice keeps the
@@ -27,13 +35,13 @@ puzzle that is on screen.
 | Place | Evacuee sees | Warden sees | The answer | Tip afterwards |
 | --- | --- | --- | --- | --- |
 | Main Hall, tutorial | The number on the card they picked up | 3 trusted cards and who they are for | The card that was scanned | Check who is asking before you grant access |
-| Library | Messages with sender, address, subject and preview | Trusted domains, one of which nobody used | The message whose domain is not on the list | A familiar name does not prove who sent it |
-| Computer Lab | What each computer is doing, one at a time and up close | The traffic of all 4 computers | The busy computer with nothing on screen to explain it | Heavy traffic alone proves nothing |
-| Cafeteria | The badge list, and the shortest time for each route | Where and when each badge was seen | The badge that was quicker than its route allows | Impossible travel can mean a copied badge |
-| Server Room | Backup drives, when each was saved and whether it is complete | When the attack began | The newest complete backup from before the attack | A backup made after an attack may carry the problem with it |
-| Staff Room | Who has which job, and what that job needs | What each account may use | The account with access its job does not need | Give people only the access their job needs |
-| Broadcast Room | Announcements with a sender and a number to call back | The staff list with the real numbers, and who is on duty | The one with the right number from somebody on duty | Check an urgent request through a number you already know |
-| Gym | Four networks with the same name, each with its code | Which code belongs to which place in the school | The one whose code belongs somewhere else | A familiar network name does not prove whose it is |
+| Library, phishing | Urgent emails, and the website that each button really leads to | The websites the school really uses, one of which is in no email | The email whose website is not on the list | Check where a link really goes before you click |
+| Computer Lab, data theft | What is open on each computer, one at a time and up close | How much each of the 4 computers sends, and to which address | The computer that sends a lot with nothing open to explain it | Ask why a computer sends so much |
+| Cafeteria, stolen password | A board with who is in which room, and the accounts that can be reset | In which room each account is signed in | The account that is not where its owner is | Turn on a second step to sign in |
+| Server Room, ransomware | Backup drives, when each was saved and whether it is complete | When the ransomware started | The newest complete backup from before that | Keep more than one backup, and never pay |
+| Staff Room, extra rights | Who has which job, and what that job needs | The rights of each account | The account with a right its job does not need | Give every account only the rights it needs |
+| Broadcast Room, scam calls | Callers with a name, a number and an urgent wish | The staff list with the real numbers, and who is on duty | The one with the right number who is on duty | Hang up and call back on a number you know |
+| Gym, fake Wi-Fi | Four networks with the same name, each with its code | Which code belongs to which place in the school | The one whose code belongs somewhere else | Never type a password into a Wi-Fi you do not know |
 | Main Gate | Four suspects, some of them cleared | The same four, others of them cleared | The one that neither player's logs clear | None |
 | Main Hall, front doors | The front door release | The final approval | There is only one | None |
 | Gate to the sports field | Four digits on the gate | Nothing. They type in what they are told | Those four digits | None |
@@ -43,24 +51,27 @@ nothing and score nothing.
 
 How the evidence stays split:
 
-- **Library:** real and fake domains come from the same word list, so neither
-  looks more suspicious.
-- **Computer Lab:** a second computer is just as busy for a good reason, and a
-  third shows the same empty screen but is quiet.
-- **Cafeteria:** the impossible time can be the shortest, the longest or in
-  between. One route in the directory was used by nobody.
+- **Library:** real and fake websites come from the same word list, and every email is
+  urgent, so neither looks more suspicious.
+- **Computer Lab:** a second computer sends just as much for a good reason, also to an
+  address outside. A third shows the same empty screen but is quiet.
+- **Cafeteria:** everybody is in another room, and so is every sign-in. The hacker sits
+  where the one person is who is not signed in. The rooms on the board are not on the
+  map, so nobody wonders why a room looks empty.
 - **Server Room:** any of the three complete drives can be the last one before the
   attack. The letters are in another order than the times.
 - **Staff Room:** the wrong account may use as many things as its job needs, but one
   of them is a different one. Another account has too little, which is harmless.
-- **Broadcast Room:** one announcement has the right number of somebody who is off
-  duty.
+- **Broadcast Room:** one caller has the right number of somebody who is off duty,
+  because a number can be faked. What the callers want would be fine from the real
+  person, so it proves nothing.
 
 - **Gym:** the wrong code is on the warden's list too, for another place. The list has
   four codes of the gym, and one of them is heard nowhere.
 - **Main Gate:** see *The hacker*.
 
-All mail domains end in `.test`, which can never belong to anybody. No real
+All websites end in `.test`, and all addresses come from the ranges kept free for
+examples, so they belong to nobody. No real
 people, companies, malware or attacks. The puzzles teach how to spot and stop an
 attack, never how to make one.
 
@@ -82,7 +93,8 @@ attack, never how to make one.
 | The next place is marked in the view | Yes | Yes. Before the stairs, the warden has to choose which ones | Yes |
 | Assembly point | In the courtyard | In the courtyard | Behind the main gate |
 
-From level 2 on, a badge was also used twice at one door, which is normal.
+A decoy is one more email, account, drive or caller to choose from. In the lab it is a
+third busy computer.
 
 ## The blackout
 

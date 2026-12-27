@@ -236,6 +236,10 @@ there is no smoke, so there it costs 30 seconds *(to tune)*.
 
 ## The new puzzles
 
+**Changed on 27 December 2026.** The puzzles became steps of one attack, and the lab, the
+cafeteria and the broadcast room got new ones. What players see now is in
+[GAMERULES.md](GAMERULES.md). Below is the first design.
+
 The rules of [GAMERULES.md](GAMERULES.md) hold for all of them: each player alone
 is left with several equally likely targets, every game draws new names and
 numbers, no trivia, nothing real, no attack explained. Each gets the same tests as

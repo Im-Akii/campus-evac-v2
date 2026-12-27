@@ -1,7 +1,7 @@
 # Build plan
 
-What is done, what is left, and what was decided. Last updated on 25 December
-2026. The live game is `ecaa216`, with all three levels. Update it when something here changes, in the
+What is done, what is left, and what was decided. Last updated on 27 December
+2026. The live game is `ecaa216`, with all three levels but without the new puzzles. Update it when something here changes, in the
 same commit.
 
 Only write **done** for something that was seen working, and say how it was
@@ -41,7 +41,7 @@ being in it is required. Solo and team entries are both allowed.
 | | |
 | --- | --- |
 | Live | https://campus-evac.serverpod.space, version `ecaa216`: the school with all three levels, deployed on 25 December at 15:55 |
-| Main branch | `main` |
+| Main branch | `main`. It has the puzzles as one attack and the voices as well, which are not live yet |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
 
 ## Done
@@ -98,6 +98,20 @@ levels 1 and 2. The server answered normally, and the same build passed every ru
 after that. The cause was not found. The PC had about 800 MB of memory free a few
 minutes later.
 
+## Checked on the new puzzles
+
+On 27 December 2026, on the same laptop, against a server on the same PC:
+
+| Check | Result |
+| --- | --- |
+| Tests | 38 for the rules, 122 for the server, 95 for the app, all passed. Format and analysis clean |
+| Nobody can solve a puzzle alone | Tests over 600 random games for each puzzle and each player |
+| Level 1, two players, one wrong choice | Escaped, 960 points |
+| Level 2, two players | Escaped, 1000 points |
+| Level 3, one person, phone size, by touch | Escaped, 1000 points |
+| Final build: level 3 with two players, level 2 alone at phone size by touch | Both escaped, 1000 points each, 59 to 60 frames per second |
+| Neither browser received the other one's clues | Passed on all three levels |
+
 ## Checked on the live site
 
 Version `ecaa216`, on 25 December 2026 after 15:55, with real Chrome windows on one PC:
@@ -133,6 +147,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
 | 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
 | 4b. Voices for the school speakers and the hacker. **Built on 27 December**, and tested with stand-in voices that are not in the repository. The owner has to record the real ones with ElevenLabs | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
+| 4c. The puzzles as one attack. **Built on 27 December**, because the owner found the old ones vague and not about security. The owner has not played it yet, and it is not live | 2 January | The owner finds them clear, and it is live |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
@@ -166,6 +181,7 @@ How to work on them:
 - How the sounds are to listen to. Tests only prove that they play.
 - More than a few games at the same time.
 - The new school on a real phone, and on any other computer.
+- Whether real people understand the new puzzles without help.
 - Level 3 with two real people. It went live a day after the owner's game with a friend,
   and the browser tests never fall for the hacker.
 - Whether levels 1 and 2 are fun for people who do not know the game. The owner found
@@ -195,6 +211,8 @@ Ask on the AppStorm Discord. Nothing here has been confirmed.
 | The puzzles are never trivia | One player could look up the answer |
 | `flutter_scene` for 3D, not a flat map | It runs smoothly in a browser. The logic does not depend on it, so a flat map stays possible |
 | Everything drawn and played from code, no asset files but two voices | Small download, and no questions about who owns it |
+| One attack, with an alert in every room | The owner found the puzzles vague and not related to cybersecurity (27 December) |
+| No quiz questions such as "What is phishing?" | One player could answer them alone |
 | Recorded voices, not made during a game | Nothing to pay for, wait for or fail while the judges play. The organisers give a bonus for creative use of partner tools (27 December) |
 | The name of a room is said once | The owner's idea. Every time would get in the way of the players talking |
 | Rooms in memory, one server | Simple, and enough for the judging. A deploy ends the games being played |

@@ -1,7 +1,8 @@
 # Campus Evac 2.0
 
-A two-player co-op escape game about responding to a security incident. A
-hacker has locked a school down and smoke is spreading through its corridors.
+A two-player co-op escape game about stopping a cyberattack. Somebody at school
+clicked a fake email. Now a hacker has locked the school down, and smoke is
+spreading through its corridors. Every room is the next step of that one attack.
 
 - The **evacuee** is inside, in first person. They find things, read screens and
   work the switches.
@@ -18,12 +19,12 @@ the 3D view, and [Serverpod](https://serverpod.dev) for the live game server.
 | Room | The evacuee has | The warden has | Together they |
 | --- | --- | --- | --- |
 | Main Hall (tutorial, no clock) | An access card | The records of trusted cards | Scan and authorize the card |
-| Library | Three messages | The trusted mail domains | Quarantine the fake message |
-| Computer Lab | Four computers and what each is doing | How much traffic each one sends | Cut off the compromised computer |
-| Cafeteria | Walking times between places, and the badge list | Where and when each badge was seen | Revoke the copied badge |
-| Server Room, level 2 | Backup drives with their times | When the attack began | Restore the newest clean backup |
-| Staff Room, level 2 | What each job needs | What each account may use | Remove access that nobody needs |
-| Broadcast Room, level 2 | Announcements and their call-back numbers | The staff list with the real numbers | Play the genuine one |
+| Library | Urgent emails, and where each button really leads | The websites the school really uses | Stop the phishing email |
+| Computer Lab | Four computers and what is open on each | How much each one sends, and where to | Cut off the one that steals files |
+| Cafeteria | Who is in which room | Where each account is signed in | Reset the stolen password |
+| Server Room, level 2 | Backup drives with their times | When the ransomware started | Bring the files back from a clean backup |
+| Staff Room, level 2 | What each job needs | The rights of each account | Take away the right the hacker added |
+| Broadcast Room, level 2 | Callers, their numbers and what they want | The staff list with the real numbers | Put the one real caller through |
 | Main Hall, again | The front door release | The final approval | Open the front doors and get out |
 | Gym, level 3 | A scanner with four networks of one name | Which code belongs where | Block the fake network |
 | Field gate, level 3 | Four digits | A place to type them | Open the gate that the hacker locked |
@@ -47,7 +48,7 @@ does nothing. The players talk to each other, in one of two ways.
   quickest.
 - **With messages in the game**, for a team without a call. T or the Talk button
   opens them. What is on a player's own screen is ready to send with one press,
-  such as `Message 2 is from it@campus.test`, and anything else can be typed.
+  such as `Email 2 leads to oakridge-web.test`, and anything else can be typed.
   They work from the lobby on, so a team can try them before the clock runs.
 
 To get a partner in, press *Copy link* (*Send link* on a phone) in the lobby. The

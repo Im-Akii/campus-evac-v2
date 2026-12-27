@@ -1,7 +1,7 @@
 # Architecture
 
 How the game works inside, and which file decides what. Checked against the code
-on 25 December 2026. If this file and the code disagree, the
+on 27 December 2026. If this file and the code disagree, the
 code is right: fix this file in the same commit.
 
 ## The packages
@@ -87,6 +87,7 @@ did anything. There can be 300 rooms at once.
 | The power zones | `campus_evac_shared/lib/src/power.dart` |
 | Things the evacuee can use, and the cameras | `campus_evac_shared/lib/src/devices.dart` |
 | Levels: what they open, time, smoke, decoys, hints | `campus_evac_shared/lib/src/level.dart` |
+| What the hacker does in each place, in one line for both players | `campus_evac_shared/lib/src/alerts.dart` |
 | Smoke and air | `campus_evac_shared/lib/src/smoke.dart` |
 | Walking and bumping into things | `campus_evac_shared/lib/src/movement.dart` |
 | The score and grades | `campus_evac_shared/lib/src/score.dart` |
