@@ -1,7 +1,7 @@
 # Build plan
 
 What is done, what is left, and what was decided. Last updated on 27 December
-2026. The live game is `ecaa216`, with all three levels but without the new puzzles. Update it when something here changes, in the
+2026. The live game is `0b54dd5`, with the puzzles as one attack. Update it when something here changes, in the
 same commit.
 
 Only write **done** for something that was seen working, and say how it was
@@ -40,8 +40,8 @@ being in it is required. Solo and team entries are both allowed.
 
 | | |
 | --- | --- |
-| Live | https://campus-evac.serverpod.space, version `ecaa216`: the school with all three levels, deployed on 25 December at 15:55 |
-| Main branch | `main`. It has the puzzles as one attack and the voices as well, which are not live yet |
+| Live | https://campus-evac.serverpod.space, version `0b54dd5`: three levels, and the puzzles as one attack. Deployed on 27 December at 21:11. The voices are built in but silent, because there are no recordings yet |
+| Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
 
 ## Done
@@ -114,20 +114,20 @@ On 27 December 2026, on the same laptop, against a server on the same PC:
 
 ## Checked on the live site
 
-Version `ecaa216`, on 25 December 2026 after 15:55, with real Chrome windows on one PC:
+Version `0b54dd5`, on 27 December 2026 after 21:11, with real Chrome windows on one PC:
 
 | Check | Result |
 | --- | --- |
 | The site sends the files that were built and tested | Yes, both versions of the app compared by checksum |
-| Level 3 with two players | Escaped, 1000 points in 152 s, 47 to 59 frames per second with two windows on the same PC |
-| Level 2 with two players | Escaped, 1000 points in 169 s, 50 to 59 frames per second |
-| Neither browser received the other one's clues | Passed on both levels |
-| Level 1 by one person at phone size, by touch | Three games. Two escaped with 1000 points, 50 to 60 frames per second. One stopped at the front doors, see below |
+| Level 1 by one person at phone size, by touch | Escaped, 1000 points in 98 s, 60 frames per second |
+| Level 2 with two players | Escaped, 1000 points in 150 s, 45 to 57 frames per second with two windows on the same PC |
+| Level 3 with two players | Escaped, 1000 points in 145 s, 59 to 60 frames per second |
+| Neither browser received the other one's clues | Passed on levels 2 and 3, which two browsers played |
 | Dropping out and coming back | Passed |
-| Link, messages and thumbs | Passed |
+| Messages, mouse and keyboard | Passed |
 | Errors in the server's log | None |
 
-In one phone game the evacuee's request at the front doors never took effect, and the
+On the version before, on 25 December, the evacuee's request at the front doors never took effect in one phone game, and the
 test gave up after 8 seconds. The cause was not found. It did not happen in the next two
 games, nor in 27 presses in a row that were counted in the library. The button stays on
 the screen until the request has arrived, so a player would press it again.
@@ -147,7 +147,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
 | 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
 | 4b. Voices for the school speakers and the hacker. **Built on 27 December**, and tested with stand-in voices that are not in the repository. The owner has to record the real ones with ElevenLabs | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
-| 4c. The puzzles as one attack. **Built on 27 December**, because the owner found the old ones vague and not about security. The owner has not played it yet, and it is not live | 2 January | The owner finds them clear, and it is live |
+| 4c. The puzzles as one attack. **Done on 27 December**, and live, because the owner found the old ones vague and not about security. The owner played the new ones and finds them better, and to be solved by thinking | 2 January | The owner finds them clear, and it is live |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
