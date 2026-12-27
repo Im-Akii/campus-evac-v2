@@ -343,25 +343,22 @@ void main() {
       'chosen',
       'emails',
       'senderName',
-      'senderAddress',
       'subject',
-      'preview',
+      'button',
+      'link',
       'computers',
       'activity',
-      'badges',
-      'holder',
+      'people',
+      'place',
       'job',
-      'routes',
-      'from',
-      'to',
-      'seconds',
+      'logins',
       'drives',
       'made',
       'isComplete',
       'duties',
       'person',
       'needs',
-      'announcements',
+      'calls',
       'phone',
       'networks',
       'name',
@@ -374,14 +371,12 @@ void main() {
       'targets',
       'cards',
       'issuedTo',
-      'trustedDomains',
+      'realSites',
       'traffic',
       'megabytes',
-      'sightings',
-      'badge',
+      'sendsTo',
+      'signIns',
       'place',
-      'time',
-      'second',
       'attackBegan',
       'accounts',
       'person',
@@ -490,8 +485,8 @@ void main() {
           expect(team.mission, id);
           final secrets = [
             ...team.targets,
-            ...?team.desk.warden!.trustedDomains,
-            ...?team.desk.warden!.sightings?.map((event) => event.place),
+            ...?team.desk.warden!.realSites,
+            ...?team.desk.warden!.signIns?.map((row) => row.place),
           ];
           for (final step in ['investigate', 'authorize']) {
             for (var asked = 0; asked < 2; asked++) {
@@ -538,7 +533,7 @@ void main() {
 
     test('only work on devices of the room being worked on', () {
       final team = Team.at(RoomId.lab);
-      for (final id in ['Mail terminal', 'Badge terminal', 'Nowhere', null]) {
+      for (final id in ['Mail terminal', 'Account terminal', 'Nowhere', null]) {
         expect(team.act(Team.warden, InputType.mark, id), isFalse);
       }
       expect(team.inside.marks, isEmpty);

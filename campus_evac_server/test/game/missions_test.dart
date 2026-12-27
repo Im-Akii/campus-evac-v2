@@ -40,22 +40,9 @@ double successOf(
   return right / games;
 }
 
-String domainOf(EmailClue email) => email.senderAddress.split('@').last;
-
-/// Seconds between the two times each badge was seen, and where.
-Map<String, ({int gap, String from, String to})> trips(WardenPanel warden) {
-  final seen = <String, List<BadgeSighting>>{};
-  for (final event in warden.sightings!) {
-    seen.putIfAbsent(event.badge, () => []).add(event);
-  }
-  return seen.map(
-    (badge, events) => MapEntry(badge, (
-      gap: events[1].second - events[0].second,
-      from: events[0].place,
-      to: events[1].place,
-    )),
-  );
-}
+/// Where the board says that somebody is.
+String placeOf(EvacueePanel evacuee, String person) =>
+    evacuee.people!.singleWhere((row) => row.person == person).place;
 
 void main() {
   for (final level in Level.values) {
@@ -78,17 +65,17 @@ void main() {
         }
       }
 
-      test('find exactly one fake message', () {
+      test('find exactly one email that is a trap', () {
         solves(
           RoomId.library,
           (evacuee, warden) => [
             for (final email in evacuee.emails!)
-              if (!warden.trustedDomains!.contains(domainOf(email))) email.id,
+              if (!warden.realSites!.contains(email.link)) email.id,
           ],
         );
       });
 
-      test('find exactly one compromised computer', () {
+      test('find exactly one computer that steals files', () {
         solves(
           RoomId.lab,
           (evacuee, warden) => [
@@ -102,21 +89,14 @@ void main() {
         );
       });
 
-      test('find exactly one copied badge', () {
-        solves(RoomId.cafeteria, (evacuee, warden) {
-          final impossible = <String>[];
-          trips(warden).forEach((badge, trip) {
-            // Two scans at one door need no walk at all.
-            if (trip.from == trip.to) return;
-            final route = evacuee.routes!.singleWhere(
-              (r) => {r.from, r.to}.containsAll([trip.from, trip.to]),
-            );
-            // Never a close call, so nobody has to argue about a second.
-            expect((trip.gap - route.seconds).abs(), greaterThanOrEqualTo(5));
-            if (trip.gap < route.seconds) impossible.add(badge);
-          });
-          return impossible;
-        });
+      test('find exactly one stolen password', () {
+        solves(
+          RoomId.cafeteria,
+          (evacuee, warden) => [
+            for (final row in warden.signIns!)
+              if (placeOf(evacuee, row.person) != row.place) row.person,
+          ],
+        );
       });
     });
   }
@@ -163,18 +143,17 @@ void main() {
         }
       });
 
-      test('find the one genuine announcement', () {
+      test('find the one real caller', () {
         for (var seed = 0; seed < games; seed++) {
-          final mission = AnnouncementMission(Random(seed), decoys: decoys);
+          final mission = CallerMission(Random(seed), decoys: decoys);
           final (evacuee, warden) = evidence(mission);
-          bool matches(AnnouncementClue item, {bool? onDuty}) =>
-              warden.contacts!.any(
-                (row) =>
-                    row.person == item.person &&
-                    row.phone == item.phone &&
-                    (onDuty == null || row.isOnDuty == onDuty),
-              );
-          final all = evacuee.announcements!;
+          bool matches(CallClue item, {bool? onDuty}) => warden.contacts!.any(
+            (row) =>
+                row.person == item.person &&
+                row.phone == item.phone &&
+                (onDuty == null || row.isOnDuty == onDuty),
+          );
+          final all = evacuee.calls!;
           expect(
             [
               for (final item in all)
@@ -288,11 +267,11 @@ void main() {
       );
     });
 
-    test('from the announcements, or from the staff list', () {
+    test('from the calls, or from the staff list', () {
       for (final pick in [0, 3]) {
         expectGuess(
           RoomId.broadcast,
-          (evacuee, _) => evacuee.announcements![pick].id,
+          (evacuee, _) => evacuee.calls![pick].id,
           among: 4,
         );
       }
@@ -309,15 +288,12 @@ void main() {
       final tricks = <String, String Function(List<EmailClue>)>{
         'first': (e) => e.first.id,
         'last': (e) => e.last.id,
-        'shortest domain': (e) => e
-            .reduce((a, b) => domainOf(a).length <= domainOf(b).length ? a : b)
-            .id,
-        'longest domain': (e) => e
-            .reduce((a, b) => domainOf(a).length >= domainOf(b).length ? a : b)
-            .id,
-        'first in the alphabet': (e) => e
-            .reduce((a, b) => domainOf(a).compareTo(domainOf(b)) < 0 ? a : b)
-            .id,
+        'shortest website': (e) =>
+            e.reduce((a, b) => a.link.length <= b.link.length ? a : b).id,
+        'longest website': (e) =>
+            e.reduce((a, b) => a.link.length >= b.link.length ? a : b).id,
+        'first in the alphabet': (e) =>
+            e.reduce((a, b) => a.link.compareTo(b.link) < 0 ? a : b).id,
         'the help desk': (e) => e
             .firstWhere(
               (m) => m.senderName == 'IT Help Desk',
@@ -334,10 +310,10 @@ void main() {
       });
     });
 
-    test('no sender looks different from the others', () {
+    test('no website looks different from the others', () {
       for (var seed = 0; seed < games; seed++) {
         final (evacuee, _) = evidence(PhishingMission(Random(seed)));
-        final domains = evacuee.emails!.map(domainOf).toList();
+        final domains = [for (final email in evacuee.emails!) email.link];
         expect(domains.toSet().length, domains.length);
         expect(domains.map((d) => d.split('-').first).toSet().length, 1);
         expect(domains.every((d) => d.endsWith('.test')), isTrue);
@@ -369,28 +345,57 @@ void main() {
       expect(rate, closeTo(1 / 2, 0.08));
     });
 
-    test('at the badge terminal', () {
-      for (final (name, pick) in <(String, String Function(List<BadgeClue>))>[
-        ('first', (b) => b.first.id),
-        ('last', (b) => b.last.id),
-      ]) {
-        final rate = successOf(
-          RoomId.cafeteria,
-          (evacuee, _) => pick(evacuee.badges!),
+    test('from who is where, and which accounts there are', () {
+      for (final decoys in [0, 1, 2]) {
+        final accounts = 3 + decoys;
+        for (final (name, pick) in <(String, String Function(EvacueePanel))>[
+          ('first', (panel) => panel.logins!.first),
+          ('last', (panel) => panel.logins!.last),
+          (
+            'first on the board',
+            (panel) => panel.people!
+                .firstWhere((row) => panel.logins!.contains(row.person))
+                .person,
+          ),
+        ]) {
+          final rate = successOf(
+            RoomId.cafeteria,
+            (evacuee, _) => pick(evacuee),
+            decoys: decoys,
+          );
+          expect(rate, closeTo(1 / accounts, 0.07), reason: '$name, $decoys');
+        }
+      }
+    });
+
+    test('everybody on the board is in a room of their own', () {
+      for (var seed = 0; seed < games; seed++) {
+        final (evacuee, warden) = evidence(
+          PasswordMission(Random(seed), decoys: 2),
         );
-        expect(rate, closeTo(1 / 3, 0.07), reason: name);
+        final places = {for (final row in evacuee.people!) row.place};
+        expect(places.length, evacuee.people!.length);
+        // One more person than accounts, and that is where the hacker sits.
+        expect(evacuee.people!.length, evacuee.logins!.length + 1);
+        final used = {for (final row in warden.signIns!) row.place};
+        expect(used.length, warden.signIns!.length);
+        expect(places.containsAll(used), isTrue);
+        // Rooms of the map would look empty when the evacuee walks through.
+        for (final room in RoomId.values) {
+          expect(places, isNot(contains(room.label)));
+        }
       }
     });
   });
 
   group('the warden alone cannot do better than a guess', () {
-    test('from the trusted domains, which name no message', () {
+    test('from the real websites, which name no email', () {
       for (var seed = 0; seed < games; seed++) {
         final (evacuee, warden) = evidence(PhishingMission(Random(seed)));
-        final used = evacuee.emails!.map(domainOf).toSet();
-        // One more trusted domain than was used, so counting tells nothing.
-        expect(warden.trustedDomains!.toSet().difference(used).length, 1);
-        expect(warden.trustedDomains!.length, evacuee.emails!.length);
+        final used = {for (final email in evacuee.emails!) email.link};
+        // One more website than was used, so counting tells nothing.
+        expect(warden.realSites!.toSet().difference(used).length, 1);
+        expect(warden.realSites!.length, evacuee.emails!.length);
       }
       expect(
         successOf(RoomId.library, (_, warden) => warden.targets.first),
@@ -409,6 +414,18 @@ void main() {
             warden.traffic!.where((row) => row.megabytes > 40).length,
             busyCount,
           );
+          // All of the busy ones send to somewhere outside.
+          final outside = {
+            for (final row in warden.traffic!)
+              if (row.sendsTo != 'the school server') row.sendsTo,
+          };
+          expect(outside.length, busyCount);
+          for (final address in outside) {
+            expect(
+              address,
+              matches(r'^(192\.0\.2|198\.51\.100|203\.0\.113)\.\d+$'),
+            );
+          }
         }
         final rate = successOf(
           RoomId.lab,
@@ -421,14 +438,13 @@ void main() {
       }
     });
 
-    test('from the gaps, whether short, middling or long', () {
-      for (var rank = 0; rank < 3; rank++) {
-        final rate = successOf(RoomId.cafeteria, (_, warden) {
-          final byGap = trips(warden).entries.toList()
-            ..sort((a, b) => a.value.gap.compareTo(b.value.gap));
-          return byGap[rank].key;
-        });
-        expect(rate, closeTo(1 / 3, 0.07), reason: 'rank $rank');
+    test('from the sign-ins, which are all in different rooms', () {
+      for (var pick = 0; pick < 3; pick++) {
+        final rate = successOf(
+          RoomId.cafeteria,
+          (_, warden) => warden.signIns![pick].person,
+        );
+        expect(rate, closeTo(1 / 3, 0.07), reason: 'row $pick');
       }
     });
   });
@@ -448,15 +464,16 @@ void main() {
     }
   });
 
-  test('two uses of one badge fall in the same minute', () {
-    for (var seed = 0; seed < games; seed++) {
-      final (_, warden) = evidence(BadgeMission(Random(seed), decoys: 2));
-      final minutes = <String, Set<int>>{};
-      for (final event in warden.sightings!) {
-        minutes.putIfAbsent(event.badge, () => {}).add(event.second ~/ 60);
-        expect(event.time, matches(r'^\d\d:\d\d:\d\d$'));
+  test('every incident is a step of the attack, with a lesson', () {
+    for (final room in [...incidents, RoomId.gym]) {
+      final mission = Mission.of(room, Random(3), decoys: 1);
+      expect(alertIn(room), isNotNull);
+      expect(Mission.incidentIn(room), isNotNull);
+      expect(mission.success.text, contains('In real life, '));
+      // The players read the alert before they solve anything.
+      for (final target in mission.targets) {
+        expect(alertIn(room), isNot(contains(target)));
       }
-      expect(minutes.values.every((m) => m.length == 1), isTrue);
     }
   });
 
