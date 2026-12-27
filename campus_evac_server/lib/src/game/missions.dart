@@ -807,14 +807,16 @@ class PrivilegeMission extends Mission {
     'T. Vale',
   ];
 
+  /// Teams that could need any mix of rights. With a job such as a nurse, the
+  /// rights would have to fit, and the warden could guess from them.
   static const _jobs = [
-    'Librarian',
-    'Cook',
-    'Caretaker',
-    'Exams officer',
-    'Sports coach',
-    'School nurse',
-    'Office clerk',
+    'Front office',
+    'Back office',
+    'Day team',
+    'Night team',
+    'Events team',
+    'Support team',
+    'Site team',
   ];
 
   static const _areas = [
