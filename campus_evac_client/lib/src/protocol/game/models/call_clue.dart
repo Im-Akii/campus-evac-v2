@@ -12,25 +12,25 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-/// An announcement that waits to go out, as the evacuee sees it.
-abstract class AnnouncementClue
+/// Somebody who is on the phone, as the evacuee sees it.
+abstract class CallClue
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
-  AnnouncementClue._({
+  CallClue._({
     required this.id,
     required this.person,
     required this.phone,
     required this.text,
   });
 
-  factory AnnouncementClue({
+  factory CallClue({
     required String id,
     required String person,
     required String phone,
     required String text,
-  }) = _AnnouncementClueImpl;
+  }) = _CallClueImpl;
 
-  factory AnnouncementClue.fromJson(Map<String, dynamic> jsonSerialization) {
-    return AnnouncementClue(
+  factory CallClue.fromJson(Map<String, dynamic> jsonSerialization) {
+    return CallClue(
       id: jsonSerialization['id'] as String,
       person: jsonSerialization['person'] as String,
       phone: jsonSerialization['phone'] as String,
@@ -40,18 +40,19 @@ abstract class AnnouncementClue
 
   String id;
 
-  /// Who is said to have sent it.
+  /// Who they say they are.
   String person;
 
-  /// The number it gives for calling back.
+  /// The number they call from.
   String phone;
 
+  /// What they want.
   String text;
 
-  /// Returns a shallow copy of this [AnnouncementClue]
+  /// Returns a shallow copy of this [CallClue]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
-  AnnouncementClue copyWith({
+  CallClue copyWith({
     String? id,
     String? person,
     String? phone,
@@ -60,7 +61,7 @@ abstract class AnnouncementClue
   @override
   Map<String, dynamic> toJson() {
     return {
-      '__className__': 'AnnouncementClue',
+      '__className__': 'CallClue',
       'id': id,
       'person': person,
       'phone': phone,
@@ -71,7 +72,7 @@ abstract class AnnouncementClue
   @override
   Map<String, dynamic> toJsonForProtocol() {
     return {
-      '__className__': 'AnnouncementClue',
+      '__className__': 'CallClue',
       'id': id,
       'person': person,
       'phone': phone,
@@ -85,8 +86,8 @@ abstract class AnnouncementClue
   }
 }
 
-class _AnnouncementClueImpl extends AnnouncementClue {
-  _AnnouncementClueImpl({
+class _CallClueImpl extends CallClue {
+  _CallClueImpl({
     required String id,
     required String person,
     required String phone,
@@ -98,17 +99,17 @@ class _AnnouncementClueImpl extends AnnouncementClue {
          text: text,
        );
 
-  /// Returns a shallow copy of this [AnnouncementClue]
+  /// Returns a shallow copy of this [CallClue]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
   @override
-  AnnouncementClue copyWith({
+  CallClue copyWith({
     String? id,
     String? person,
     String? phone,
     String? text,
   }) {
-    return AnnouncementClue(
+    return CallClue(
       id: id ?? this.id,
       person: person ?? this.person,
       phone: phone ?? this.phone,

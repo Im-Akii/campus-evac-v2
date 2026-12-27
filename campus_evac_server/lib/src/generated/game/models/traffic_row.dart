@@ -18,17 +18,20 @@ abstract class TrafficRow
   TrafficRow._({
     required this.id,
     required this.megabytes,
+    required this.sendsTo,
   });
 
   factory TrafficRow({
     required String id,
     required int megabytes,
+    required String sendsTo,
   }) = _TrafficRowImpl;
 
   factory TrafficRow.fromJson(Map<String, dynamic> jsonSerialization) {
     return TrafficRow(
       id: jsonSerialization['id'] as String,
       megabytes: jsonSerialization['megabytes'] as int,
+      sendsTo: jsonSerialization['sendsTo'] as String,
     );
   }
 
@@ -37,12 +40,16 @@ abstract class TrafficRow
   /// Sent per second.
   int megabytes;
 
+  /// Where it goes: the school's own server, or an address outside.
+  String sendsTo;
+
   /// Returns a shallow copy of this [TrafficRow]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   TrafficRow copyWith({
     String? id,
     int? megabytes,
+    String? sendsTo,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -50,6 +57,7 @@ abstract class TrafficRow
       '__className__': 'TrafficRow',
       'id': id,
       'megabytes': megabytes,
+      'sendsTo': sendsTo,
     };
   }
 
@@ -59,6 +67,7 @@ abstract class TrafficRow
       '__className__': 'TrafficRow',
       'id': id,
       'megabytes': megabytes,
+      'sendsTo': sendsTo,
     };
   }
 
@@ -72,9 +81,11 @@ class _TrafficRowImpl extends TrafficRow {
   _TrafficRowImpl({
     required String id,
     required int megabytes,
+    required String sendsTo,
   }) : super._(
          id: id,
          megabytes: megabytes,
+         sendsTo: sendsTo,
        );
 
   /// Returns a shallow copy of this [TrafficRow]
@@ -84,10 +95,12 @@ class _TrafficRowImpl extends TrafficRow {
   TrafficRow copyWith({
     String? id,
     int? megabytes,
+    String? sendsTo,
   }) {
     return TrafficRow(
       id: id ?? this.id,
       megabytes: megabytes ?? this.megabytes,
+      sendsTo: sendsTo ?? this.sendsTo,
     );
   }
 }

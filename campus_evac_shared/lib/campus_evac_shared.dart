@@ -5,6 +5,7 @@
 /// app, so anything in it can be read by a player.
 library;
 
+export 'src/alerts.dart';
 export 'src/devices.dart';
 
 export 'src/layout.dart';

@@ -5,8 +5,12 @@ enum DeviceKind {
   cardReader,
   mailTerminal,
   computer,
-  directory,
-  badgeTerminal,
+
+  /// Who is in which room, on the wall of the cafeteria.
+  peopleBoard,
+
+  /// Resets the password of an account.
+  accountTerminal,
   gateRelease,
 
   /// The backup drives in the server room.
@@ -14,13 +18,15 @@ enum DeviceKind {
 
   /// Who has which job, in the staff room.
   dutyBoard,
-  broadcastConsole,
+
+  /// The phone lines in the broadcast room.
+  callConsole,
   wifiScanner,
 
   /// On the gate to the sports field, where the hacker locks it again.
   gatePanel,
 
-  /// At the main gate, where the team names the stolen account.
+  /// At the main gate, where the team locks the stolen account.
   gateTerminal,
 }
 
@@ -53,7 +59,7 @@ class Device {
   /// How close the evacuee must be to use it. Big boards can be read from
   /// further away.
   double get reach =>
-      kind == DeviceKind.directory || kind == DeviceKind.dutyBoard
+      kind == DeviceKind.peopleBoard || kind == DeviceKind.dutyBoard
       ? deviceReach + 0.7
       : deviceReach;
 
@@ -104,16 +110,16 @@ const List<Device> devices = [
   Device('PC-03', DeviceKind.computer, RoomId.lab, -5, 1.15, -8.2),
   Device('PC-04', DeviceKind.computer, RoomId.lab, 3, 1.15, -8.2),
   Device(
-    'Campus directory',
-    DeviceKind.directory,
+    'People board',
+    DeviceKind.peopleBoard,
     RoomId.cafeteria,
     14,
     1.6,
     -9.8,
   ),
   Device(
-    'Badge terminal',
-    DeviceKind.badgeTerminal,
+    'Account terminal',
+    DeviceKind.accountTerminal,
     RoomId.cafeteria,
     6.6,
     1.4,
@@ -129,8 +135,8 @@ const List<Device> devices = [
   ),
   Device('Duty board', DeviceKind.dutyBoard, RoomId.staffRoom, -18, 1.6, -9.8),
   Device(
-    'Broadcast console',
-    DeviceKind.broadcastConsole,
+    'Call console',
+    DeviceKind.callConsole,
     RoomId.broadcast,
     0.6,
     1.15,

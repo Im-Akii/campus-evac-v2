@@ -1,0 +1,10 @@
+### Somebody who is on the phone, as the evacuee sees it.
+class: CallClue
+fields:
+  id: String
+  ### Who they say they are.
+  person: String
+  ### The number they call from.
+  phone: String
+  ### What they want.
+  text: String

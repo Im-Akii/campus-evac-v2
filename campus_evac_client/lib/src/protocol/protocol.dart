@@ -15,9 +15,7 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'game/models/access_card.dart' as _iirho818;
 import 'game/models/access_point.dart' as _igjgia3g;
 import 'game/models/account_row.dart' as _inzhj6mh;
-import 'game/models/announcement_clue.dart' as _ihg6j5xs;
-import 'game/models/badge_clue.dart' as _im4thxnc;
-import 'game/models/badge_sighting.dart' as _iikff0c4;
+import 'game/models/call_clue.dart' as _iby67576;
 import 'game/models/chat_message.dart' as _ic0a6nkv;
 import 'game/models/computer_clue.dart' as _ionmvqkc;
 import 'game/models/drive_clue.dart' as _isg6xis8;
@@ -33,20 +31,19 @@ import 'game/models/input_type.dart' as _iu31mge8;
 import 'game/models/mission_step.dart' as _id4tygpj;
 import 'game/models/network_clue.dart' as _ip1fv37o;
 import 'game/models/notice.dart' as _i64d2hor;
+import 'game/models/person_place.dart' as _i3mduagn;
 import 'game/models/player_input.dart' as _i2lawo63;
 import 'game/models/player_role.dart' as _izprdf8z;
-import 'game/models/route_time.dart' as _ivymw80h;
 import 'game/models/score_part.dart' as _iu3rntme;
 import 'game/models/seat_ticket.dart' as _im9dtru2;
+import 'game/models/sign_in.dart' as _izhu3k36;
 import 'game/models/staff_contact.dart' as _iiopg6sw;
 import 'game/models/traffic_row.dart' as _ileok0r1;
 import 'game/models/warden_panel.dart' as _ii36jw3w;
 export 'game/models/access_card.dart';
 export 'game/models/access_point.dart';
 export 'game/models/account_row.dart';
-export 'game/models/announcement_clue.dart';
-export 'game/models/badge_clue.dart';
-export 'game/models/badge_sighting.dart';
+export 'game/models/call_clue.dart';
 export 'game/models/chat_message.dart';
 export 'game/models/computer_clue.dart';
 export 'game/models/drive_clue.dart';
@@ -62,11 +59,12 @@ export 'game/models/input_type.dart';
 export 'game/models/mission_step.dart';
 export 'game/models/network_clue.dart';
 export 'game/models/notice.dart';
+export 'game/models/person_place.dart';
 export 'game/models/player_input.dart';
 export 'game/models/player_role.dart';
-export 'game/models/route_time.dart';
 export 'game/models/score_part.dart';
 export 'game/models/seat_ticket.dart';
+export 'game/models/sign_in.dart';
 export 'game/models/staff_contact.dart';
 export 'game/models/traffic_row.dart';
 export 'game/models/warden_panel.dart';
@@ -88,9 +86,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iirho818.AccessCard>,
           _isc.getType<_igjgia3g.AccessPoint>,
           _isc.getType<_inzhj6mh.AccountRow>,
-          _isc.getType<_ihg6j5xs.AnnouncementClue>,
-          _isc.getType<_im4thxnc.BadgeClue>,
-          _isc.getType<_iikff0c4.BadgeSighting>,
+          _isc.getType<_iby67576.CallClue>,
           _isc.getType<_ic0a6nkv.ChatMessage>,
           _isc.getType<_ionmvqkc.ComputerClue>,
           _isc.getType<_isg6xis8.DriveClue>,
@@ -106,20 +102,19 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_id4tygpj.MissionStep>,
           _isc.getType<_ip1fv37o.NetworkClue>,
           _isc.getType<_i64d2hor.Notice>,
+          _isc.getType<_i3mduagn.PersonPlace>,
           _isc.getType<_i2lawo63.PlayerInput>,
           _isc.getType<_izprdf8z.PlayerRole>,
-          _isc.getType<_ivymw80h.RouteTime>,
           _isc.getType<_iu3rntme.ScorePart>,
           _isc.getType<_im9dtru2.SeatTicket>,
+          _isc.getType<_izhu3k36.SignIn>,
           _isc.getType<_iiopg6sw.StaffContact>,
           _isc.getType<_ileok0r1.TrafficRow>,
           _isc.getType<_ii36jw3w.WardenPanel>,
           _isc.getType<_iirho818.AccessCard?>,
           _isc.getType<_igjgia3g.AccessPoint?>,
           _isc.getType<_inzhj6mh.AccountRow?>,
-          _isc.getType<_ihg6j5xs.AnnouncementClue?>,
-          _isc.getType<_im4thxnc.BadgeClue?>,
-          _isc.getType<_iikff0c4.BadgeSighting?>,
+          _isc.getType<_iby67576.CallClue?>,
           _isc.getType<_ic0a6nkv.ChatMessage?>,
           _isc.getType<_ionmvqkc.ComputerClue?>,
           _isc.getType<_isg6xis8.DriveClue?>,
@@ -135,11 +130,12 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_id4tygpj.MissionStep?>,
           _isc.getType<_ip1fv37o.NetworkClue?>,
           _isc.getType<_i64d2hor.Notice?>,
+          _isc.getType<_i3mduagn.PersonPlace?>,
           _isc.getType<_i2lawo63.PlayerInput?>,
           _isc.getType<_izprdf8z.PlayerRole?>,
-          _isc.getType<_ivymw80h.RouteTime?>,
           _isc.getType<_iu3rntme.ScorePart?>,
           _isc.getType<_im9dtru2.SeatTicket?>,
+          _isc.getType<_izhu3k36.SignIn?>,
           _isc.getType<_iiopg6sw.StaffContact?>,
           _isc.getType<_ileok0r1.TrafficRow?>,
           _isc.getType<_ii36jw3w.WardenPanel?>,
@@ -148,19 +144,17 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_i5m5m0b3.EmailClue>?>,
           _isc.getType<List<_ionmvqkc.ComputerClue>>,
           _isc.getType<List<_ionmvqkc.ComputerClue>?>,
-          _isc.getType<List<_im4thxnc.BadgeClue>>,
-          _isc.getType<List<_im4thxnc.BadgeClue>?>,
-          _isc.getType<List<_ivymw80h.RouteTime>>,
-          _isc.getType<List<_ivymw80h.RouteTime>?>,
+          _isc.getType<List<_i3mduagn.PersonPlace>>,
+          _isc.getType<List<_i3mduagn.PersonPlace>?>,
+          _isc.getType<List<String>?>,
           _isc.getType<List<_isg6xis8.DriveClue>>,
           _isc.getType<List<_isg6xis8.DriveClue>?>,
           _isc.getType<List<_ivvsatdm.DutyRow>>,
           _isc.getType<List<_ivvsatdm.DutyRow>?>,
-          _isc.getType<List<_ihg6j5xs.AnnouncementClue>>,
-          _isc.getType<List<_ihg6j5xs.AnnouncementClue>?>,
+          _isc.getType<List<_iby67576.CallClue>>,
+          _isc.getType<List<_iby67576.CallClue>?>,
           _isc.getType<List<_ip1fv37o.NetworkClue>>,
           _isc.getType<List<_ip1fv37o.NetworkClue>?>,
-          _isc.getType<List<String>?>,
           _isc.getType<List<_iu3rntme.ScorePart>>,
           _isc.getType<List<_i8vri3cs.IncidentResult>>,
           _isc.getType<Map<String, double>>,
@@ -169,8 +163,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_iirho818.AccessCard>?>,
           _isc.getType<List<_ileok0r1.TrafficRow>>,
           _isc.getType<List<_ileok0r1.TrafficRow>?>,
-          _isc.getType<List<_iikff0c4.BadgeSighting>>,
-          _isc.getType<List<_iikff0c4.BadgeSighting>?>,
+          _isc.getType<List<_izhu3k36.SignIn>>,
+          _isc.getType<List<_izhu3k36.SignIn>?>,
           _isc.getType<List<_inzhj6mh.AccountRow>>,
           _isc.getType<List<_inzhj6mh.AccountRow>?>,
           _isc.getType<List<_iiopg6sw.StaffContact>>,
@@ -183,9 +177,7 @@ class Protocol extends _isc.SerializationManager
           'AccessCard',
           'AccessPoint',
           'AccountRow',
-          'AnnouncementClue',
-          'BadgeClue',
-          'BadgeSighting',
+          'CallClue',
           'ChatMessage',
           'ComputerClue',
           'DriveClue',
@@ -201,11 +193,12 @@ class Protocol extends _isc.SerializationManager
           'MissionStep',
           'NetworkClue',
           'Notice',
+          'PersonPlace',
           'PlayerInput',
           'PlayerRole',
-          'RouteTime',
           'ScorePart',
           'SeatTicket',
+          'SignIn',
           'StaffContact',
           'TrafficRow',
           'WardenPanel',
@@ -245,14 +238,8 @@ class Protocol extends _isc.SerializationManager
     if (t == _inzhj6mh.AccountRow) {
       return _inzhj6mh.AccountRow.fromJson(data) as T;
     }
-    if (t == _ihg6j5xs.AnnouncementClue) {
-      return _ihg6j5xs.AnnouncementClue.fromJson(data) as T;
-    }
-    if (t == _im4thxnc.BadgeClue) {
-      return _im4thxnc.BadgeClue.fromJson(data) as T;
-    }
-    if (t == _iikff0c4.BadgeSighting) {
-      return _iikff0c4.BadgeSighting.fromJson(data) as T;
+    if (t == _iby67576.CallClue) {
+      return _iby67576.CallClue.fromJson(data) as T;
     }
     if (t == _ic0a6nkv.ChatMessage) {
       return _ic0a6nkv.ChatMessage.fromJson(data) as T;
@@ -299,20 +286,23 @@ class Protocol extends _isc.SerializationManager
     if (t == _i64d2hor.Notice) {
       return _i64d2hor.Notice.fromJson(data) as T;
     }
+    if (t == _i3mduagn.PersonPlace) {
+      return _i3mduagn.PersonPlace.fromJson(data) as T;
+    }
     if (t == _i2lawo63.PlayerInput) {
       return _i2lawo63.PlayerInput.fromJson(data) as T;
     }
     if (t == _izprdf8z.PlayerRole) {
       return _izprdf8z.PlayerRole.fromJson(data) as T;
     }
-    if (t == _ivymw80h.RouteTime) {
-      return _ivymw80h.RouteTime.fromJson(data) as T;
-    }
     if (t == _iu3rntme.ScorePart) {
       return _iu3rntme.ScorePart.fromJson(data) as T;
     }
     if (t == _im9dtru2.SeatTicket) {
       return _im9dtru2.SeatTicket.fromJson(data) as T;
+    }
+    if (t == _izhu3k36.SignIn) {
+      return _izhu3k36.SignIn.fromJson(data) as T;
     }
     if (t == _iiopg6sw.StaffContact) {
       return _iiopg6sw.StaffContact.fromJson(data) as T;
@@ -332,16 +322,8 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_inzhj6mh.AccountRow?>()) {
       return (data != null ? _inzhj6mh.AccountRow.fromJson(data) : null) as T;
     }
-    if (t == _isc.getType<_ihg6j5xs.AnnouncementClue?>()) {
-      return (data != null ? _ihg6j5xs.AnnouncementClue.fromJson(data) : null)
-          as T;
-    }
-    if (t == _isc.getType<_im4thxnc.BadgeClue?>()) {
-      return (data != null ? _im4thxnc.BadgeClue.fromJson(data) : null) as T;
-    }
-    if (t == _isc.getType<_iikff0c4.BadgeSighting?>()) {
-      return (data != null ? _iikff0c4.BadgeSighting.fromJson(data) : null)
-          as T;
+    if (t == _isc.getType<_iby67576.CallClue?>()) {
+      return (data != null ? _iby67576.CallClue.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_ic0a6nkv.ChatMessage?>()) {
       return (data != null ? _ic0a6nkv.ChatMessage.fromJson(data) : null) as T;
@@ -390,20 +372,23 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_i64d2hor.Notice?>()) {
       return (data != null ? _i64d2hor.Notice.fromJson(data) : null) as T;
     }
+    if (t == _isc.getType<_i3mduagn.PersonPlace?>()) {
+      return (data != null ? _i3mduagn.PersonPlace.fromJson(data) : null) as T;
+    }
     if (t == _isc.getType<_i2lawo63.PlayerInput?>()) {
       return (data != null ? _i2lawo63.PlayerInput.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_izprdf8z.PlayerRole?>()) {
       return (data != null ? _izprdf8z.PlayerRole.fromJson(data) : null) as T;
     }
-    if (t == _isc.getType<_ivymw80h.RouteTime?>()) {
-      return (data != null ? _ivymw80h.RouteTime.fromJson(data) : null) as T;
-    }
     if (t == _isc.getType<_iu3rntme.ScorePart?>()) {
       return (data != null ? _iu3rntme.ScorePart.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_im9dtru2.SeatTicket?>()) {
       return (data != null ? _im9dtru2.SeatTicket.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_izhu3k36.SignIn?>()) {
+      return (data != null ? _izhu3k36.SignIn.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_iiopg6sw.StaffContact?>()) {
       return (data != null ? _iiopg6sw.StaffContact.fromJson(data) : null) as T;
@@ -445,31 +430,23 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
-    if (t == List<_im4thxnc.BadgeClue>) {
+    if (t == List<_i3mduagn.PersonPlace>) {
       return (data as List)
-              .map((e) => deserialize<_im4thxnc.BadgeClue>(e))
+              .map((e) => deserialize<_i3mduagn.PersonPlace>(e))
               .toList()
           as T;
     }
-    if (t == _isc.getType<List<_im4thxnc.BadgeClue>?>()) {
+    if (t == _isc.getType<List<_i3mduagn.PersonPlace>?>()) {
       return (data != null
               ? (data as List)
-                    .map((e) => deserialize<_im4thxnc.BadgeClue>(e))
+                    .map((e) => deserialize<_i3mduagn.PersonPlace>(e))
                     .toList()
               : null)
           as T;
     }
-    if (t == List<_ivymw80h.RouteTime>) {
-      return (data as List)
-              .map((e) => deserialize<_ivymw80h.RouteTime>(e))
-              .toList()
-          as T;
-    }
-    if (t == _isc.getType<List<_ivymw80h.RouteTime>?>()) {
+    if (t == _isc.getType<List<String>?>()) {
       return (data != null
-              ? (data as List)
-                    .map((e) => deserialize<_ivymw80h.RouteTime>(e))
-                    .toList()
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
               : null)
           as T;
     }
@@ -501,16 +478,16 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
-    if (t == List<_ihg6j5xs.AnnouncementClue>) {
+    if (t == List<_iby67576.CallClue>) {
       return (data as List)
-              .map((e) => deserialize<_ihg6j5xs.AnnouncementClue>(e))
+              .map((e) => deserialize<_iby67576.CallClue>(e))
               .toList()
           as T;
     }
-    if (t == _isc.getType<List<_ihg6j5xs.AnnouncementClue>?>()) {
+    if (t == _isc.getType<List<_iby67576.CallClue>?>()) {
       return (data != null
               ? (data as List)
-                    .map((e) => deserialize<_ihg6j5xs.AnnouncementClue>(e))
+                    .map((e) => deserialize<_iby67576.CallClue>(e))
                     .toList()
               : null)
           as T;
@@ -526,12 +503,6 @@ class Protocol extends _isc.SerializationManager
               ? (data as List)
                     .map((e) => deserialize<_ip1fv37o.NetworkClue>(e))
                     .toList()
-              : null)
-          as T;
-    }
-    if (t == _isc.getType<List<String>?>()) {
-      return (data != null
-              ? (data as List).map((e) => deserialize<String>(e)).toList()
               : null)
           as T;
     }
@@ -587,16 +558,16 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
-    if (t == List<_iikff0c4.BadgeSighting>) {
+    if (t == List<_izhu3k36.SignIn>) {
       return (data as List)
-              .map((e) => deserialize<_iikff0c4.BadgeSighting>(e))
+              .map((e) => deserialize<_izhu3k36.SignIn>(e))
               .toList()
           as T;
     }
-    if (t == _isc.getType<List<_iikff0c4.BadgeSighting>?>()) {
+    if (t == _isc.getType<List<_izhu3k36.SignIn>?>()) {
       return (data != null
               ? (data as List)
-                    .map((e) => deserialize<_iikff0c4.BadgeSighting>(e))
+                    .map((e) => deserialize<_izhu3k36.SignIn>(e))
                     .toList()
               : null)
           as T;
@@ -651,9 +622,7 @@ class Protocol extends _isc.SerializationManager
       _iirho818.AccessCard => 'AccessCard',
       _igjgia3g.AccessPoint => 'AccessPoint',
       _inzhj6mh.AccountRow => 'AccountRow',
-      _ihg6j5xs.AnnouncementClue => 'AnnouncementClue',
-      _im4thxnc.BadgeClue => 'BadgeClue',
-      _iikff0c4.BadgeSighting => 'BadgeSighting',
+      _iby67576.CallClue => 'CallClue',
       _ic0a6nkv.ChatMessage => 'ChatMessage',
       _ionmvqkc.ComputerClue => 'ComputerClue',
       _isg6xis8.DriveClue => 'DriveClue',
@@ -669,11 +638,12 @@ class Protocol extends _isc.SerializationManager
       _id4tygpj.MissionStep => 'MissionStep',
       _ip1fv37o.NetworkClue => 'NetworkClue',
       _i64d2hor.Notice => 'Notice',
+      _i3mduagn.PersonPlace => 'PersonPlace',
       _i2lawo63.PlayerInput => 'PlayerInput',
       _izprdf8z.PlayerRole => 'PlayerRole',
-      _ivymw80h.RouteTime => 'RouteTime',
       _iu3rntme.ScorePart => 'ScorePart',
       _im9dtru2.SeatTicket => 'SeatTicket',
+      _izhu3k36.SignIn => 'SignIn',
       _iiopg6sw.StaffContact => 'StaffContact',
       _ileok0r1.TrafficRow => 'TrafficRow',
       _ii36jw3w.WardenPanel => 'WardenPanel',
@@ -697,12 +667,8 @@ class Protocol extends _isc.SerializationManager
         return 'AccessPoint';
       case _inzhj6mh.AccountRow():
         return 'AccountRow';
-      case _ihg6j5xs.AnnouncementClue():
-        return 'AnnouncementClue';
-      case _im4thxnc.BadgeClue():
-        return 'BadgeClue';
-      case _iikff0c4.BadgeSighting():
-        return 'BadgeSighting';
+      case _iby67576.CallClue():
+        return 'CallClue';
       case _ic0a6nkv.ChatMessage():
         return 'ChatMessage';
       case _ionmvqkc.ComputerClue():
@@ -733,16 +699,18 @@ class Protocol extends _isc.SerializationManager
         return 'NetworkClue';
       case _i64d2hor.Notice():
         return 'Notice';
+      case _i3mduagn.PersonPlace():
+        return 'PersonPlace';
       case _i2lawo63.PlayerInput():
         return 'PlayerInput';
       case _izprdf8z.PlayerRole():
         return 'PlayerRole';
-      case _ivymw80h.RouteTime():
-        return 'RouteTime';
       case _iu3rntme.ScorePart():
         return 'ScorePart';
       case _im9dtru2.SeatTicket():
         return 'SeatTicket';
+      case _izhu3k36.SignIn():
+        return 'SignIn';
       case _iiopg6sw.StaffContact():
         return 'StaffContact';
       case _ileok0r1.TrafficRow():
@@ -768,14 +736,8 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'AccountRow') {
       return deserialize<_inzhj6mh.AccountRow>(data['data']);
     }
-    if (dataClassName == 'AnnouncementClue') {
-      return deserialize<_ihg6j5xs.AnnouncementClue>(data['data']);
-    }
-    if (dataClassName == 'BadgeClue') {
-      return deserialize<_im4thxnc.BadgeClue>(data['data']);
-    }
-    if (dataClassName == 'BadgeSighting') {
-      return deserialize<_iikff0c4.BadgeSighting>(data['data']);
+    if (dataClassName == 'CallClue') {
+      return deserialize<_iby67576.CallClue>(data['data']);
     }
     if (dataClassName == 'ChatMessage') {
       return deserialize<_ic0a6nkv.ChatMessage>(data['data']);
@@ -822,20 +784,23 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'Notice') {
       return deserialize<_i64d2hor.Notice>(data['data']);
     }
+    if (dataClassName == 'PersonPlace') {
+      return deserialize<_i3mduagn.PersonPlace>(data['data']);
+    }
     if (dataClassName == 'PlayerInput') {
       return deserialize<_i2lawo63.PlayerInput>(data['data']);
     }
     if (dataClassName == 'PlayerRole') {
       return deserialize<_izprdf8z.PlayerRole>(data['data']);
     }
-    if (dataClassName == 'RouteTime') {
-      return deserialize<_ivymw80h.RouteTime>(data['data']);
-    }
     if (dataClassName == 'ScorePart') {
       return deserialize<_iu3rntme.ScorePart>(data['data']);
     }
     if (dataClassName == 'SeatTicket') {
       return deserialize<_im9dtru2.SeatTicket>(data['data']);
+    }
+    if (dataClassName == 'SignIn') {
+      return deserialize<_izhu3k36.SignIn>(data['data']);
     }
     if (dataClassName == 'StaffContact') {
       return deserialize<_iiopg6sw.StaffContact>(data['data']);

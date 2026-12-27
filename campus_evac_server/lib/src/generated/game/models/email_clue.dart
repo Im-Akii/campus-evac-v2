@@ -12,32 +12,32 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 
-/// A message at the mail terminal. Only ever sent to the evacuee.
+/// An email at the mail terminal. Only ever sent to the evacuee.
 abstract class EmailClue
     implements _is.SerializableModel, _is.ProtocolSerialization {
   EmailClue._({
     required this.id,
     required this.senderName,
-    required this.senderAddress,
     required this.subject,
-    required this.preview,
+    required this.button,
+    required this.link,
   });
 
   factory EmailClue({
     required String id,
     required String senderName,
-    required String senderAddress,
     required String subject,
-    required String preview,
+    required String button,
+    required String link,
   }) = _EmailClueImpl;
 
   factory EmailClue.fromJson(Map<String, dynamic> jsonSerialization) {
     return EmailClue(
       id: jsonSerialization['id'] as String,
       senderName: jsonSerialization['senderName'] as String,
-      senderAddress: jsonSerialization['senderAddress'] as String,
       subject: jsonSerialization['subject'] as String,
-      preview: jsonSerialization['preview'] as String,
+      button: jsonSerialization['button'] as String,
+      link: jsonSerialization['link'] as String,
     );
   }
 
@@ -45,11 +45,13 @@ abstract class EmailClue
 
   String senderName;
 
-  String senderAddress;
-
   String subject;
 
-  String preview;
+  /// What the button in the email says.
+  String button;
+
+  /// The website that the button really leads to.
+  String link;
 
   /// Returns a shallow copy of this [EmailClue]
   /// with some or all fields replaced by the given arguments.
@@ -57,9 +59,9 @@ abstract class EmailClue
   EmailClue copyWith({
     String? id,
     String? senderName,
-    String? senderAddress,
     String? subject,
-    String? preview,
+    String? button,
+    String? link,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -67,9 +69,9 @@ abstract class EmailClue
       '__className__': 'EmailClue',
       'id': id,
       'senderName': senderName,
-      'senderAddress': senderAddress,
       'subject': subject,
-      'preview': preview,
+      'button': button,
+      'link': link,
     };
   }
 
@@ -79,9 +81,9 @@ abstract class EmailClue
       '__className__': 'EmailClue',
       'id': id,
       'senderName': senderName,
-      'senderAddress': senderAddress,
       'subject': subject,
-      'preview': preview,
+      'button': button,
+      'link': link,
     };
   }
 
@@ -95,15 +97,15 @@ class _EmailClueImpl extends EmailClue {
   _EmailClueImpl({
     required String id,
     required String senderName,
-    required String senderAddress,
     required String subject,
-    required String preview,
+    required String button,
+    required String link,
   }) : super._(
          id: id,
          senderName: senderName,
-         senderAddress: senderAddress,
          subject: subject,
-         preview: preview,
+         button: button,
+         link: link,
        );
 
   /// Returns a shallow copy of this [EmailClue]
@@ -113,16 +115,16 @@ class _EmailClueImpl extends EmailClue {
   EmailClue copyWith({
     String? id,
     String? senderName,
-    String? senderAddress,
     String? subject,
-    String? preview,
+    String? button,
+    String? link,
   }) {
     return EmailClue(
       id: id ?? this.id,
       senderName: senderName ?? this.senderName,
-      senderAddress: senderAddress ?? this.senderAddress,
       subject: subject ?? this.subject,
-      preview: preview ?? this.preview,
+      button: button ?? this.button,
+      link: link ?? this.link,
     );
   }
 }

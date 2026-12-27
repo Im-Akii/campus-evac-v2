@@ -512,7 +512,7 @@ class GameRoom {
       _finish(
         escaped: true,
         headline: 'You both made it',
-        detail: 'The lockdown is over and the campus is secure.',
+        detail: 'The hacker is locked out and the school is safe.',
       );
     }
     return true;
@@ -927,6 +927,8 @@ class GameRoom {
           : 'Send your partner across the field to the main gate.';
     }
     final place = _placeOf(incident);
+    final alert = alertIn(incident);
+    if (evacuee && alert != null) return '$alert. Go to the ${place.label}.';
     if (level.hasBlackout) {
       return evacuee
           ? 'Go to the ${place.label}.'

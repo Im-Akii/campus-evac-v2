@@ -1,0 +1,7 @@
+### A line of the people board. Only ever sent to the evacuee.
+class: PersonPlace
+fields:
+  person: String
+  job: String
+  ### Where they are right now.
+  place: String

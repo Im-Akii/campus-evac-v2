@@ -1,8 +1,10 @@
-### A message at the mail terminal. Only ever sent to the evacuee.
+### An email at the mail terminal. Only ever sent to the evacuee.
 class: EmailClue
 fields:
   id: String
   senderName: String
-  senderAddress: String
   subject: String
-  preview: String
+  ### What the button in the email says.
+  button: String
+  ### The website that the button really leads to.
+  link: String

@@ -612,7 +612,7 @@ enum FurnitureKind {
   lockers,
   tree,
 
-  /// The badge terminal, used from its east side.
+  /// The account terminal, used from its east side.
   kiosk,
   serverRack,
 

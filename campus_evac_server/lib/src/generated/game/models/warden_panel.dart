@@ -15,7 +15,7 @@ import 'package:serverpod/serverpod.dart' as _is;
 import '../../game/models/access_card.dart' as _imfu1xkf;
 import '../../game/models/access_point.dart' as _i2h9jp6b;
 import '../../game/models/account_row.dart' as _ia0v0yw1;
-import '../../game/models/badge_sighting.dart' as _it47xym1;
+import '../../game/models/sign_in.dart' as _ix531gkk;
 import '../../game/models/staff_contact.dart' as _i76klao3;
 import '../../game/models/traffic_row.dart' as _i24f939r;
 
@@ -25,9 +25,9 @@ abstract class WardenPanel
   WardenPanel._({
     required this.targets,
     this.cards,
-    this.trustedDomains,
+    this.realSites,
     this.traffic,
-    this.sightings,
+    this.signIns,
     this.attackBegan,
     this.accounts,
     this.contacts,
@@ -40,9 +40,9 @@ abstract class WardenPanel
   factory WardenPanel({
     required List<String> targets,
     List<_imfu1xkf.AccessCard>? cards,
-    List<String>? trustedDomains,
+    List<String>? realSites,
     List<_i24f939r.TrafficRow>? traffic,
-    List<_it47xym1.BadgeSighting>? sightings,
+    List<_ix531gkk.SignIn>? signIns,
     String? attackBegan,
     List<_ia0v0yw1.AccountRow>? accounts,
     List<_i76klao3.StaffContact>? contacts,
@@ -62,20 +62,20 @@ abstract class WardenPanel
           : _idbngs9t.Protocol().deserialize<List<_imfu1xkf.AccessCard>>(
               jsonSerialization['cards'],
             ),
-      trustedDomains: jsonSerialization['trustedDomains'] == null
+      realSites: jsonSerialization['realSites'] == null
           ? null
           : _idbngs9t.Protocol().deserialize<List<String>>(
-              jsonSerialization['trustedDomains'],
+              jsonSerialization['realSites'],
             ),
       traffic: jsonSerialization['traffic'] == null
           ? null
           : _idbngs9t.Protocol().deserialize<List<_i24f939r.TrafficRow>>(
               jsonSerialization['traffic'],
             ),
-      sightings: jsonSerialization['sightings'] == null
+      signIns: jsonSerialization['signIns'] == null
           ? null
-          : _idbngs9t.Protocol().deserialize<List<_it47xym1.BadgeSighting>>(
-              jsonSerialization['sightings'],
+          : _idbngs9t.Protocol().deserialize<List<_ix531gkk.SignIn>>(
+              jsonSerialization['signIns'],
             ),
       attackBegan: jsonSerialization['attackBegan'] as String?,
       accounts: jsonSerialization['accounts'] == null
@@ -113,11 +113,12 @@ abstract class WardenPanel
 
   List<_imfu1xkf.AccessCard>? cards;
 
-  List<String>? trustedDomains;
+  /// The websites that the school really uses.
+  List<String>? realSites;
 
   List<_i24f939r.TrafficRow>? traffic;
 
-  List<_it47xym1.BadgeSighting>? sightings;
+  List<_ix531gkk.SignIn>? signIns;
 
   /// When the attack began, such as 14:05.
   String? attackBegan;
@@ -143,11 +144,11 @@ abstract class WardenPanel
     List<String>? targets,
     List<_imfu1xkf.AccessCard>? cards =
         const _is.$UndefinedList<_imfu1xkf.AccessCard>(),
-    List<String>? trustedDomains = const _is.$UndefinedList<String>(),
+    List<String>? realSites = const _is.$UndefinedList<String>(),
     List<_i24f939r.TrafficRow>? traffic =
         const _is.$UndefinedList<_i24f939r.TrafficRow>(),
-    List<_it47xym1.BadgeSighting>? sightings =
-        const _is.$UndefinedList<_it47xym1.BadgeSighting>(),
+    List<_ix531gkk.SignIn>? signIns =
+        const _is.$UndefinedList<_ix531gkk.SignIn>(),
     String? attackBegan,
     List<_ia0v0yw1.AccountRow>? accounts =
         const _is.$UndefinedList<_ia0v0yw1.AccountRow>(),
@@ -165,11 +166,11 @@ abstract class WardenPanel
       '__className__': 'WardenPanel',
       'targets': targets.toJson(),
       if (cards != null) 'cards': cards?.toJson(valueToJson: (v) => v.toJson()),
-      if (trustedDomains != null) 'trustedDomains': trustedDomains?.toJson(),
+      if (realSites != null) 'realSites': realSites?.toJson(),
       if (traffic != null)
         'traffic': traffic?.toJson(valueToJson: (v) => v.toJson()),
-      if (sightings != null)
-        'sightings': sightings?.toJson(valueToJson: (v) => v.toJson()),
+      if (signIns != null)
+        'signIns': signIns?.toJson(valueToJson: (v) => v.toJson()),
       if (attackBegan != null) 'attackBegan': attackBegan,
       if (accounts != null)
         'accounts': accounts?.toJson(valueToJson: (v) => v.toJson()),
@@ -190,13 +191,11 @@ abstract class WardenPanel
       'targets': targets.toJson(),
       if (cards != null)
         'cards': cards?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
-      if (trustedDomains != null) 'trustedDomains': trustedDomains?.toJson(),
+      if (realSites != null) 'realSites': realSites?.toJson(),
       if (traffic != null)
         'traffic': traffic?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
-      if (sightings != null)
-        'sightings': sightings?.toJson(
-          valueToJson: (v) => v.toJsonForProtocol(),
-        ),
+      if (signIns != null)
+        'signIns': signIns?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (attackBegan != null) 'attackBegan': attackBegan,
       if (accounts != null)
         'accounts': accounts?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
@@ -224,9 +223,9 @@ class _WardenPanelImpl extends WardenPanel {
   _WardenPanelImpl({
     required List<String> targets,
     List<_imfu1xkf.AccessCard>? cards,
-    List<String>? trustedDomains,
+    List<String>? realSites,
     List<_i24f939r.TrafficRow>? traffic,
-    List<_it47xym1.BadgeSighting>? sightings,
+    List<_ix531gkk.SignIn>? signIns,
     String? attackBegan,
     List<_ia0v0yw1.AccountRow>? accounts,
     List<_i76klao3.StaffContact>? contacts,
@@ -237,9 +236,9 @@ class _WardenPanelImpl extends WardenPanel {
   }) : super._(
          targets: targets,
          cards: cards,
-         trustedDomains: trustedDomains,
+         realSites: realSites,
          traffic: traffic,
-         sightings: sightings,
+         signIns: signIns,
          attackBegan: attackBegan,
          accounts: accounts,
          contacts: contacts,
@@ -257,11 +256,11 @@ class _WardenPanelImpl extends WardenPanel {
     List<String>? targets,
     List<_imfu1xkf.AccessCard>? cards =
         const _is.$UndefinedList<_imfu1xkf.AccessCard>(),
-    List<String>? trustedDomains = const _is.$UndefinedList<String>(),
+    List<String>? realSites = const _is.$UndefinedList<String>(),
     List<_i24f939r.TrafficRow>? traffic =
         const _is.$UndefinedList<_i24f939r.TrafficRow>(),
-    List<_it47xym1.BadgeSighting>? sightings =
-        const _is.$UndefinedList<_it47xym1.BadgeSighting>(),
+    List<_ix531gkk.SignIn>? signIns =
+        const _is.$UndefinedList<_ix531gkk.SignIn>(),
     Object? attackBegan = _Undefined,
     List<_ia0v0yw1.AccountRow>? accounts =
         const _is.$UndefinedList<_ia0v0yw1.AccountRow>(),
@@ -278,15 +277,15 @@ class _WardenPanelImpl extends WardenPanel {
       cards: cards is _is.UndefinedSentinel
           ? this.cards?.map((e0) => e0.copyWith()).toList()
           : cards,
-      trustedDomains: trustedDomains is _is.UndefinedSentinel
-          ? this.trustedDomains?.map((e0) => e0).toList()
-          : trustedDomains,
+      realSites: realSites is _is.UndefinedSentinel
+          ? this.realSites?.map((e0) => e0).toList()
+          : realSites,
       traffic: traffic is _is.UndefinedSentinel
           ? this.traffic?.map((e0) => e0.copyWith()).toList()
           : traffic,
-      sightings: sightings is _is.UndefinedSentinel
-          ? this.sightings?.map((e0) => e0.copyWith()).toList()
-          : sightings,
+      signIns: signIns is _is.UndefinedSentinel
+          ? this.signIns?.map((e0) => e0.copyWith()).toList()
+          : signIns,
       attackBegan: attackBegan is String? ? attackBegan : this.attackBegan,
       accounts: accounts is _is.UndefinedSentinel
           ? this.accounts?.map((e0) => e0.copyWith()).toList()

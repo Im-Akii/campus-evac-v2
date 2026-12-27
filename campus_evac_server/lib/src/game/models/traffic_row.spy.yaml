@@ -4,3 +4,5 @@ fields:
   id: String
   ### Sent per second.
   megabytes: int
+  ### Where it goes: the school's own server, or an address outside.
+  sendsTo: String

@@ -32,10 +32,10 @@ abstract class Mission {
     RoomId.foyer => AccessMission(random),
     RoomId.library => PhishingMission(random, decoys: decoys),
     RoomId.lab => NetworkMission(random, decoys: decoys),
-    RoomId.cafeteria => BadgeMission(random, decoys: decoys),
+    RoomId.cafeteria => PasswordMission(random, decoys: decoys),
     RoomId.serverRoom => BackupMission(random, decoys: decoys),
     RoomId.staffRoom => PrivilegeMission(random, decoys: decoys),
-    RoomId.broadcast => AnnouncementMission(random, decoys: decoys),
+    RoomId.broadcast => CallerMission(random, decoys: decoys),
     RoomId.yard => FrontDoorMission(onward: onward),
     RoomId.gym => WifiMission(random),
     RoomId.field => GateLockMission(random),
@@ -68,36 +68,36 @@ abstract class Mission {
   static ({String threat, String skill})? incidentIn(RoomId room) =>
       switch (room) {
         RoomId.library => (
-          threat: 'Phishing message',
-          skill: 'Checking who really sent it',
+          threat: 'Phishing email',
+          skill: 'Check where a link really leads',
         ),
         RoomId.lab => (
-          threat: 'Compromised computer',
-          skill: 'Judging traffic in context',
+          threat: 'Data theft',
+          skill: 'Ask why a computer sends so much',
         ),
         RoomId.cafeteria => (
-          threat: 'Copied badge',
-          skill: 'Spotting impossible travel',
+          threat: 'Stolen password',
+          skill: 'Check where an account signs in',
         ),
         RoomId.serverRoom => (
-          threat: 'Damaged files',
-          skill: 'Choosing a clean backup',
+          threat: 'Ransomware',
+          skill: 'Keep backups from before the attack',
         ),
         RoomId.staffRoom => (
-          threat: 'Too much access',
-          skill: 'Giving only what a job needs',
+          threat: 'Secret extra rights',
+          skill: 'Give only the rights a job needs',
         ),
         RoomId.broadcast => (
-          threat: 'Fake announcement',
-          skill: 'Calling back on a known number',
+          threat: 'Scam calls',
+          skill: 'Check callers with a list you trust',
         ),
         RoomId.gym => (
           threat: 'Fake Wi-Fi',
-          skill: 'Checking whose network it is',
+          skill: 'A name does not prove whose it is',
         ),
         RoomId.gate => (
           threat: 'Stolen account',
-          skill: 'Putting two halves together',
+          skill: 'Put together what each of you knows',
         ),
         _ => null,
       };
@@ -218,35 +218,35 @@ class AccessMission extends Mission {
   );
 }
 
-/// Three messages, one of them fake. Only the warden knows which domains are
-/// trusted, and only the evacuee can see where each message came from.
+/// Urgent emails, one of them a trap. Only the evacuee can see where each button
+/// really leads, and only the warden knows which websites the school uses.
 class PhishingMission extends Mission {
   PhishingMission(Random random, {int decoys = 0}) {
     final count = 3 + decoys;
     final campus = _campuses[random.nextInt(_campuses.length)];
-    final domains = [
+    final sites = [
       for (final word in [..._words]..shuffle(random)) '$campus-$word.test',
     ];
-    // Real and fake domains come from the same list, so neither player can
-    // tell them apart by how they look.
+    // Real and fake websites come from the same list, and all the emails are
+    // just as urgent, so neither player can tell them apart alone.
     final fake = random.nextInt(count);
-    final senders = [..._senders]..shuffle(random);
+    final letters = [..._letters]..shuffle(random);
     emails = [
       for (var i = 0; i < count; i++)
         EmailClue(
-          id: 'Message ${i + 1}',
-          senderName: senders[i].name,
-          senderAddress: '${senders[i].mailbox}@${domains[i]}',
-          subject: senders[i].subject,
-          preview: senders[i].preview,
+          id: 'Email ${i + 1}',
+          senderName: letters[i].sender,
+          subject: letters[i].subject,
+          button: letters[i].button,
+          link: sites[i],
         ),
     ];
     answer = emails[fake].id;
-    trusted = [
+    realSites = [
       for (var i = 0; i < count; i++)
-        if (i != fake) domains[i],
-      // One nobody used, so the list does not match the messages exactly.
-      domains[count],
+        if (i != fake) sites[i],
+      // One nobody used, so the list does not match the emails exactly.
+      sites[count],
     ]..shuffle(random);
   }
 
@@ -259,64 +259,58 @@ class PhishingMission extends Mission {
     'linden',
   ];
 
+  /// None of them fits one sender better than another.
   static const _words = [
-    'mail',
-    'office',
-    'staff',
-    'notices',
     'portal',
-    'desk',
+    'online',
     'campus',
-    'services',
+    'web',
+    'connect',
+    'service',
+    'home',
+    'direct',
   ];
 
-  static const _senders = [
+  static const _letters = [
     (
-      name: 'IT Help Desk',
-      mailbox: 'helpdesk',
-      subject: 'Planned maintenance tonight',
-      preview: 'Some services will be slow.',
+      sender: 'IT Help Desk',
+      subject: 'Your password expires in 1 hour',
+      button: 'Keep my password',
     ),
     (
-      name: 'Library Services',
-      mailbox: 'library',
-      subject: 'Your reserved book is ready',
-      preview: 'Collect it from the front desk.',
+      sender: 'Pay Office',
+      subject: 'We could not pay you this month',
+      button: 'Check my bank details',
     ),
     (
-      name: 'Facilities Team',
-      mailbox: 'facilities',
-      subject: 'Lift out of service',
-      preview: 'Please use the east stairs.',
+      sender: 'Exams Office',
+      subject: 'The exam papers were changed today',
+      button: 'Open the papers',
     ),
     (
-      name: 'Exams Office',
-      mailbox: 'exams',
-      subject: 'Updated exam timetable',
-      preview: 'Two rooms have changed.',
+      sender: 'Security Team',
+      subject: 'Somebody signed in to your account',
+      button: 'Secure my account',
     ),
     (
-      name: 'Student Records',
-      mailbox: 'records',
-      subject: 'Contact details for the new term',
-      preview: 'It takes about a minute.',
+      sender: 'Head Teacher',
+      subject: 'I shared a file with you, read it now',
+      button: 'Open the file',
     ),
     (
-      name: 'Campus Catering',
-      mailbox: 'catering',
-      subject: 'New menu from Monday',
-      preview: 'See you in the cafeteria.',
+      sender: 'Mail Room',
+      subject: 'Your parcel goes back in 30 minutes',
+      button: 'Stop the return',
     ),
     (
-      name: 'Parking Office',
-      mailbox: 'parking',
-      subject: 'Permit renewals are open',
-      preview: 'Permits last until the summer.',
+      sender: 'Student Records',
+      subject: 'Last reminder: a signature is missing',
+      button: 'Sign now',
     ),
   ];
 
   late final List<EmailClue> emails;
-  late final List<String> trusted;
+  late final List<String> realSites;
 
   @override
   RoomId get room => RoomId.library;
@@ -339,18 +333,18 @@ class PhishingMission extends Mission {
   }
 
   @override
-  void addWardenClues(WardenPanel panel) => panel.trustedDomains = trusted;
+  void addWardenClues(WardenPanel panel) => panel.realSites = realSites;
 
   @override
   String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
     (PlayerRole.evacuee, MissionStep.investigate) =>
-      'Find the fake message at the mail terminal.',
+      'Find the email that is a trap, at the mail terminal.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
-      'Tell your warden which message you reported.',
+      'Tell your warden which email you reported.',
     (PlayerRole.warden, MissionStep.investigate) =>
-      'Find out which message has a fake sender.',
+      'Find out which email leads to a fake website.',
     (PlayerRole.warden, MissionStep.authorize) =>
-      'Approve quarantine for the message your partner reported.',
+      'Block the email your partner reported.',
     _ => '',
   };
 
@@ -360,36 +354,38 @@ class PhishingMission extends Mission {
     step,
   )) {
     (PlayerRole.evacuee, MissionStep.investigate) => const [
-      'Read out each address, starting from the @.',
-      'Report the message whose domain is missing from the warden\'s list.',
+      'Every email wants you to hurry. Read out where each button leads.',
+      'Report the email whose website is missing from the warden\'s list.',
     ],
     (PlayerRole.evacuee, _) => const [
-      'Say the number of the message you reported.',
+      'Say the number of the email you reported.',
     ],
     (PlayerRole.warden, MissionStep.investigate) => const [
-      'Ask for the part after the @ in each address.',
-      'The fake sender uses a domain that is not on your list.',
+      'Ask where the button in each email leads.',
+      'The trap leads to a website that is not on your list.',
     ],
     (PlayerRole.warden, _) => const [
-      'Ask which message they reported, then choose the same one.',
+      'Ask which email they reported, then choose the same one.',
     ],
   };
 
   @override
   ({String title, String text}) get success => (
-    title: '$answer quarantined',
-    text: 'Tip: a familiar name does not prove who sent it. Check the domain.',
+    title: 'You stopped a phishing attack',
+    text:
+        '$answer led to a fake website. In real life, check where a link '
+        'really goes before you click.',
   );
 
   @override
   ({String title, String text}) get failure => (
-    title: 'Wrong message',
+    title: 'Wrong email',
     text: _again,
   );
 }
 
-/// Four computers. Only the warden sees how busy each one is, and only the
-/// evacuee can see whether there is a good reason for it.
+/// Four computers. Only the warden sees how much each one sends and where to,
+/// and only the evacuee can see whether there is a good reason for it.
 class NetworkMission extends Mission {
   NetworkMission(Random random, {int decoys = 0}) {
     final ids = [
@@ -400,10 +396,15 @@ class NetworkMission extends Mission {
     final heavy = [..._heavy]..shuffle(random);
     final busy = _distinct(random, 3, from: 58, to: 98);
     String task(int i) => '${heavy[i]}, ${20 + random.nextInt(70)}% done';
+    // These addresses are kept free for examples and belong to nobody.
+    final outside = [
+      for (final net in [..._nets]..shuffle(random))
+        '$net.${2 + random.nextInt(250)}',
+    ];
 
     answer = ids[0];
     final setup = {
-      // Nothing on screen explains the traffic of the compromised computer.
+      // Nothing on screen explains what the hacker's computer sends.
       ids[0]: (idle, busy[0]),
       ids[1]: (task(0), busy[1]),
       // The same screen as the compromised one, but quiet.
@@ -416,19 +417,28 @@ class NetworkMission extends Mission {
     ];
     traffic = [
       for (final id in setup.keys.toList()..sort())
-        TrafficRow(id: id, megabytes: setup[id]!.$2),
+        TrafficRow(
+          id: id,
+          megabytes: setup[id]!.$2,
+          // Busy ones all send to the outside, so an address proves nothing.
+          sendsTo: setup[id]!.$2 > 40
+              ? outside.removeLast()
+              : 'the school server',
+        ),
     ];
   }
 
   static const _heavy = [
-    'Nightly backup running',
-    'Uploading a lecture video',
-    'Copying class files to the server',
+    'Uploading a lesson video',
+    'Sending class photos to the print shop',
+    'Saving homework to online storage',
   ];
+
+  static const _nets = ['192.0.2', '198.51.100', '203.0.113'];
 
   static const _idle = [
     'Signed out. Nothing is running.',
-    'Desktop locked. Nothing is running.',
+    'Screen locked. Nothing is running.',
     'Idle. No programs are open.',
   ];
 
@@ -471,11 +481,11 @@ class NetworkMission extends Mission {
   @override
   String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
     (PlayerRole.evacuee, MissionStep.investigate) =>
-      'Find the compromised computer and isolate it.',
+      'Find the computer that sends our files out, and isolate it.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
       'Tell your warden which computer you isolated.',
     (PlayerRole.warden, MissionStep.investigate) =>
-      'Find the computer that is busy for no good reason.',
+      'Find the computer that sends files out for no good reason.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Authorize isolation for the computer your partner chose.',
     _ => '',
@@ -487,15 +497,15 @@ class NetworkMission extends Mission {
     step,
   )) {
     (PlayerRole.evacuee, MissionStep.investigate) => const [
-      'Ask which computers are busy, then read out their screens.',
-      'Isolate the busy one with nothing on screen to explain it.',
+      'Ask which computers send a lot, then read out their screens.',
+      'Isolate the one that sends a lot with nothing open to explain it.',
     ],
     (PlayerRole.evacuee, _) => const [
       'Say the number of the computer you isolated.',
     ],
     (PlayerRole.warden, MissionStep.investigate) => const [
-      'Mark the busiest computers so your partner can check them.',
-      'A busy computer can be fine. Ask what each screen shows.',
+      'Mark the computers that send a lot to an address outside.',
+      'An upload can be fine. Ask what is open on each screen.',
     ],
     (PlayerRole.warden, _) => const [
       'Ask which computer they isolated, then choose the same one.',
@@ -504,8 +514,10 @@ class NetworkMission extends Mission {
 
   @override
   ({String title, String text}) get success => (
-    title: '$answer isolated',
-    text: 'Tip: heavy traffic alone proves nothing. Look for the reason.',
+    title: 'You stopped a data theft',
+    text:
+        '$answer was sending our files to the hacker. In real life, ask why a '
+        'computer sends so much.',
   );
 
   @override
@@ -515,95 +527,32 @@ class NetworkMission extends Mission {
   );
 }
 
-/// Each badge was seen twice. Only the warden knows how far apart in time, and
-/// only the evacuee can see how long each route takes.
-class BadgeMission extends Mission {
-  BadgeMission(Random random, {int decoys = 0}) {
-    final trips = 3 + max<int>(0, decoys - 1);
-    final numbers = _distinct(random, trips + 1, from: 112, to: 989);
-    final places = ([..._places]..shuffle(random)).take(5).toList();
-    final pairs = [
-      for (var a = 0; a < places.length; a++)
-        for (var b = a + 1; b < places.length; b++)
-          random.nextBool() ? (places[a], places[b]) : (places[b], places[a]),
+/// Accounts that are signed in. One of them is not where its owner is. Only the
+/// evacuee can see where everybody is, and only the warden sees the sign-ins.
+class PasswordMission extends Mission {
+  PasswordMission(Random random, {int decoys = 0}) {
+    final count = 3 + decoys;
+    final people = ([..._people]..shuffle(random)).take(count + 1).toList();
+    final places = ([..._places]..shuffle(random)).take(count + 1).toList();
+    final stolen = random.nextInt(count);
+    answer = people[stolen].name;
+    // Everybody is somewhere else, and so is every sign-in. The hacker sits
+    // where the last person is, who is not signed in at all. So neither list
+    // looks odd by itself.
+    board = [
+      for (final (i, person) in people.indexed)
+        PersonPlace(person: person.name, job: person.job, place: places[i]),
     ]..shuffle(random);
-    final gaps = ([
-      for (var gap = 15; gap <= 45; gap += 5) gap,
-    ]..shuffle(random)).take(trips).toList()..sort();
-    // Which gap is impossible is an even draw, so neither the shortest nor the
-    // longest is a good guess for the warden.
-    final fake = random.nextInt(trips);
-    final times = <RouteTime>[];
-    final seen = <BadgeSighting>[];
-    final minute = 14 * 60 + 2 + random.nextInt(50);
-
-    void see(String badge, String place, int second) => seen.add(
-      BadgeSighting(
-        badge: badge,
-        place: place,
-        time: _clock(second),
-        second: second,
-      ),
-    );
-
-    for (var i = 0; i < trips; i++) {
-      final (from, to) = pairs[i];
-      final gap = gaps[i];
-      times.add(
-        RouteTime(
-          from: from,
-          to: to,
-          seconds: i == fake
-              ? gap + 15 + 5 * random.nextInt(4)
-              : gap - 5 * (1 + random.nextInt(2)),
+    signIns = [
+      for (var i = 0; i < count; i++)
+        SignIn(
+          person: people[i].name,
+          place: places[i == stolen ? count : i],
         ),
-      );
-      // Both times fall in the same minute, to keep the sums easy.
-      final start = (minute + i) * 60 + random.nextInt(60 - gap);
-      see('B-${numbers[i]}', from, start);
-      see('B-${numbers[i]}', to, start + gap);
-    }
-    if (decoys > 0) {
-      // Somebody badged twice at one door, which is perfectly normal.
-      final start = (minute + trips) * 60 + random.nextInt(50);
-      see('B-${numbers[trips]}', places.first, start);
-      see('B-${numbers[trips]}', places.first, start + 3 + random.nextInt(5));
-    }
-    // A route nobody took, so the times alone say nothing.
-    final (from, to) = pairs[trips];
-    times.add(
-      RouteTime(from: from, to: to, seconds: 15 + 5 * random.nextInt(9)),
-    );
-
-    answer = 'B-${numbers[fake]}';
-    routes = times..shuffle(random);
-    // The badges appear in no order that follows the gaps.
-    final order = [
-      for (final number in numbers.take(decoys > 0 ? trips + 1 : trips))
-        'B-$number',
-    ]..shuffle(random);
-    sightings = [
-      for (final badge in order) ...seen.where((event) => event.badge == badge),
-    ];
-    final holders = [..._holders]..shuffle(random);
-    badges = [
-      for (final (i, id) in ([...order]..sort()).indexed)
-        BadgeClue(id: id, holder: holders[i].name, job: holders[i].job),
-    ];
+    ]..sort((a, b) => a.person.compareTo(b.person));
   }
 
-  static const _places = [
-    'Library',
-    'Sports Hall',
-    'Lecture Theatre',
-    'North Gate',
-    'Workshop',
-    'Cafeteria',
-    'Gallery',
-    'Car Park',
-  ];
-
-  static const _holders = [
+  static const _people = [
     (name: 'R. Menon', job: 'Catering'),
     (name: 'T. Okoro', job: 'Library'),
     (name: 'L. Varga', job: 'Teaching'),
@@ -613,9 +562,19 @@ class BadgeMission extends Mission {
     (name: 'M. Castell', job: 'Sports'),
   ];
 
-  late final List<BadgeClue> badges;
-  late final List<RouteTime> routes;
-  late final List<BadgeSighting> sightings;
+  /// None of them is on the map, so nobody wonders why a room looks empty.
+  static const _places = [
+    'Art Room',
+    'Kitchen',
+    'Music Room',
+    'Office',
+    'Science Lab',
+    'Sick Room',
+    'Workshop',
+  ];
+
+  late final List<PersonPlace> board;
+  late final List<SignIn> signIns;
 
   @override
   RoomId get room => RoomId.cafeteria;
@@ -624,33 +583,33 @@ class BadgeMission extends Mission {
   late final String answer;
 
   @override
-  List<String> get targets => [for (final badge in badges) badge.id];
+  List<String> get targets => [for (final row in signIns) row.person];
 
   @override
-  Device deviceFor(String target) => deviceOf(DeviceKind.badgeTerminal);
+  Device deviceFor(String target) => deviceOf(DeviceKind.accountTerminal);
 
   @override
   void addEvacueeClues(
     EvacueePanel panel,
     bool Function(Device device) isNear,
   ) {
-    if (isNear(deviceOf(DeviceKind.badgeTerminal))) panel.badges = badges;
-    if (isNear(deviceOf(DeviceKind.directory))) panel.routes = routes;
+    if (isNear(deviceOf(DeviceKind.accountTerminal))) panel.logins = targets;
+    if (isNear(deviceOf(DeviceKind.peopleBoard))) panel.people = board;
   }
 
   @override
-  void addWardenClues(WardenPanel panel) => panel.sightings = sightings;
+  void addWardenClues(WardenPanel panel) => panel.signIns = signIns;
 
   @override
   String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
     (PlayerRole.evacuee, MissionStep.investigate) =>
-      'Read the directory, then revoke the copied badge.',
+      'Read the people board, then reset the stolen password.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
-      'Tell your warden which badge you revoked.',
+      'Tell your warden whose password you reset.',
     (PlayerRole.warden, MissionStep.investigate) =>
-      'Find the badge that moved faster than anyone can walk.',
+      'Find the account that is not where its owner is.',
     (PlayerRole.warden, MissionStep.authorize) =>
-      'Approve revocation for the badge your partner chose.',
+      'Approve the reset for the account your partner chose.',
     _ => '',
   };
 
@@ -660,38 +619,38 @@ class BadgeMission extends Mission {
     step,
   )) {
     (PlayerRole.evacuee, MissionStep.investigate) => const [
-      'The directory on the far wall shows how long each route takes.',
-      'A copied badge covers a route in less time than the directory says.',
+      'The people board on the far wall shows who is in which room.',
+      'One account is signed in where its owner is not. That is the hacker.',
     ],
     (PlayerRole.evacuee, _) => const [
-      'Say the number of the badge you revoked.',
+      'Say whose password you reset.',
     ],
     (PlayerRole.warden, MissionStep.investigate) => const [
-      'Read out where each badge was seen, and how far apart.',
-      'Ask how long each route takes. One badge was too quick.',
+      'Go through the accounts one by one. Ask where each person is.',
+      'Nobody can be in two rooms. One account is used by the hacker.',
     ],
     (PlayerRole.warden, _) => const [
-      'Ask which badge they revoked, then choose the same one.',
+      'Ask whose password they reset, then choose the same name.',
     ],
   };
 
   @override
   ({String title, String text}) get success => (
-    title: 'Badge $answer revoked',
+    title: 'You locked out a stolen password',
     text:
-        'Tip: impossible travel can mean a stolen or copied badge. It is worth '
-        'a closer look.',
+        'The hacker was signed in as $answer. In real life, turn on a second '
+        'step to sign in, so that a password alone is not enough.',
   );
 
   @override
   ({String title, String text}) get failure => (
-    title: 'Wrong badge',
+    title: 'Wrong account',
     text: _again,
   );
 }
 
-/// Backup drives, one of which can be trusted. Only the evacuee can read the
-/// drives, and only the warden knows when the attack began.
+/// Ransomware has locked the files, and one backup can bring them back. Only the
+/// evacuee can read the drives, and only the warden knows when it started.
 class BackupMission extends Mission {
   BackupMission(Random random, {int decoys = 0}) {
     const good = 3;
@@ -765,11 +724,11 @@ class BackupMission extends Mission {
   @override
   String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
     (PlayerRole.evacuee, MissionStep.investigate) =>
-      'Restore the newest good backup from before the attack.',
+      'Restore the newest good backup from before the ransomware.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
       'Tell your warden which drive you chose.',
     (PlayerRole.warden, MissionStep.investigate) =>
-      'Tell your partner when the attack began.',
+      'Tell your partner when the ransomware started.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Approve the drive your partner chose.',
     _ => '',
@@ -781,12 +740,12 @@ class BackupMission extends Mission {
     step,
   )) {
     (PlayerRole.evacuee, MissionStep.investigate) => const [
-      'Ask when the attack began. A later backup may hold the problem too.',
-      'Leave out the drives that failed. Take the last one before the attack.',
+      'Ask when the ransomware started. Backups made after that are locked too.',
+      'Leave out the drives that failed. Take the last one before that time.',
     ],
     (PlayerRole.evacuee, _) => const ['Say the letter of the drive.'],
     (PlayerRole.warden, MissionStep.investigate) => const [
-      'Your screen shows when the attack began. Read it out.',
+      'Your screen shows when the ransomware started. Read it out.',
       'Ask for the drives with a good light, and when each was made.',
     ],
     (PlayerRole.warden, _) => const [
@@ -796,10 +755,10 @@ class BackupMission extends Mission {
 
   @override
   ({String title, String text}) get success => (
-    title: '$answer restored',
+    title: 'You beat the ransomware',
     text:
-        'Tip: a backup made after an attack may carry the problem with it. '
-        'Keep older ones.',
+        '$answer was clean, and our files are back. In real life, keep more '
+        'than one backup, and never pay the hacker.',
   );
 
   @override
@@ -809,7 +768,7 @@ class BackupMission extends Mission {
   );
 }
 
-/// Accounts and jobs. One account may use something its job does not need.
+/// Accounts and jobs. The hacker gave one account a right its job does not need.
 class PrivilegeMission extends Mission {
   PrivilegeMission(Random random, {int decoys = 0}) {
     final fakes = max(1, decoys);
@@ -898,11 +857,11 @@ class PrivilegeMission extends Mission {
   @override
   String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
     (PlayerRole.evacuee, MissionStep.investigate) =>
-      'Find the account with access its job does not need.',
+      'Find the account with a right that its job does not need.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
-      'Tell your warden whose access you removed.',
+      'Tell your warden whose rights you took away.',
     (PlayerRole.warden, MissionStep.investigate) =>
-      'Compare what each account may use with what its job needs.',
+      'Compare the rights of each account with what its job needs.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Approve the account your partner chose.',
     _ => '',
@@ -915,22 +874,24 @@ class PrivilegeMission extends Mission {
   )) {
     (PlayerRole.evacuee, MissionStep.investigate) => const [
       'Read out one person at a time, with what their job needs.',
-      'Look for something extra. Too little access is not the problem.',
+      'Look for one right too many. Too few are not the problem.',
     ],
     (PlayerRole.evacuee, _) => const ['Say the name you chose.'],
     (PlayerRole.warden, MissionStep.investigate) => const [
       'Go through the names one by one. Ask what each job needs.',
-      'One account may use something that its job does not need.',
+      'One account has a right that its job does not need.',
     ],
     (PlayerRole.warden, _) => const [
-      'Ask whose access they removed, then choose the same name.',
+      'Ask whose rights they took away, then choose the same name.',
     ],
   };
 
   @override
   ({String title, String text}) get success => (
-    title: 'Access of $answer removed',
-    text: 'Tip: give people only the access their job needs.',
+    title: 'You took the hacker\'s rights away',
+    text:
+        '$answer could use something the job does not need. In real life, give '
+        'every account only the rights it needs.',
   );
 
   @override
@@ -940,25 +901,26 @@ class PrivilegeMission extends Mission {
   );
 }
 
-/// Announcements that wait to go out. Only one comes from the person it names,
-/// and only the staff list can tell.
-class AnnouncementMission extends Mission {
-  AnnouncementMission(Random random, {int decoys = 0}) {
+/// Callers who all want something at once. Only one is who they say they are, and
+/// only the staff list can tell.
+class CallerMission extends Mission {
+  CallerMission(Random random, {int decoys = 0}) {
     final fakes = max(1, decoys);
     final count = 3 + fakes;
     final people = [..._people]..shuffle(random);
-    final texts = [..._texts]..shuffle(random);
+    final wishes = [..._wishes]..shuffle(random);
     final numbers = _distinct(random, count * 2 + 1, from: 201, to: 899);
     final real = random.nextInt(count);
-    // One gives the right number of somebody who is not there today.
+    // One shows the right number of somebody who is not there today. A number
+    // on a screen can be faked as well.
     final away = (real + 1 + random.nextInt(count - 1)) % count;
-    announcements = [
+    calls = [
       for (var i = 0; i < count; i++)
-        AnnouncementClue(
-          id: 'Announcement ${i + 1}',
+        CallClue(
+          id: 'Caller ${i + 1}',
           person: people[i],
           phone: '${i == real || i == away ? numbers[i] : numbers[count + i]}',
-          text: texts[i],
+          text: wishes[i],
         ),
     ];
     contacts = [
@@ -968,14 +930,14 @@ class AnnouncementMission extends Mission {
           phone: '${numbers[i]}',
           isOnDuty: i != away,
         ),
-      // Somebody who sent nothing.
+      // Somebody who is not calling.
       StaffContact(
         person: people[count],
         phone: '${numbers.last}',
         isOnDuty: random.nextBool(),
       ),
     ]..sort((a, b) => a.person.compareTo(b.person));
-    answer = announcements[real].id;
+    answer = calls[real].id;
   }
 
   static const _people = [
@@ -988,16 +950,17 @@ class AnnouncementMission extends Mission {
     'Fire Officer',
   ];
 
-  static const _texts = [
-    'Everyone leave through the main hall.',
-    'Stay away from the stairs until it is clear.',
-    'Meet at the assembly point in the courtyard.',
-    'Close every door behind you.',
-    'Walk, do not use the lift.',
-    'Leave your bags where they are.',
+  /// Any of them would be fine from the real person.
+  static const _wishes = [
+    'Open the back door for the fire crew, quickly!',
+    'Switch off the alarm on the first floor. Now!',
+    'Unlock the sick room, I need the first aid kit.',
+    'Turn the cameras to the car park, hurry!',
+    'Let me into the office, my key does not work.',
+    'Start the fans in the corridor right away!',
   ];
 
-  late final List<AnnouncementClue> announcements;
+  late final List<CallClue> calls;
   late final List<StaffContact> contacts;
 
   @override
@@ -1007,19 +970,17 @@ class AnnouncementMission extends Mission {
   late final String answer;
 
   @override
-  List<String> get targets => [for (final item in announcements) item.id];
+  List<String> get targets => [for (final call in calls) call.id];
 
   @override
-  Device deviceFor(String target) => deviceOf(DeviceKind.broadcastConsole);
+  Device deviceFor(String target) => deviceOf(DeviceKind.callConsole);
 
   @override
   void addEvacueeClues(
     EvacueePanel panel,
     bool Function(Device device) isNear,
   ) {
-    if (isNear(deviceOf(DeviceKind.broadcastConsole))) {
-      panel.announcements = announcements;
-    }
+    if (isNear(deviceOf(DeviceKind.callConsole))) panel.calls = calls;
   }
 
   @override
@@ -1028,13 +989,13 @@ class AnnouncementMission extends Mission {
   @override
   String objective(PlayerRole role, MissionStep step) => switch ((role, step)) {
     (PlayerRole.evacuee, MissionStep.investigate) =>
-      'Find the genuine announcement and play it.',
+      'Find the one real caller, and put them through.',
     (PlayerRole.evacuee, MissionStep.authorize) =>
-      'Tell your warden which announcement you chose.',
+      'Tell your warden which caller you chose.',
     (PlayerRole.warden, MissionStep.investigate) =>
-      'Check who really sent an announcement.',
+      'Check who is really on the phone.',
     (PlayerRole.warden, MissionStep.authorize) =>
-      'Approve the announcement your partner chose.',
+      'Approve the caller your partner chose.',
     _ => '',
   };
 
@@ -1044,30 +1005,30 @@ class AnnouncementMission extends Mission {
     step,
   )) {
     (PlayerRole.evacuee, MissionStep.investigate) => const [
-      'Read out the sender and the number of each announcement.',
-      'The genuine one has the right number, from somebody who is on duty.',
+      'Read out the name and the number of each caller.',
+      'The real one has the right number, and is on duty today.',
     ],
-    (PlayerRole.evacuee, _) => const ['Say the number of the announcement.'],
+    (PlayerRole.evacuee, _) => const ['Say which caller you put through.'],
     (PlayerRole.warden, MissionStep.investigate) => const [
       'Compare each number with your staff list.',
-      'A right number is not enough. The person has to be on duty.',
+      'Scammers can fake a number. The person has to be on duty as well.',
     ],
     (PlayerRole.warden, _) => const [
-      'Ask which announcement they chose, then choose the same one.',
+      'Ask which caller they chose, then choose the same one.',
     ],
   };
 
   @override
   ({String title, String text}) get success => (
-    title: '$answer is on the air',
+    title: 'You saw through the scam calls',
     text:
-        'Tip: check an urgent request through a number you already know, not '
-        'the one it gives you.',
+        'Only $answer was real. In real life, hang up and call back on a '
+        'number you already know.',
   );
 
   @override
   ({String title, String text}) get failure => (
-    title: 'Not a genuine one',
+    title: 'That was a scammer',
     text: _again,
   );
 }
@@ -1144,8 +1105,8 @@ class FrontDoorMission extends Mission {
   ({String title, String text}) get failure => success;
 }
 
-/// Networks with the same name in the gym. One comes from an access point that
-/// belongs somewhere else. Only the scanner hears the codes, and only the
+/// Networks with the same name in the gym. One is the hacker's, with the code of
+/// a Wi-Fi box that belongs somewhere else. Only the scanner hears the codes, and only the
 /// warden knows where each one belongs.
 class WifiMission extends Mission {
   WifiMission(Random random) {
@@ -1213,7 +1174,7 @@ class WifiMission extends Mission {
     (PlayerRole.evacuee, MissionStep.authorize) =>
       'Tell your warden which network you blocked.',
     (PlayerRole.warden, MissionStep.investigate) =>
-      'Find out which code does not belong in the gym.',
+      'Find the Wi-Fi code that does not belong in the gym.',
     (PlayerRole.warden, MissionStep.authorize) =>
       'Approve the network your partner blocked.',
     _ => '',
@@ -1225,13 +1186,13 @@ class WifiMission extends Mission {
     step,
   )) {
     (PlayerRole.evacuee, MissionStep.investigate) => const [
-      'The names are all the same. Read out the codes.',
-      'Block the network whose code belongs to another place.',
+      'Anybody can copy a name. Read out the codes.',
+      'Block the network whose code belongs in another room.',
     ],
     (PlayerRole.evacuee, _) => const ['Say the number of the network.'],
     (PlayerRole.warden, MissionStep.investigate) => const [
       'Ask for the code of each network, and look it up in your list.',
-      'A code from your list can still be in the wrong place.',
+      'The hacker copied a code from another room. Find that one.',
     ],
     (PlayerRole.warden, _) => const [
       'Ask which network they blocked, then choose the same one.',
@@ -1240,10 +1201,10 @@ class WifiMission extends Mission {
 
   @override
   ({String title, String text}) get success => (
-    title: '$answer blocked',
+    title: 'You blocked a fake Wi-Fi',
     text:
-        'Tip: anybody can copy the name of a network. The name does not prove '
-        'whose it is.',
+        '$answer only copied our name. In real life, never type a password '
+        'into a Wi-Fi you do not know.',
   );
 
   @override
@@ -1426,9 +1387,3 @@ List<int> _distinct(
   }
   return out.toList();
 }
-
-String _clock(int second) => [
-  second ~/ 3600,
-  second ~/ 60 % 60,
-  second % 60,
-].map((part) => '$part'.padLeft(2, '0')).join(':');

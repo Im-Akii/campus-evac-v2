@@ -8,11 +8,13 @@ fields:
   chosen: String?
   emails: List<EmailClue>?
   computers: List<ComputerClue>?
-  badges: List<BadgeClue>?
-  routes: List<RouteTime>?
+  ### Who is in which room.
+  people: List<PersonPlace>?
+  ### The accounts whose password can be reset.
+  logins: List<String>?
   drives: List<DriveClue>?
   duties: List<DutyRow>?
-  announcements: List<AnnouncementClue>?
+  calls: List<CallClue>?
   networks: List<NetworkClue>?
   ### The digits on the gate that locked again.
   gateCode: String?

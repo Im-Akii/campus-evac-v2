@@ -5,9 +5,10 @@ fields:
   ### this which one is right, or which one the evacuee has chosen.
   targets: List<String>
   cards: List<AccessCard>?
-  trustedDomains: List<String>?
+  ### The websites that the school really uses.
+  realSites: List<String>?
   traffic: List<TrafficRow>?
-  sightings: List<BadgeSighting>?
+  signIns: List<SignIn>?
   ### When the attack began, such as 14:05.
   attackBegan: String?
   accounts: List<AccountRow>?

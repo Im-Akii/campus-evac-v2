@@ -1,0 +1,6 @@
+### An account that is signed in right now. Only ever sent to the warden.
+class: SignIn
+fields:
+  person: String
+  ### The room of the computer.
+  place: String

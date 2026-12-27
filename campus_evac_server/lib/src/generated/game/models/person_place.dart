@@ -12,60 +12,61 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 
-/// A badge on record at the badge terminal. Only ever sent to the evacuee.
-abstract class BadgeClue
+/// A line of the people board. Only ever sent to the evacuee.
+abstract class PersonPlace
     implements _is.SerializableModel, _is.ProtocolSerialization {
-  BadgeClue._({
-    required this.id,
-    required this.holder,
+  PersonPlace._({
+    required this.person,
     required this.job,
+    required this.place,
   });
 
-  factory BadgeClue({
-    required String id,
-    required String holder,
+  factory PersonPlace({
+    required String person,
     required String job,
-  }) = _BadgeClueImpl;
+    required String place,
+  }) = _PersonPlaceImpl;
 
-  factory BadgeClue.fromJson(Map<String, dynamic> jsonSerialization) {
-    return BadgeClue(
-      id: jsonSerialization['id'] as String,
-      holder: jsonSerialization['holder'] as String,
+  factory PersonPlace.fromJson(Map<String, dynamic> jsonSerialization) {
+    return PersonPlace(
+      person: jsonSerialization['person'] as String,
       job: jsonSerialization['job'] as String,
+      place: jsonSerialization['place'] as String,
     );
   }
 
-  String id;
-
-  String holder;
+  String person;
 
   String job;
 
-  /// Returns a shallow copy of this [BadgeClue]
+  /// Where they are right now.
+  String place;
+
+  /// Returns a shallow copy of this [PersonPlace]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
-  BadgeClue copyWith({
-    String? id,
-    String? holder,
+  PersonPlace copyWith({
+    String? person,
     String? job,
+    String? place,
   });
   @override
   Map<String, dynamic> toJson() {
     return {
-      '__className__': 'BadgeClue',
-      'id': id,
-      'holder': holder,
+      '__className__': 'PersonPlace',
+      'person': person,
       'job': job,
+      'place': place,
     };
   }
 
   @override
   Map<String, dynamic> toJsonForProtocol() {
     return {
-      '__className__': 'BadgeClue',
-      'id': id,
-      'holder': holder,
+      '__className__': 'PersonPlace',
+      'person': person,
       'job': job,
+      'place': place,
     };
   }
 
@@ -75,30 +76,30 @@ abstract class BadgeClue
   }
 }
 
-class _BadgeClueImpl extends BadgeClue {
-  _BadgeClueImpl({
-    required String id,
-    required String holder,
+class _PersonPlaceImpl extends PersonPlace {
+  _PersonPlaceImpl({
+    required String person,
     required String job,
+    required String place,
   }) : super._(
-         id: id,
-         holder: holder,
+         person: person,
          job: job,
+         place: place,
        );
 
-  /// Returns a shallow copy of this [BadgeClue]
+  /// Returns a shallow copy of this [PersonPlace]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   @override
-  BadgeClue copyWith({
-    String? id,
-    String? holder,
+  PersonPlace copyWith({
+    String? person,
     String? job,
+    String? place,
   }) {
-    return BadgeClue(
-      id: id ?? this.id,
-      holder: holder ?? this.holder,
+    return PersonPlace(
+      person: person ?? this.person,
       job: job ?? this.job,
+      place: place ?? this.place,
     );
   }
 }

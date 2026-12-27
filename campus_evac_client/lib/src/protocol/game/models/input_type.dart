@@ -18,7 +18,7 @@ enum InputType implements _isc.SerializableModel {
   /// The evacuee picks up the access card.
   takeCard,
 
-  /// The evacuee acts on a target: scan, report, isolate, revoke or request.
+  /// The evacuee acts on a target: scan, report, isolate, reset or request.
   choose,
 
   /// The warden authorizes a target.
