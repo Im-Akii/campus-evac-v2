@@ -48,7 +48,7 @@ enum SignArt {
   view(380, 300),
   duty(448, 312),
   drives(448, 264),
-  onAir(256, 160),
+  calls(256, 160),
   blackboard(512, 180),
   gymName(448, 176),
   wifi(256, 160),
@@ -65,12 +65,12 @@ enum SignArt {
   mail(256, 160),
   secured(256, 160),
   idle(256, 160),
-  badge(176, 220),
+  accounts(176, 220),
   gate(176, 220),
   gateOpen(176, 220),
   readerLocked(112, 168),
   readerOpen(112, 168),
-  directory(448, 312),
+  people(448, 312),
   menu(448, 112),
   lockdown(448, 112),
   reception(352, 88),
@@ -265,8 +265,8 @@ class _SignPainter {
         _dutyBoard();
       case SignArt.drives:
         _drives();
-      case SignArt.onAir:
-        _monitor(Icons.campaign_outlined, 'Broadcast');
+      case SignArt.calls:
+        _monitor(Icons.phone_in_talk_outlined, 'On hold');
       case SignArt.blackboard:
         _blackboard();
       case SignArt.gymName:
@@ -298,8 +298,8 @@ class _SignPainter {
         _monitor(Icons.verified_user_outlined, 'Secured');
       case SignArt.idle:
         _monitor(Icons.lock_outline, 'Signed out', ink: Sign.muted);
-      case SignArt.badge:
-        _panel(Icons.badge_outlined, 'Badge\nterminal');
+      case SignArt.accounts:
+        _panel(Icons.manage_accounts_outlined, 'Account\nterminal');
       case SignArt.gate:
         _panel(Icons.meeting_room_outlined, 'Front\ndoors');
       case SignArt.gateOpen:
@@ -308,8 +308,8 @@ class _SignPainter {
         _reader(const Color(0xFFFF6A5C), Icons.contactless_outlined);
       case SignArt.readerOpen:
         _reader(_lit, Icons.check);
-      case SignArt.directory:
-        _directory();
+      case SignArt.people:
+        _people();
       case SignArt.menu:
         _fill(Sign.panel);
         _text('Soup   Salad   Pasta   Fruit', _all.deflate(18), Sign.pale);
@@ -730,39 +730,33 @@ class _SignPainter {
   }
 
   /// A floor map for show. The real routes are on the evacuee's screen.
-  void _directory() {
+  void _people() {
     _fill(Sign.raised);
     _outline(Sign.muted, width: 5);
     _text(
-      'Campus directory',
+      'Who is where',
       Rect.fromLTWH(24, 18, size.width - 48, 44),
       Sign.text,
     );
-    Offset at(double x, double y) =>
-        Offset(size.width * x, 66 + (size.height - 66) * y);
-    final route = Paint()
-      ..color = _lit
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
-    final hub = at(0.5, 0.52);
-    final room = Paint()..color = const Color(0xFF9CC4AE);
-    for (final place in [
-      at(0.2, 0.26),
-      at(0.5, 0.18),
-      at(0.8, 0.26),
-      at(0.2, 0.76),
-      at(0.8, 0.76),
-    ]) {
+    // A person, and the room they are in, line by line.
+    final person = Paint()..color = const Color(0xFF9CC4AE);
+    final room = Paint()..color = _lit;
+    for (final (i, (name, place)) in const [
+      (0.30, 0.24),
+      (0.24, 0.30),
+      (0.33, 0.20),
+      (0.27, 0.26),
+    ].indexed) {
+      final y = 96.0 + i * 54;
+      RRect bar(double x, double width) => RRect.fromRectAndRadius(
+        Rect.fromLTWH(size.width * x, y - 9, size.width * width, 18),
+        const Radius.circular(4),
+      );
       canvas
-        ..drawLine(hub, place, route)
-        ..drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: place, width: 86, height: 46),
-            const Radius.circular(4),
-          ),
-          room,
-        );
+        ..drawCircle(Offset(size.width * 0.12, y - 6), 9, person)
+        ..drawRRect(bar(0.09, 0.06), person)
+        ..drawRRect(bar(0.19, name), person)
+        ..drawRRect(bar(0.60, place), room);
     }
-    canvas.drawCircle(hub, 13, Paint()..color = _lit);
   }
 }

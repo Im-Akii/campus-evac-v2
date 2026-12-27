@@ -10,17 +10,10 @@ import '../ui/touch.dart';
 
 String incidentTitle(RoomId room) => switch (room) {
   RoomId.foyer => 'Locked corridor',
-  RoomId.library => 'Fake message in the mail',
-  RoomId.lab => 'Suspicious network activity',
-  RoomId.cafeteria => 'Copied badge in use',
   RoomId.yard => 'Front doors',
-  RoomId.serverRoom => 'Files damaged',
-  RoomId.staffRoom => 'Account with too much access',
-  RoomId.broadcast => 'Fake announcements',
-  RoomId.gym => 'Fake Wi-Fi',
   RoomId.field => 'Gate to the field',
-  RoomId.gate => 'Whose account was stolen?',
-  _ => room.label,
+  // The same words as on the evacuee's screens.
+  _ => alertIn(room) ?? room.label,
 };
 
 /// The room's incident: what it is, the evidence, and the decision.
@@ -127,9 +120,9 @@ class Evidence extends StatelessWidget {
   Widget build(BuildContext context) {
     final panel = view.warden;
     final cards = panel?.cards;
-    final domains = panel?.trustedDomains;
+    final sites = panel?.realSites;
     final traffic = panel?.traffic;
-    final sightings = panel?.sightings;
+    final signIns = panel?.signIns;
     final attackBegan = panel?.attackBegan;
     final accounts = panel?.accounts;
     final contacts = panel?.contacts;
@@ -139,7 +132,7 @@ class Evidence extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (cards != null) _Cards(cards),
-        if (domains != null) _Domains(domains),
+        if (sites != null) _Sites(sites),
         if (traffic != null)
           _Traffic(
             traffic,
@@ -147,7 +140,7 @@ class Evidence extends StatelessWidget {
             marks: view.marks,
             onMark: onMark,
           ),
-        if (sightings != null) _Sightings(sightings),
+        if (signIns != null) _SignIns(signIns),
         if (attackBegan != null) _Attack(attackBegan),
         if (accounts != null) _Accounts(accounts),
         if (contacts != null) _Contacts(contacts),
@@ -249,20 +242,20 @@ class _Cards extends StatelessWidget {
   );
 }
 
-class _Domains extends StatelessWidget {
-  const _Domains(this.domains);
-  final List<String> domains;
+class _Sites extends StatelessWidget {
+  const _Sites(this.sites);
+  final List<String> sites;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       // A long list goes side by side where there is space for it.
-      final columns = domains.length > 3 && box.maxWidth > 480 ? 2 : 1;
+      final columns = sites.length > 3 && box.maxWidth > 480 ? 2 : 1;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Heading('Trusted domains. Real campus mail uses only these.'),
-          for (var first = 0; first < domains.length; first += columns)
+          const _Heading('Websites that the school really uses'),
+          for (var first = 0; first < sites.length; first += columns)
             Container(
               decoration: _rule,
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -270,8 +263,8 @@ class _Domains extends StatelessWidget {
                 children: [
                   for (var i = first; i < first + columns; i++)
                     Expanded(
-                      child: i < domains.length
-                          ? _domain(domains[i])
+                      child: i < sites.length
+                          ? _site(sites[i])
                           : const SizedBox.shrink(),
                     ),
                 ],
@@ -282,11 +275,11 @@ class _Domains extends StatelessWidget {
     },
   );
 
-  Widget _domain(String domain) => Row(
+  Widget _site(String site) => Row(
     children: [
       const Icon(Icons.check_circle, color: Sign.bright, size: 19),
       const SizedBox(width: 10),
-      Expanded(child: Text(domain, style: strong(18))),
+      Expanded(child: Text(site, style: strong(18))),
     ],
   );
 }
@@ -310,7 +303,7 @@ class _Traffic extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _Heading('Traffic leaving each computer'),
+      const _Heading('What each computer sends, and where to'),
       for (final row in rows)
         Container(
           decoration: _rule,
@@ -346,12 +339,25 @@ class _Traffic extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         SizedBox(
-          width: 118,
+          width: 126,
           child: cutOff
               ? Text('Cut off', style: strong(16, Sign.bright))
-              : Text(
-                  '${row.megabytes} MB/s${busy ? ', high' : ''}',
-                  style: strong(16, busy ? Sign.amber : Sign.text),
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${row.megabytes} MB/s${busy ? ', high' : ''}',
+                      style: strong(16, busy ? Sign.amber : Sign.text),
+                    ),
+                    // Never cut off, so that it can be read out.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'to ${row.sendsTo}',
+                        style: plain(14, Sign.muted),
+                      ),
+                    ),
+                  ],
                 ),
         ),
         if (onMark != null)
@@ -368,73 +374,37 @@ class _Traffic extends StatelessWidget {
   }
 }
 
-/// Where cameras saw each badge, two sightings to a line with the time between
-/// them.
-class _Sightings extends StatelessWidget {
-  const _Sightings(this.sightings);
-  final List<BadgeSighting> sightings;
+/// Where each account is used right now. Whether its owner is there, only the
+/// evacuee can see.
+class _SignIns extends StatelessWidget {
+  const _SignIns(this.rows);
+  final List<SignIn> rows;
 
   @override
-  Widget build(BuildContext context) {
-    final byBadge = <String, List<BadgeSighting>>{};
-    for (final sighting in sightings) {
-      byBadge.putIfAbsent(sighting.badge, () => []).add(sighting);
-    }
-    return LayoutBuilder(
-      builder: (context, box) {
-        // Place and time share a line where there is space for both.
-        final oneLine = box.maxWidth > 540;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _Heading('Where the door cameras saw each badge'),
-            for (final MapEntry(key: badge, value: seen) in byBadge.entries)
-              Container(
-                decoration: _rule,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    SizedBox(width: 72, child: Text(badge, style: strong(18))),
-                    Expanded(child: _seen(seen.first, oneLine: oneLine)),
-                    const Icon(
-                      Icons.arrow_forward,
-                      color: Sign.muted,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(child: _seen(seen.last, oneLine: oneLine)),
-                    SizedBox(
-                      width: 88,
-                      child: Text(
-                        '${seen.last.second - seen.first.second} s apart',
-                        textAlign: TextAlign.right,
-                        style: strong(16),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _seen(BadgeSighting sighting, {required bool oneLine}) => Text.rich(
-    TextSpan(
-      text: sighting.place,
-      style: strong(16),
-      children: [
-        TextSpan(
-          text: '${oneLine ? '  ' : '\n'}${sighting.time}',
-          style: plain(14, Sign.muted),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _Heading('Where each account is signed in right now'),
+      for (final row in rows)
+        Container(
+          decoration: _rule,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              const Icon(Icons.account_circle, color: Sign.pale, size: 20),
+              const SizedBox(width: 10),
+              SizedBox(width: 118, child: Text(row.person, style: strong(18))),
+              const Icon(Icons.computer, color: Sign.muted, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(row.place, style: strong(17))),
+            ],
+          ),
         ),
-      ],
-    ),
+    ],
   );
 }
 
-/// When the attack began, which no drive can tell.
+/// When the ransomware started, which no drive can tell.
 class _Attack extends StatelessWidget {
   const _Attack(this.time);
   final String time;
@@ -451,13 +421,13 @@ class _Attack extends StatelessWidget {
           children: [
             const Icon(Icons.history, color: Sign.amber, size: 24),
             const SizedBox(width: 12),
-            Text('The attack began at ', style: plain(18)),
+            Text('Ransomware started at ', style: plain(18)),
             Text(time, style: strong(24, Sign.amber)),
           ],
         ),
       ),
       Text(
-        'Anything saved after that may be damaged too.',
+        'Everything saved after that is locked too.',
         style: plain(15, Sign.muted),
       ),
     ],
@@ -472,7 +442,7 @@ class _Accounts extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _Heading('What each account may use'),
+      const _Heading('What each account has the right to use'),
       for (final account in accounts)
         Container(
           decoration: _rule,
@@ -541,7 +511,7 @@ class _AccessPoints extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _Heading('Where the school\'s access points belong'),
+      const _Heading('Where the school\'s Wi-Fi boxes belong, by code'),
       // Two to a line, so that all of them are in sight.
       for (var first = 0; first < points.length; first += 2)
         Container(
@@ -728,9 +698,9 @@ class Decision extends StatelessWidget {
       button: 'Authorize card',
     ),
     RoomId.library => (
-      waiting: 'When your partner reports a message, you approve it here.',
-      ask: 'Which message did your partner report?',
-      button: 'Approve quarantine',
+      waiting: 'When your partner reports an email, you block it here.',
+      ask: 'Which email did your partner report?',
+      button: 'Block email',
     ),
     RoomId.lab => (
       waiting: 'When your partner isolates a computer, you authorize it here.',
@@ -738,9 +708,9 @@ class Decision extends StatelessWidget {
       button: 'Authorize isolation',
     ),
     RoomId.cafeteria => (
-      waiting: 'When your partner revokes a badge, you approve it here.',
-      ask: 'Which badge did your partner revoke?',
-      button: 'Approve revocation',
+      waiting: 'When your partner resets a password, you approve it here.',
+      ask: 'Whose password did your partner reset?',
+      button: 'Approve reset',
     ),
     RoomId.yard => (
       waiting:
@@ -754,14 +724,14 @@ class Decision extends StatelessWidget {
       button: 'Approve restore',
     ),
     RoomId.staffRoom => (
-      waiting: 'When your partner removes access, you approve it here.',
-      ask: 'Whose access did your partner remove?',
+      waiting: 'When your partner removes rights, you approve it here.',
+      ask: 'Whose rights did your partner remove?',
       button: 'Approve removal',
     ),
     RoomId.broadcast => (
-      waiting: 'When your partner picks an announcement, you approve it here.',
-      ask: 'Which announcement did your partner pick?',
-      button: 'Approve broadcast',
+      waiting: 'When your partner picks a caller, you approve it here.',
+      ask: 'Which caller did your partner put through?',
+      button: 'Approve caller',
     ),
     RoomId.gym => (
       waiting: 'When your partner blocks a network, you approve it here.',

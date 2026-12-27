@@ -618,7 +618,7 @@ void _wallFittings(MeshBaker mesh) {
   // The directory's frame.
   mesh.box(
     vm.Vector3(14, 1.75, -10 + wallThickness / 2 + 0.025),
-    vm.Vector3(2.42, 2.3 / SignArt.directory.aspect + 0.12, 0.05),
+    vm.Vector3(2.42, 2.3 / SignArt.people.aspect + 0.12, 0.05),
     Finish.steel,
   );
 

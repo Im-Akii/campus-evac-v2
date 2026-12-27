@@ -14,7 +14,7 @@ typedef Waypoint = ({String label, double x, double y, double z});
 Waypoint? waypointFor(
   GameView view,
   Spot at, {
-  required bool knowsRoutes,
+  required bool knowsPeople,
 }) {
   if (!view.isPlaying) return null;
   final target = view.headingRoom;
@@ -63,7 +63,7 @@ Waypoint? waypointFor(
       DeviceKind.mailTerminal,
     ),
     (MissionStep.investigate, RoomId.cafeteria) => device(
-      knowsRoutes ? DeviceKind.badgeTerminal : DeviceKind.directory,
+      knowsPeople ? DeviceKind.accountTerminal : DeviceKind.peopleBoard,
     ),
     (MissionStep.investigate, RoomId.yard) => device(DeviceKind.gateRelease),
     (MissionStep.investigate, RoomId.gym) => device(DeviceKind.wifiScanner),
@@ -85,7 +85,7 @@ Waypoint? waypointFor(
       DeviceKind.dutyBoard,
     ),
     (MissionStep.investigate, RoomId.broadcast) => device(
-      DeviceKind.broadcastConsole,
+      DeviceKind.callConsole,
     ),
     _ => null,
   };
@@ -158,9 +158,9 @@ Device? deviceInFront(
           ready: true,
         ),
         DeviceKind.computer => (label: 'Inspect ${device.id}', ready: true),
-        DeviceKind.directory => (label: 'Read the directory', ready: true),
-        DeviceKind.badgeTerminal => (
-          label: 'Open the badge terminal',
+        DeviceKind.peopleBoard => (label: 'Read the people board', ready: true),
+        DeviceKind.accountTerminal => (
+          label: 'Open the account terminal',
           ready: true,
         ),
         DeviceKind.backupRack => (
@@ -168,8 +168,8 @@ Device? deviceInFront(
           ready: true,
         ),
         DeviceKind.dutyBoard => (label: 'Read the duty board', ready: true),
-        DeviceKind.broadcastConsole => (
-          label: 'Open the broadcast console',
+        DeviceKind.callConsole => (
+          label: 'Open the call console',
           ready: true,
         ),
         DeviceKind.wifiScanner => (

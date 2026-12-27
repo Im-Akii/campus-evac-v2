@@ -64,7 +64,7 @@ class _EvacueeViewState extends State<EvacueeView> {
 
   /// The screen that is open, if any.
   Device? _open;
-  bool _knowsRoutes = false;
+  bool _knowsPeople = false;
 
   /// Keys that were down when the window lost the keyboard. It is never told
   /// when they go up, and nobody should keep walking because of that.
@@ -233,15 +233,15 @@ class _EvacueeViewState extends State<EvacueeView> {
         playCue(Cue.scan);
         _walker.report();
         widget.connection.act(InputType.choose, _view.evacuee?.gateCode);
-      case DeviceKind.directory:
-        _knowsRoutes = true;
+      case DeviceKind.peopleBoard:
+        _knowsPeople = true;
         _openScreen(device);
       case DeviceKind.mailTerminal ||
           DeviceKind.computer ||
-          DeviceKind.badgeTerminal ||
+          DeviceKind.accountTerminal ||
           DeviceKind.backupRack ||
           DeviceKind.dutyBoard ||
-          DeviceKind.broadcastConsole ||
+          DeviceKind.callConsole ||
           DeviceKind.wifiScanner ||
           DeviceKind.gateTerminal:
         _openScreen(device);
@@ -388,7 +388,7 @@ class _EvacueeViewState extends State<EvacueeView> {
       x: _walker.x,
       z: _walker.z,
       floor: _walker.floor,
-    ), knowsRoutes: _knowsRoutes);
+    ), knowsPeople: _knowsPeople);
     return [
       for (final id in view.marks)
         if (deviceById(id) case final device?)

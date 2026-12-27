@@ -465,7 +465,7 @@ Map<RoomId, SignMesh> buildSigns({required bool onWalls}) {
   }
   cafeteria
     ..add(
-      SignArt.directory,
+      SignArt.people,
       vm.Vector3(14, 1.75, -10 + face + 0.05),
       facing(Side.south),
       width: 2.3,

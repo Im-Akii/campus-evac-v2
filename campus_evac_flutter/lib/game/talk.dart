@@ -89,18 +89,18 @@ List<String> _fromInside(GameView view, EvacueePanel panel) => [
   else ...[
     if (panel.cardId case final card?) 'My card says $card',
     for (final email in panel.emails ?? const <EmailClue>[])
-      '${email.id} is from ${email.senderAddress}',
+      '${email.id} leads to ${email.link}',
     for (final computer in panel.computers ?? const <ComputerClue>[])
       '${computer.id}: ${computer.activity}',
-    for (final route in panel.routes ?? const <RouteTime>[])
-      '${route.from} to ${route.to} takes ${route.seconds} s',
+    for (final row in panel.people ?? const <PersonPlace>[])
+      '${row.person} is in the ${row.place}',
     for (final drive in panel.drives ?? const <DriveClue>[])
       '${drive.id}: ${drive.made}, '
           '${drive.isComplete ? 'complete' : 'failed'}',
     for (final row in panel.duties ?? const <DutyRow>[])
       '${row.person}, ${row.job.toLowerCase()}: ${row.needs.join(', ')}',
-    for (final item in panel.announcements ?? const <AnnouncementClue>[])
-      '${item.id}: ${item.person}, number ${item.phone}',
+    for (final call in panel.calls ?? const <CallClue>[])
+      '${call.id}: ${call.person}, number ${call.phone}',
     for (final network in panel.networks ?? const <NetworkClue>[])
       '${network.id} has the code ${network.code}',
     ..._clearing(panel.cleared),
@@ -116,14 +116,15 @@ List<String> _fromTheDesk(GameView view, WardenPanel panel) => [
   if (view.marks.isNotEmpty) 'Go to ${view.marks.join(' and ')}',
   for (final card in panel.cards ?? const <AccessCard>[])
     '${card.id} is for ${card.issuedTo}',
-  for (final domain in panel.trustedDomains ?? const <String>[])
-    '$domain is trusted',
+  for (final site in panel.realSites ?? const <String>[])
+    '$site is a real website',
   for (final row in panel.traffic ?? const <TrafficRow>[])
-    '${row.id} sends ${row.megabytes} MB/s',
-  ..._sightings(panel.sightings ?? const []),
-  if (panel.attackBegan case final time?) 'The attack began at $time',
+    '${row.id} sends ${row.megabytes} MB/s to ${row.sendsTo}',
+  for (final row in panel.signIns ?? const <SignIn>[])
+    '${row.person} is signed in from the ${row.place}',
+  if (panel.attackBegan case final time?) 'The ransomware started at $time',
   for (final row in panel.accounts ?? const <AccountRow>[])
-    '${row.person} may use ${row.allowed.join(', ')}',
+    '${row.person} has the rights ${row.allowed.join(', ')}',
   for (final row in panel.contacts ?? const <StaffContact>[])
     '${row.person}: number ${row.phone}, '
         '${row.isOnDuty ? 'on duty' : 'off duty'}',
@@ -138,16 +139,3 @@ List<String> _fromTheDesk(GameView view, WardenPanel panel) => [
 Iterable<String> _clearing(List<String>? cleared) => [
   for (final person in cleared ?? const <String>[]) 'My logs clear $person',
 ];
-
-Iterable<String> _sightings(List<BadgeSighting> sightings) {
-  final byBadge = <String, List<BadgeSighting>>{};
-  for (final sighting in sightings) {
-    byBadge.putIfAbsent(sighting.badge, () => []).add(sighting);
-  }
-  return byBadge.entries.map(
-    (entry) =>
-        '${entry.key}: ${entry.value.first.place} to '
-        '${entry.value.last.place} in '
-        '${entry.value.last.second - entry.value.first.second} s',
-  );
-}

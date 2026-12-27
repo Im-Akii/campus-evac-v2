@@ -38,18 +38,15 @@ class Terminal extends StatelessWidget {
           for (final email in panel?.emails ?? const <EmailClue>[]) email.id,
         ],
         DeviceKind.computer => [device.id],
-        DeviceKind.badgeTerminal => [
-          for (final badge in panel?.badges ?? const <BadgeClue>[]) badge.id,
-        ],
+        DeviceKind.accountTerminal => panel?.logins ?? const [],
         DeviceKind.backupRack => [
           for (final drive in panel?.drives ?? const <DriveClue>[]) drive.id,
         ],
         DeviceKind.dutyBoard => [
           for (final row in panel?.duties ?? const <DutyRow>[]) row.person,
         ],
-        DeviceKind.broadcastConsole => [
-          for (final item in panel?.announcements ?? const <AnnouncementClue>[])
-            item.id,
+        DeviceKind.callConsole => [
+          for (final call in panel?.calls ?? const <CallClue>[]) call.id,
         ],
         DeviceKind.wifiScanner => [
           for (final network in panel?.networks ?? const <NetworkClue>[])
@@ -80,10 +77,10 @@ class Terminal extends StatelessWidget {
           onChoose,
         ),
       ),
-      DeviceKind.directory => (
-        Icons.map_outlined,
-        'Campus directory',
-        _Routes(panel?.routes),
+      DeviceKind.peopleBoard => (
+        Icons.groups_outlined,
+        'Who is where right now',
+        _People(panel?.people),
       ),
       DeviceKind.backupRack => (
         Icons.storage,
@@ -95,10 +92,10 @@ class Terminal extends StatelessWidget {
         'Duty board',
         _Duties(panel?.duties, panel?.chosen, onChoose),
       ),
-      DeviceKind.broadcastConsole => (
-        Icons.campaign_outlined,
-        'Broadcast console',
-        _Announcements(panel?.announcements, panel?.chosen, onChoose),
+      DeviceKind.callConsole => (
+        Icons.phone_in_talk_outlined,
+        'Callers on hold',
+        _Calls(panel?.calls, panel?.chosen, onChoose),
       ),
       DeviceKind.wifiScanner => (
         Icons.wifi_find,
@@ -107,7 +104,7 @@ class Terminal extends StatelessWidget {
       ),
       DeviceKind.gateTerminal => (
         Icons.person_search,
-        'Whose account was stolen?',
+        'Gate terminal',
         _Suspects(
           panel?.suspects,
           panel?.cleared ?? const [],
@@ -116,9 +113,9 @@ class Terminal extends StatelessWidget {
         ),
       ),
       _ => (
-        Icons.badge_outlined,
-        'Badge terminal',
-        _Badges(panel?.badges, panel?.chosen, onChoose),
+        Icons.manage_accounts_outlined,
+        'Accounts signed in now',
+        _Logins(panel?.logins, panel?.chosen, onChoose),
       ),
     };
     return Stack(
@@ -147,13 +144,15 @@ class Terminal extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Header(icon, title, onClose),
+                    if (alertIn(device.incident) case final alert?)
+                      _Alert(alert),
                     Flexible(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
                         child: body,
                       ),
                     ),
-                    if (device.kind != DeviceKind.directory || talk != null)
+                    if (device.kind != DeviceKind.peopleBoard || talk != null)
                       _Status(
                         talk: talk,
                         chosen: panel?.chosen,
@@ -195,6 +194,26 @@ class _Header extends StatelessWidget {
           icon: const Icon(Icons.close, size: 20),
           label: Text(withKey('Close', 'E')),
         ),
+      ],
+    ),
+  );
+}
+
+/// What the hacker is doing here, so that it is clear what to look for.
+class _Alert extends StatelessWidget {
+  const _Alert(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: const Color(0xFF9C3B32),
+    padding: const EdgeInsets.fromLTRB(22, 7, 20, 6),
+    child: Row(
+      spacing: 12,
+      children: [
+        const Icon(Icons.warning_amber, color: Colors.white, size: 20),
+        Expanded(child: Text(text, style: strong(16, Colors.white))),
       ],
     ),
   );
@@ -247,21 +266,21 @@ class _Status extends StatelessWidget {
                             'confirm the same one.'
                       : switch (kind) {
                           DeviceKind.mailTerminal =>
-                            'Your warden knows which domains are trusted. '
-                                'Read yours out.',
+                            'Your warden knows which websites are real. Read '
+                                'out where each button leads.',
                           DeviceKind.computer =>
-                            'Your warden sees how busy each computer is. Say '
-                                'what this one is doing.',
-                          DeviceKind.directory =>
-                            'Your warden saw where each badge was used. '
-                                'Say how long each route takes.',
+                            'Your warden sees what each computer sends. Say '
+                                'what is open on this one.',
+                          DeviceKind.peopleBoard =>
+                            'Your warden sees where each account is signed '
+                                'in. Say where everybody is.',
                           DeviceKind.backupRack =>
-                            'Your warden knows when the attack began. Later '
-                                'backups may be damaged too.',
+                            'Your warden knows when the ransomware started. '
+                                'Later backups are locked too.',
                           DeviceKind.dutyBoard =>
-                            'Your warden sees what each account may use. '
+                            'Your warden sees the rights of each account. '
                                 'Read out what each job needs.',
-                          DeviceKind.broadcastConsole =>
+                          DeviceKind.callConsole =>
                             'Your warden has the staff list with the real '
                                 'numbers. Read yours out.',
                           DeviceKind.wifiScanner =>
@@ -271,8 +290,8 @@ class _Status extends StatelessWidget {
                             'Your warden\'s logs clear others than yours. Ask '
                                 'who is left.',
                           _ =>
-                            'Your warden saw where each badge was used. '
-                                'Compare with the directory.',
+                            'Your warden sees where each account is signed '
+                                'in. Compare with the people board.',
                         },
                   style: strong(15, Sign.ink),
                 ),
@@ -442,18 +461,24 @@ class _Emails extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!_isNarrow(context)) _sender(email),
-                // Never broken up, because every letter counts.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    email.senderAddress,
-                    style: strong(16, const Color(0xFF1B6646)),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${email.subject}. ${email.preview}',
-                  style: plain(14.5, Sign.faded),
+                Text(email.subject, style: strong(16, Sign.ink)),
+                Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Button "${email.button}" leads to',
+                      style: plain(14.5, Sign.faded),
+                    ),
+                    // Never broken up, because every letter counts.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        email.link,
+                        style: strong(16, const Color(0xFF1B6646)),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -464,7 +489,7 @@ class _Emails extends StatelessWidget {
 }
 
 Widget _sender(EmailClue email) =>
-    Text(email.senderName, style: strong(17, Sign.ink));
+    Text('From: ${email.senderName}', style: plain(14.5, Sign.faded));
 
 class _Computer extends StatelessWidget {
   const _Computer(this.id, this.computer, this.chosen, this.onChoose);
@@ -533,38 +558,29 @@ class _Computer extends StatelessWidget {
   }
 }
 
-class _Badges extends StatelessWidget {
-  const _Badges(this.badges, this.chosen, this.onChoose);
+/// The accounts that can be reset. Where they are used, only the warden sees.
+class _Logins extends StatelessWidget {
+  const _Logins(this.accounts, this.chosen, this.onChoose);
 
-  final List<BadgeClue>? badges;
+  final List<String>? accounts;
   final String? chosen;
   final ValueChanged<String> onChoose;
 
   @override
   Widget build(BuildContext context) {
-    final badges = this.badges;
-    if (badges == null) return const _Loading();
+    final accounts = this.accounts;
+    if (accounts == null) return const _Loading();
     return Column(
       children: [
-        for (final (i, badge) in badges.indexed)
+        for (final (i, person) in accounts.indexed)
           _Card(
             number: i + 1,
-            of: badges.length,
-            chosen: chosen == badge.id,
-            action: 'Revoke',
-            done: 'Revoking',
-            onPressed: () => onChoose(badge.id),
-            child: Wrap(
-              spacing: 18,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(badge.id, style: strong(22, Sign.ink)),
-                Text(
-                  '${badge.holder}, ${badge.job.toLowerCase()}',
-                  style: plain(16, Sign.faded),
-                ),
-              ],
-            ),
+            of: accounts.length,
+            chosen: chosen == person,
+            action: 'Reset password',
+            done: 'Resetting',
+            onPressed: () => onChoose(person),
+            child: Text(person, style: strong(20, Sign.ink)),
           ),
       ],
     );
@@ -644,7 +660,7 @@ class _Duties extends StatelessWidget {
             number: i + 1,
             of: duties.length,
             chosen: chosen == row.person,
-            action: 'Remove access',
+            action: 'Remove rights',
             done: 'Removing',
             onPressed: () => onChoose(row.person),
             child: Column(
@@ -664,36 +680,36 @@ class _Duties extends StatelessWidget {
   }
 }
 
-class _Announcements extends StatelessWidget {
-  const _Announcements(this.items, this.chosen, this.onChoose);
+class _Calls extends StatelessWidget {
+  const _Calls(this.calls, this.chosen, this.onChoose);
 
-  final List<AnnouncementClue>? items;
+  final List<CallClue>? calls;
   final String? chosen;
   final ValueChanged<String> onChoose;
 
   @override
   Widget build(BuildContext context) {
-    final items = this.items;
-    if (items == null) return const _Loading();
+    final calls = this.calls;
+    if (calls == null) return const _Loading();
     return Column(
       children: [
-        for (final (i, item) in items.indexed)
+        for (final (i, call) in calls.indexed)
           _Card(
             number: i + 1,
-            of: items.length,
-            chosen: chosen == item.id,
-            action: 'Play',
-            done: 'Playing',
-            onPressed: () => onChoose(item.id),
+            of: calls.length,
+            chosen: chosen == call.id,
+            action: 'Put through',
+            done: 'Connecting',
+            onPressed: () => onChoose(call.id),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${item.person}, call back on ${item.phone}',
+                  '${call.person}, calling from ${call.phone}',
                   style: strong(17, Sign.ink),
                 ),
                 const SizedBox(height: 2),
-                Text('"${item.text}"', style: plain(15.5, Sign.faded)),
+                Text('"${call.text}"', style: plain(15.5, Sign.faded)),
               ],
             ),
           ),
@@ -805,74 +821,52 @@ class _Suspects extends StatelessWidget {
   }
 }
 
-/// How long each route takes, drawn as a line between two places.
-class _Routes extends StatelessWidget {
-  const _Routes(this.routes);
+/// Where everybody is. Nobody can be in two rooms, but a password can.
+class _People extends StatelessWidget {
+  const _People(this.people);
 
-  final List<RouteTime>? routes;
+  final List<PersonPlace>? people;
 
   @override
   Widget build(BuildContext context) {
-    final routes = this.routes;
-    if (routes == null) return const _Loading();
-    Widget place(String name) => Container(
-      padding: const EdgeInsets.fromLTRB(8, 13, 8, 10),
-      decoration: BoxDecoration(
-        color: Sign.panel,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(name, textAlign: TextAlign.center, style: strong(17)),
-    );
+    final people = this.people;
+    if (people == null) return const _Loading();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Shortest time on foot, in either direction',
-          style: strong(17, Sign.ink),
-        ),
-        const SizedBox(height: 12),
-        for (final route in routes)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+        for (final row in people)
+          Container(
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFBFD6C8))),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 9),
             child: Row(
               children: [
-                Expanded(child: place(route.from)),
-                SizedBox(
-                  width: _isNarrow(context) ? 94 : 164,
-                  child: Stack(
-                    alignment: Alignment.center,
+                Expanded(
+                  child: Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Container(height: 4, color: Sign.green),
-                      Container(
-                        color: Sign.paper,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            spacing: 4,
-                            children: [
-                              const Icon(
-                                Icons.directions_walk,
-                                color: Sign.ink,
-                              ),
-                              Text(
-                                '${route.seconds} s',
-                                style: strong(22, Sign.ink),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      Text(row.person, style: strong(19, Sign.ink)),
+                      Text(row.job, style: plain(15.5, Sign.faded)),
                     ],
                   ),
                 ),
-                Expanded(child: place(route.to)),
+                const Icon(Icons.place, size: 19, color: Color(0xFF1B6646)),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 122,
+                  child: Text(
+                    row.place,
+                    style: strong(18, const Color(0xFF1B6646)),
+                  ),
+                ),
               ],
             ),
           ),
+        const SizedBox(height: 12),
         Text(
-          'Nobody can walk a route faster than this. Compare with what your '
-          'warden saw, then use the badge terminal.',
+          'Then reset the stolen password at the account terminal.',
           style: plain(15, Sign.faded),
         ),
       ],

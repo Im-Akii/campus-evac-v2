@@ -21,11 +21,11 @@ import 'fake_server.dart';
 import 'views.dart';
 
 EmailClue email(int number) => EmailClue(
-  id: 'Message $number',
-  senderName: 'Sender $number',
-  senderAddress: 'desk@campus-$number.test',
-  subject: 'Subject $number',
-  preview: 'Preview $number.',
+  id: 'Email $number',
+  senderName: 'Student Records',
+  subject: 'Last reminder $number: a signature is missing',
+  button: 'Check my bank details',
+  link: 'westhaven-service$number.test',
 );
 
 void main() {
@@ -51,7 +51,7 @@ void main() {
       return chosen;
     }
 
-    testWidgets('mail shows the real address and reports one message', (
+    testWidgets('mail shows where a button leads and reports one email', (
       tester,
     ) async {
       final chosen = await open(
@@ -59,12 +59,14 @@ void main() {
         deviceOf(DeviceKind.mailTerminal),
         EvacueePanel(emails: [for (var i = 1; i <= 3; i++) email(i)]),
       );
-      expect(find.text('desk@campus-2.test'), findsOneWidget);
+      expect(find.text('westhaven-service2.test'), findsOneWidget);
       await tester.tap(find.text('Report').at(1));
-      expect(chosen, ['Message 2']);
+      expect(chosen, ['Email 2']);
+      // The same words as on the desk, so that both know what to look for.
+      expect(find.text(alertIn(RoomId.library)!), findsOneWidget);
     });
 
-    testWidgets('all messages look the same until one is reported', (
+    testWidgets('all emails look the same until one is reported', (
       tester,
     ) async {
       await open(
@@ -83,58 +85,65 @@ void main() {
         EvacueePanel(
           computers: [
             ComputerClue(id: 'PC-01', activity: 'Idle.'),
-            ComputerClue(id: 'PC-02', activity: 'Backup running.'),
+            ComputerClue(id: 'PC-02', activity: 'Uploading a video.'),
           ],
         ),
       );
-      expect(find.text('Backup running.'), findsOneWidget);
+      expect(find.text('Uploading a video.'), findsOneWidget);
       expect(find.text('Idle.'), findsNothing);
       await tester.tap(find.text('Isolate PC-02'));
       expect(chosen, ['PC-02']);
     });
 
-    testWidgets('the directory shows each route and its time', (tester) async {
+    testWidgets('the people board shows who is where', (tester) async {
       await open(
         tester,
-        deviceOf(DeviceKind.directory),
+        deviceOf(DeviceKind.peopleBoard),
         EvacueePanel(
-          routes: [RouteTime(from: 'Library', to: 'Gallery', seconds: 45)],
+          people: [
+            PersonPlace(
+              person: 'R. Menon',
+              job: 'Catering',
+              place: 'Music Room',
+            ),
+          ],
         ),
       );
-      expect(find.text('Library'), findsOneWidget);
-      expect(find.text('45 s'), findsOneWidget);
+      expect(find.text('R. Menon'), findsOneWidget);
+      expect(find.text('Music Room'), findsOneWidget);
     });
 
-    testWidgets('a badge can be revoked, and the screen can be closed', (
+    testWidgets('a password can be reset, and the screen can be closed', (
       tester,
     ) async {
       final chosen = await open(
         tester,
-        deviceOf(DeviceKind.badgeTerminal),
-        EvacueePanel(
-          badges: [BadgeClue(id: 'B-204', holder: 'R. Menon', job: 'Catering')],
-        ),
+        deviceOf(DeviceKind.accountTerminal),
+        EvacueePanel(logins: ['R. Menon']),
       );
-      await tester.tap(find.text('Revoke'));
+      await tester.tap(find.text('Reset password'));
       await tester.tap(find.text('Close (E)'));
-      expect(chosen, ['B-204', 'closed']);
+      expect(chosen, ['R. Menon', 'closed']);
     });
 
-    testWidgets('all of them fit on a phone, with the address in one piece', (
+    testWidgets('all of them fit on a phone, with the website in one piece', (
       tester,
     ) async {
       final panel = EvacueePanel(
-        chosen: 'Message 2',
+        chosen: 'Email 2',
         emails: [for (var i = 1; i <= 5; i++) email(i)],
-        badges: [BadgeClue(id: 'B-204', holder: 'R. Menon', job: 'Catering')],
+        logins: ['R. Menon', 'S. Lindqvist'],
         computers: [ComputerClue(id: 'PC-01', activity: 'Idle.')],
-        routes: [RouteTime(from: 'Library', to: 'Lecture', seconds: 45)],
+        people: [
+          for (final name in ['R. Menon', 'S. Lindqvist'])
+            PersonPlace(person: name, job: 'Maintenance', place: 'Science Lab'),
+        ],
       );
       for (final kind in [
         DeviceKind.mailTerminal,
         DeviceKind.computer,
-        DeviceKind.directory,
-        DeviceKind.badgeTerminal,
+        DeviceKind.peopleBoard,
+        DeviceKind.accountTerminal,
       ]) {
         final device = deviceOf(kind);
         var switched = 0;
@@ -151,7 +160,7 @@ void main() {
           touch: true,
         );
         expect(find.text('Close'), findsOneWidget);
-        if (kind == DeviceKind.directory) continue;
+        if (kind == DeviceKind.peopleBoard) continue;
         await tester.tap(find.text('Security desk'));
         expect(switched, 1);
       }
@@ -163,8 +172,8 @@ void main() {
       for (final kind in [
         DeviceKind.mailTerminal,
         DeviceKind.computer,
-        DeviceKind.directory,
-        DeviceKind.badgeTerminal,
+        DeviceKind.peopleBoard,
+        DeviceKind.accountTerminal,
       ]) {
         await open(tester, deviceOf(kind), EvacueePanel());
         expect(find.text('Starting up'), findsOneWidget);
@@ -227,26 +236,26 @@ void main() {
           ],
         ),
       );
-      await tester.tap(find.text('Remove access'));
+      await tester.tap(find.text('Remove rights'));
       expect(chosen, ['A. Brook']);
 
       chosen = await open(
         tester,
-        DeviceKind.broadcastConsole,
+        DeviceKind.callConsole,
         EvacueePanel(
-          announcements: [
-            AnnouncementClue(
-              id: 'Announcement 1',
+          calls: [
+            CallClue(
+              id: 'Caller 1',
               person: 'Deputy Head',
               phone: '418',
-              text: 'Close every door behind you.',
+              text: 'Open the back door, quickly!',
             ),
           ],
         ),
       );
-      expect(find.textContaining('call back on 418'), findsOneWidget);
-      await tester.tap(find.text('Play'));
-      expect(chosen, ['Announcement 1']);
+      expect(find.textContaining('calling from 418'), findsOneWidget);
+      await tester.tap(find.text('Put through'));
+      expect(chosen, ['Caller 1']);
     });
   });
 
@@ -467,8 +476,16 @@ void main() {
             warden: WardenPanel(
               targets: ['PC-01', 'PC-02'],
               traffic: [
-                TrafficRow(id: 'PC-01', megabytes: 92),
-                TrafficRow(id: 'PC-02', megabytes: 7),
+                TrafficRow(
+                  id: 'PC-01',
+                  megabytes: 92,
+                  sendsTo: '203.0.113.48',
+                ),
+                TrafficRow(
+                  id: 'PC-02',
+                  megabytes: 7,
+                  sendsTo: 'the school server',
+                ),
               ],
             ),
           ),
@@ -477,12 +494,14 @@ void main() {
       );
       expect(find.text('92 MB/s, high'), findsOneWidget);
       expect(find.text('7 MB/s'), findsOneWidget);
+      expect(find.text('to 203.0.113.48'), findsOneWidget);
+      expect(find.text('to the school server'), findsOneWidget);
       expect(find.text('Marked'), findsOneWidget);
       await tester.tap(find.text('Mark'));
       expect(marked, ['PC-02']);
     });
 
-    testWidgets('badges show how far apart they were seen', (tester) async {
+    testWidgets('sign-ins show from which room', (tester) async {
       await show(
         tester,
         Evidence(
@@ -490,29 +509,16 @@ void main() {
             role: PlayerRole.warden,
             mission: RoomId.cafeteria,
             warden: WardenPanel(
-              targets: ['B-204'],
-              sightings: [
-                BadgeSighting(
-                  badge: 'B-204',
-                  place: 'Library',
-                  time: '14:05:10',
-                  second: 100,
-                ),
-                BadgeSighting(
-                  badge: 'B-204',
-                  place: 'Gallery',
-                  time: '14:05:30',
-                  second: 120,
-                ),
-              ],
+              targets: ['R. Menon'],
+              signIns: [SignIn(person: 'R. Menon', place: 'Workshop')],
             ),
           ),
           onMark: (_) {},
         ),
       );
-      expect(find.text('20 s apart'), findsOneWidget);
-      expect(find.text('Mark the campus directory'), findsOneWidget);
-      expect(find.text('Mark the badge terminal'), findsOneWidget);
+      expect(find.text('Workshop'), findsOneWidget);
+      expect(find.text('Mark the people board'), findsOneWidget);
+      expect(find.text('Mark the account terminal'), findsOneWidget);
     });
 
     Future<List<String>> decide(
@@ -527,7 +533,7 @@ void main() {
           view: gameView(
             role: PlayerRole.warden,
             step: step,
-            warden: WardenPanel(targets: ['Message 1', 'Message 2']),
+            warden: WardenPanel(targets: ['Email 1', 'Email 2']),
           ),
           target: target,
           onPick: (id) => done.add('pick $id'),
@@ -541,32 +547,32 @@ void main() {
       tester,
     ) async {
       await decide(tester, MissionStep.investigate);
-      expect(find.text('Approve quarantine'), findsNothing);
+      expect(find.text('Block email'), findsNothing);
     });
 
     testWidgets('it takes a target to approve', (tester) async {
       var done = await decide(tester, MissionStep.authorize);
       expect(
-        find.text('Which message did your partner report?'),
+        find.text('Which email did your partner report?'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Approve quarantine'));
-      await tester.tap(find.text('Message 2'));
-      expect(done, ['pick Message 2']);
+      await tester.tap(find.text('Block email'));
+      await tester.tap(find.text('Email 2'));
+      expect(done, ['pick Email 2']);
 
-      done = await decide(tester, MissionStep.authorize, target: 'Message 2');
-      await tester.tap(find.text('Approve quarantine'));
-      expect(done, ['approve Message 2']);
+      done = await decide(tester, MissionStep.authorize, target: 'Email 2');
+      await tester.tap(find.text('Block email'));
+      expect(done, ['approve Email 2']);
     });
 
     testWidgets('the decision is in sight in a small window, at any level', (
       tester,
     ) async {
-      final ids = [for (var i = 1; i <= 5; i++) 'B-20$i'];
+      final ids = [for (var i = 1; i <= 5; i++) 'S. Lindqvis$i'];
       final incidents = {
         RoomId.library: WardenPanel(
-          targets: [for (var i = 1; i <= 5; i++) 'Message $i'],
-          trustedDomains: [
+          targets: [for (var i = 1; i <= 5; i++) 'Email $i'],
+          realSites: [
             for (var i = 1; i <= 5; i++) 'westhaven-services$i.test',
           ],
         ),
@@ -574,20 +580,17 @@ void main() {
           targets: [for (var i = 1; i <= 4; i++) 'PC-0$i'],
           traffic: [
             for (var i = 1; i <= 4; i++)
-              TrafficRow(id: 'PC-0$i', megabytes: 88),
+              TrafficRow(
+                id: 'PC-0$i',
+                megabytes: 88,
+                sendsTo: '198.51.100.24$i',
+              ),
           ],
         ),
         RoomId.cafeteria: WardenPanel(
           targets: ids,
-          sightings: [
-            for (final id in ids)
-              for (final second in [0, 45])
-                BadgeSighting(
-                  badge: id,
-                  place: 'Computer Lab',
-                  time: '14:05:10',
-                  second: second,
-                ),
+          signIns: [
+            for (final id in ids) SignIn(person: id, place: 'Science Lab'),
           ],
         ),
       };
@@ -664,7 +667,7 @@ void main() {
       await records(
         RoomId.broadcast,
         WardenPanel(
-          targets: ['Announcement 1'],
+          targets: ['Caller 1'],
           contacts: [
             StaffContact(
               person: 'Head of Safety',

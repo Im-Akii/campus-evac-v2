@@ -293,7 +293,7 @@ class _DeviceLayout extends MultiChildLayoutDelegate {
       final left = switch (device.kind) {
         DeviceKind.cardReader ||
         DeviceKind.gateRelease ||
-        DeviceKind.badgeTerminal => at.dx - pin,
+        DeviceKind.accountTerminal => at.dx - pin,
         // Beside whoever stands in front of it.
         DeviceKind.gatePanel || DeviceKind.gateTerminal => at.dx + 14,
         _ => at.dx - child.width / 2,

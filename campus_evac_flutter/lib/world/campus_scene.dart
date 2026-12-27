@@ -262,7 +262,7 @@ class CampusScene {
     for (final screen in _idle) {
       screen.show(lit(RoomId.library, SignArt.idle));
     }
-    _console.show(lit(RoomId.broadcast, SignArt.onAir));
+    _console.show(lit(RoomId.broadcast, SignArt.calls));
     for (final (i, MapEntry(:key, :value)) in _computers.entries.indexed) {
       final cutOff = key == view.isolatedComputer;
       value.show(
@@ -529,7 +529,7 @@ class CampusScene {
 
     cafeteria.add(
       ScreenFixture(
-        const [SignArt.badge],
+        const [SignArt.accounts],
         vm.Vector3(6.558, 1.38, -6.9),
         facing(Side.east),
         width: 0.6,
@@ -574,7 +574,7 @@ class CampusScene {
     );
 
     _console = ScreenFixture(
-      const [SignArt.onAir],
+      const [SignArt.calls],
       vm.Vector3(0.6, storeyHeight + monitorHeight + 0.05, -8.718),
       facing(Side.south),
       width: monitorWidth,

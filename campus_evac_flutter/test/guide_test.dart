@@ -12,7 +12,7 @@ void main() {
     RoomId mission,
     RoomId at, {
     MissionStep step = MissionStep.investigate,
-    bool knowsRoutes = false,
+    bool knowsPeople = false,
   }) => waypointFor(
     gameView(mission: mission, step: step),
     (
@@ -20,7 +20,7 @@ void main() {
       z: roomById(at).bounds.centerZ,
       floor: roomById(at).floor,
     ),
-    knowsRoutes: knowsRoutes,
+    knowsPeople: knowsPeople,
   )?.label;
 
   test('every step of the way has something to walk to', () {
@@ -36,10 +36,10 @@ void main() {
     expect(wayTo(RoomId.library, RoomId.foyer), 'Library');
     expect(wayTo(RoomId.library, RoomId.library), 'Mail terminal');
     expect(wayTo(RoomId.lab, RoomId.library), 'Computer Lab');
-    expect(wayTo(RoomId.cafeteria, RoomId.cafeteria), 'Campus directory');
+    expect(wayTo(RoomId.cafeteria, RoomId.cafeteria), 'People board');
     expect(
-      wayTo(RoomId.cafeteria, RoomId.cafeteria, knowsRoutes: true),
-      'Badge terminal',
+      wayTo(RoomId.cafeteria, RoomId.cafeteria, knowsPeople: true),
+      'Account terminal',
     );
     expect(wayTo(RoomId.yard, RoomId.cafeteria), 'Main Hall');
     expect(wayTo(RoomId.yard, RoomId.foyer), 'Front door release');
@@ -64,7 +64,7 @@ void main() {
         z: roomById(at).bounds.centerZ,
         floor: roomById(at).floor,
       ),
-      knowsRoutes: false,
+      knowsPeople: false,
     )?.label;
     expect(way(RoomId.foyer), isNull);
     expect(way(RoomId.foyer, stairs: RoomId.westStairs), 'West Stairs');
@@ -89,7 +89,7 @@ void main() {
         step: step,
       ).copyWith(openDoors: [for (final door in open) door.name]),
       (x: x, z: z, floor: 0),
-      knowsRoutes: false,
+      knowsPeople: false,
     )?.label;
     expect(way(RoomId.gym, 0, 3), RoomId.gym.label);
     expect(way(RoomId.gym, 0, 20), RoomId.gym.label);

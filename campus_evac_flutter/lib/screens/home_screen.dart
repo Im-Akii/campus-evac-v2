@@ -123,9 +123,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 16),
         Text(
-          'A hacker has locked the campus and smoke is spreading. One of you '
-          'is inside. The other runs the security desk. Each of you sees half '
-          'of every clue, so keep talking.',
+          'Somebody at school clicked a fake email. Now a hacker has locked '
+          'the campus, and smoke is spreading. One of you is inside, the '
+          'other runs the security desk. Each of you sees half of every clue, '
+          'so keep talking.',
           style: plain(phone ? 17.5 : 20),
         ),
         const SizedBox(height: 12),
