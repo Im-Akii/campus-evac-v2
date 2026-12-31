@@ -1,0 +1,57 @@
+{
+  "name": "Campus Evac escapes",
+  "nodes": [
+    {
+      "id": "5b1c7a52-3f0e-4c1d-9a55-0d6f2b1e7a01",
+      "name": "A team escaped",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "campus-evac-escape",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "5b1c7a52-3f0e-4c1d-9a55-0d6f2b1e7a02",
+      "name": "Post on Discord",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "authentication": "webhook",
+        "operation": "sendLegacy",
+        "content": "=**Level {{ $json.body.level }}: {{ $json.body.levelName }}** escaped in **{{ Math.floor($json.body.seconds / 60) }}:{{ String($json.body.seconds % 60).padStart(2, '0') }}**\n{{ $json.body.score }} of 1000 points, grade {{ $json.body.grade }}, wrong choices: {{ $json.body.wrongChoices }}\nCan you beat it? <https://campus-evac.serverpod.space>",
+        "options": {
+          "username": "Campus Evac"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A team escaped": {
+      "main": [
+        [
+          {
+            "node": "Post on Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'src/cache_busting.dart';
+import 'src/escape_results.dart';
+import 'src/game/room_manager.dart';
 import 'src/generated/serverpod.dart';
 import 'src/memory_only.dart';
 import 'src/web/cache_start.dart';
@@ -68,4 +71,18 @@ void run(List<String> args) async {
 
   // Start the server.
   await pod.start();
+
+  // Escapes go to Discord, if this server knows where to send them.
+  void log(String message, LogLevel level) => unawaited(
+    pod.withSession((session) async => session.log(message, level: level)),
+  );
+  final results = EscapeResults.configured(
+    pod.getPassword,
+    onProblem: (problem) => log(problem, LogLevel.warning),
+  );
+  if (results != null) {
+    log('Escapes are sent to n8n.', LogLevel.info);
+    RoomManager.instance.onEscape = (level, result) =>
+        unawaited(results.send(level, result));
+  }
 }

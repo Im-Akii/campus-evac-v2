@@ -128,6 +128,9 @@ class GameRoom {
   ({String person, PlayerRole role})? _clearedNow;
   GameResult? _result;
 
+  /// Hears about an escape, once per game. It must not keep the game waiting.
+  void Function(Level level, GameResult result)? onEscape;
+
   void _reset() {
     phase = GamePhase.lobby;
     _elapsed = 0;
@@ -771,6 +774,7 @@ class GameRoom {
           ),
       ],
     );
+    if (escaped) onEscape?.call(level, _result!);
   }
 
   /// How many incidents are solved so far.

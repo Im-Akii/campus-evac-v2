@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:campus_evac_shared/campus_evac_shared.dart';
+
 import '../generated/protocol.dart';
 import 'game_room.dart';
 
@@ -38,6 +40,9 @@ class RoomManager {
   final Map<String, _LiveRoom> _byToken = {};
   Timer? _timer;
 
+  /// Hears about every escape on this server.
+  void Function(Level level, GameResult result)? onEscape;
+
   int get roomCount => _byCode.length;
 
   SeatTicket create(PlayerRole role) {
@@ -51,7 +56,11 @@ class RoomManager {
           _codeLetters[_random.nextInt(_codeLetters.length)],
       ].join();
     } while (_byCode.containsKey(code));
-    final live = _LiveRoom(GameRoom(code, _random), now());
+    final live = _LiveRoom(
+      GameRoom(code, _random)
+        ..onEscape = (level, result) => onEscape?.call(level, result),
+      now(),
+    );
     _byCode[code] = live;
     _timer ??= Timer.periodic(_tick, (_) => tick());
     return _seat(live, role);
