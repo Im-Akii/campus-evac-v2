@@ -1,7 +1,7 @@
 # Build plan
 
 What is done, what is left, and what was decided. Last updated on 31 December
-2026. The live game is `0b54dd5`, with the puzzles as one attack. Update it when something here changes, in the
+2026. The live game is `fd1910b`, with the voices. Update it when something here changes, in the
 same commit.
 
 Only write **done** for something that was seen working, and say how it was
@@ -32,15 +32,15 @@ From the event page, read on 26 December. It gives no points or weights.
 4. A clear idea, something a real person would open twice.
 5. Bonus for creative use of the partner tools: ElevenLabs, Fish Audio, n8n, Adaption.
 
-The voices of the school speakers and the hacker are made with ElevenLabs. They are on
-`main`, but not live yet. Submissions happen on the AppStorm Discord, so
+The voices of the school speakers and the hacker are made with ElevenLabs. They are
+live since 31 December. Submissions happen on the AppStorm Discord, so
 being in it is required. Solo and team entries are both allowed.
 
 ## Where it stands
 
 | | |
 | --- | --- |
-| Live | https://campus-evac.serverpod.space, version `0b54dd5`: three levels, and the puzzles as one attack. Deployed on 27 December at 21:11. The voices are built in but silent, because there are no recordings yet |
+| Live | https://campus-evac.serverpod.space, version `fd1910b`: three levels, the puzzles as one attack, and the voices. Deployed on 31 December, before 13:19 |
 | Main branch | `main` |
 | Branch `redesign` | Merged into `main`, nothing new goes there |
 
@@ -114,20 +114,20 @@ On 27 December 2026, on the same laptop, against a server on the same PC:
 
 ## Checked on the live site
 
-Version `0b54dd5`, on 27 December 2026 after 21:11, with real Chrome windows on one PC:
+Version `fd1910b`, on 31 December 2026 after 13:19, with real Chrome windows on one PC:
 
 | Check | Result |
 | --- | --- |
-| The site sends the files that were built and tested | Yes, both versions of the app compared by checksum |
-| Level 1 by one person at phone size, by touch | Escaped, 1000 points in 98 s, 60 frames per second |
-| Level 2 with two players | Escaped, 1000 points in 150 s, 45 to 57 frames per second with two windows on the same PC |
-| Level 3 with two players | Escaped, 1000 points in 145 s, 59 to 60 frames per second |
-| Neither browser received the other one's clues | Passed on levels 2 and 3, which two browsers played |
+| The site sends the files that were built and tested | Yes, both versions of the app and both recordings compared by checksum |
+| Level 3 with two players | Escaped, 1000 points in 161 s, 57 to 59 frames per second |
+| Level 2 with two players | Escaped, 1000 points in 138 s, 50 to 59 frames per second |
+| The voices on levels 2 and 3 | Every line once. The warden hears only the hacker |
+| Level 1 by one person at phone size, by touch | Six games. Four passed every check. In one the team escaped with 1000 points, but one check failed, and which one was not recorded. One stopped at the assembly point, most likely because the test still wanted to walk when the game was over. The test was changed, and the two games after that passed |
+| Neither browser received the other one's clues | Passed on levels 2 and 3 |
 | Dropping out and coming back | Passed |
-| Messages, mouse and keyboard | Passed |
 | Errors in the server's log | None |
 
-On the version before, on 25 December, the evacuee's request at the front doors never took effect in one phone game, and the
+On an earlier version, on 25 December, the evacuee's request at the front doors never took effect in one phone game, and the
 test gave up after 8 seconds. The cause was not found. It did not happen in the next two
 games, nor in 27 presses in a row that were counted in the library. The button stays on
 the screen until the request has arrived, so a player would press it again.
@@ -146,7 +146,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
 | 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
-| 4b. Voices for the school speakers and the hacker. **Done on 31 December** with ElevenLabs: Alice for the school, Callum for the hacker. Level 3 (twice) and level 2 with two players, and level 1 alone at phone size, all escaped with 1000 points. Every line came once and at the right time, 52 to 60 frames per second, and one reading of 30 in the gym that did not come back. Nobody has judged the sound yet, and it is not live | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
+| 4b. Voices for the school speakers and the hacker. **Done on 31 December** with ElevenLabs: Alice for the school, Callum for the hacker. Level 3 (twice) and level 2 with two players, and level 1 alone at phone size, all escaped with 1000 points. Every line came once and at the right time, 52 to 60 frames per second, and one reading of 30 in the gym that did not come back. Live since the same day | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
 | 4c. The puzzles as one attack. **Done on 27 December**, and live, because the owner found the old ones vague and not about security. The owner played the new ones and finds them better, and to be solved by thinking | 2 January | The owner finds them clear, and it is live |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
