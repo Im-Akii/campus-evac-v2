@@ -203,6 +203,11 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.person),
           label: const Text('On your own? Play both seats'),
         ),
+        const SizedBox(height: 18),
+        Text(
+          'Voices made with ElevenLabs (elevenlabs.io)',
+          style: plain(14, Sign.muted),
+        ),
       ],
     );
 
