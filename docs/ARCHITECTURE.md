@@ -96,6 +96,7 @@ did anything. There can be 300 rooms at once.
 | The suspects of the finale, and who clears whom | `campus_evac_server/lib/src/game/theft.dart` |
 | The order of play, and what each player is sent | `campus_evac_server/lib/src/game/game_room.dart` |
 | Rooms, codes and dropped connections | `campus_evac_server/lib/src/game/room_manager.dart` |
+| What is sent to n8n after an escape | `campus_evac_server/lib/src/escape_results.dart`, and `n8n/escapes.json` for the words on Discord |
 | What travels between app and server | `campus_evac_server/lib/src/game/models/*.spy.yaml`, then `serverpod generate` |
 | Caching and compression for the browser | `campus_evac_server/lib/src/web` |
 | The live link in the app | `campus_evac_flutter/lib/game/game_connection.dart` |

@@ -33,7 +33,7 @@ From the event page, read on 26 December. It gives no points or weights.
 5. Bonus for creative use of the partner tools: ElevenLabs, Fish Audio, n8n, Adaption.
 
 The voices of the school speakers and the hacker are made with ElevenLabs. They are
-live since 31 December. Submissions happen on the AppStorm Discord, so
+live since 31 December. Every escape can be posted on Discord through n8n, see step 4d. Submissions happen on the AppStorm Discord, so
 being in it is required. Solo and team entries are both allowed.
 
 ## Where it stands
@@ -148,6 +148,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
 | 4b. Voices for the school speakers and the hacker. **Done on 31 December** with ElevenLabs: Alice for the school, Callum for the hacker. Level 3 (twice) and level 2 with two players, and level 1 alone at phone size, all escaped with 1000 points. Every line came once and at the right time, 52 to 60 frames per second, and one reading of 30 in the gym that did not come back. Live since the same day | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
 | 4c. The puzzles as one attack. **Done on 27 December**, and live, because the owner found the old ones vague and not about security. The owner played the new ones and finds them better, and to be solved by thinking | 2 January | The owner finds them clear, and it is live |
+| 4d. Every escape on Discord, through n8n. **Built on 31 December, not live and not set up yet.** The code and the workflow file are there, see [n8n/README.md](../n8n/README.md). Checked on a PC with a stand-in for n8n: a level 1 game with one wrong choice arrived once, with the numbers of the results screen. With the stand-in off, the game ended normally with 1000 points and the log had one warning. A lost game sent nothing. 132 server tests passed | 2 January | The owner has the n8n account and the Discord channel, a game on the live site shows up in the channel, and the live server's log is clean |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
@@ -181,6 +182,8 @@ How to work on them:
 - How the sounds and the voices are to listen to. Tests only prove that they play.
 - Whether the free plan of ElevenLabs is fine for a hackathon. It is for non-commercial
   use and asks for the credit that is on the start page.
+- The workflow file in the real n8n, and a message in the real Discord. The field names come
+  from n8n's own source.
 - More than a few games at the same time.
 - The new school on a real phone, and on any other computer.
 - Whether real people understand the new puzzles without help.
@@ -216,6 +219,7 @@ Ask on the AppStorm Discord. Nothing here has been confirmed.
 | One attack, with an alert in every room | The owner found the puzzles vague and not related to cybersecurity (27 December) |
 | No quiz questions such as "What is phishing?" | One player could answer them alone |
 | Recorded voices, not made during a game | Nothing to pay for, wait for or fail while the judges play. The organisers give a bonus for creative use of partner tools (27 December) |
+| The server tells n8n about an escape, and only n8n knows Discord | The game never waits for it and knows no Discord address. Nothing about the players is sent (31 December) |
 | The name of a room is said once | The owner's idea. Every time would get in the way of the players talking |
 | Rooms in memory, one server | Simple, and enough for the judging. A deploy ends the games being played |
 | No accounts | Judges can play from a link at once |

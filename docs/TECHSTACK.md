@@ -38,6 +38,7 @@ streaming *endpoints* are deprecated in favour of streaming *methods*.
 | Voices | Two recordings, made once with ElevenLabs. Nothing is generated during a game, and there is no key | `assets/voices` in the app. 1.3 MB, loaded in the lobby |
 | Live connection | One Serverpod streaming method per seat | `play` in `game_endpoint.dart` |
 | Game state | The server's memory | One server instance, because rooms are not shared |
+| Escapes on Discord | An n8n workflow, called by the server after an escape | `n8n/README.md`. Off without `RESULTS_ADDRESS` and `RESULTS_KEY` on the server. No extra package |
 | Hosting | Serverpod Cloud, project `campus-evac` | Region Europe, Starter plan, 256 MB, 0 to 1 instances |
 | Checks | GitHub Actions on `main` | Format, analyze, and the shared and server tests. The app and browser tests run by hand |
 

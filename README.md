@@ -150,6 +150,13 @@ The warden's camera shows that same campus, from the same game state. The 3D
 view starts at a resolution an ordinary laptop can draw in time, and the engine
 adjusts it from there. The Overpass font loads from Google Fonts.
 
+## Escapes on Discord
+
+After an escape the server can send the level, time and score to an
+[n8n](https://n8n.io) workflow, which posts them in a Discord channel. It is off
+until two values are set on the server. [n8n/README.md](n8n/README.md) has the
+workflow and the steps.
+
 ## Test it
 
     cd campus_evac_shared && dart test
