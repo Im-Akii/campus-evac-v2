@@ -146,7 +146,13 @@ export class Evacuee {
         // Not for the last steps, where it would run past the spot.
         const fast = run && distance(at) > 2.5;
         if (fast) await this.page.key('rawKeyDown', 'ShiftLeft');
-        await this.page.key('rawKeyDown', 'KeyW');
+        try {
+          await this.page.key('rawKeyDown', 'KeyW');
+        } catch (error) {
+          // The game can end while they turn, and then nobody walks any more.
+          if (await until()) return;
+          throw error;
+        }
         const end = Date.now() + 9000;
         let nearest = distance(at);
         while (Date.now() < end) {
