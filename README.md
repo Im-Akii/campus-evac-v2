@@ -142,7 +142,8 @@ After changing a `.spy.yaml` model or an endpoint, run `serverpod generate` in
 
 ## How it looks and sounds
 
-There are no model or texture files, and no audio files but the voices. `lib/world` builds the campus from
+There are no model or texture files, and no audio files but the voices, which were
+made with [ElevenLabs](https://elevenlabs.io). `lib/world` builds the campus from
 the shared map and works out the light once, while the players are in the lobby.
 Signs are painted from text, and `lib/game/sound_web.dart` makes the sounds.
 The warden's camera shows that same campus, from the same game state. The 3D

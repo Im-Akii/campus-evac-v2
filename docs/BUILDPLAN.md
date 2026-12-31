@@ -1,6 +1,6 @@
 # Build plan
 
-What is done, what is left, and what was decided. Last updated on 27 December
+What is done, what is left, and what was decided. Last updated on 31 December
 2026. The live game is `0b54dd5`, with the puzzles as one attack. Update it when something here changes, in the
 same commit.
 
@@ -32,8 +32,8 @@ From the event page, read on 26 December. It gives no points or weights.
 4. A clear idea, something a real person would open twice.
 5. Bonus for creative use of the partner tools: ElevenLabs, Fish Audio, n8n, Adaption.
 
-The voices of the school and the hacker are made for ElevenLabs. They still have to be
-recorded, so the live game uses none of the partner tools yet. Submissions happen on the AppStorm Discord, so
+The voices of the school speakers and the hacker are made with ElevenLabs. They are on
+`main`, but not live yet. Submissions happen on the AppStorm Discord, so
 being in it is required. Solo and team entries are both allowed.
 
 ## Where it stands
@@ -146,7 +146,7 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 2. Level 1 in the new campus. **Done on 24 December**. The owner played it and finds it easy | 28 December | A whole game with two players, and one alone, from the hall to the courtyard. At least as good as the live game |
 | 3. Level 2. **Done on 24 December**, and made simpler the same evening, because the owner found the first version too complicated. The owner played the simpler one and finds it just right | 31 December | The same for level 2: power, torch, spreading smoke, three new puzzles, random order |
 | 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
-| 4b. Voices for the school speakers and the hacker. **Built on 27 December**, and tested with stand-in voices that are not in the repository. The owner has to record the real ones with ElevenLabs | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
+| 4b. Voices for the school speakers and the hacker. **Done on 31 December** with ElevenLabs: Alice for the school, Callum for the hacker. Level 3 (twice) and level 2 with two players, and level 1 alone at phone size, all escaped with 1000 points. Every line came once and at the right time, 52 to 60 frames per second, and one reading of 30 in the gym that did not come back. Nobody has judged the sound yet, and it is not live | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
 | 4c. The puzzles as one attack. **Done on 27 December**, and live, because the owner found the old ones vague and not about security. The owner played the new ones and finds them better, and to be solved by thinking | 2 January | The owner finds them clear, and it is live |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
@@ -178,7 +178,9 @@ How to work on them:
   iPad.
 - Safari and Firefox. The JavaScript version was only tried in Chrome.
 - A whole game with a phone held sideways.
-- How the sounds are to listen to. Tests only prove that they play.
+- How the sounds and the voices are to listen to. Tests only prove that they play.
+- Whether the free plan of ElevenLabs is fine for a hackathon. It is for non-commercial
+  use and asks for the credit that is on the start page.
 - More than a few games at the same time.
 - The new school on a real phone, and on any other computer.
 - Whether real people understand the new puzzles without help.

@@ -35,7 +35,7 @@ streaming *endpoints* are deprecated in favour of streaming *methods*.
 | 3D | `flutter_scene` on WebGL2 | Everything is built in code from the shared map |
 | Lettering | Overpass, through `google_fonts` | Loaded from Google Fonts while the app starts |
 | Sound | Tones made in the browser | `lib/game/sound_web.dart` |
-| Voices | Two recordings, made once with ElevenLabs. Nothing is generated during a game, and there is no key | `assets/voices` in the app. **The recordings are not made yet** |
+| Voices | Two recordings, made once with ElevenLabs. Nothing is generated during a game, and there is no key | `assets/voices` in the app. 1.3 MB, loaded in the lobby |
 | Live connection | One Serverpod streaming method per seat | `play` in `game_endpoint.dart` |
 | Game state | The server's memory | One server instance, because rooms are not shared |
 | Hosting | Serverpod Cloud, project `campus-evac` | Region Europe, Starter plan, 256 MB, 0 to 1 instances |

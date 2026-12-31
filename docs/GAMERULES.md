@@ -178,8 +178,7 @@ After all but the last two, both have to act again. The message never says who w
 
 ## Voices
 
-Two voices speak in the game, once there are recordings of them. The lines, and how to
-record them, are in
+Two voices speak in the game, made with ElevenLabs. The lines, and how to record them, are in
 [the folder of the recordings](../campus_evac_flutter/assets/voices/README.md). Without
 recordings nobody speaks and nothing else changes.
 
