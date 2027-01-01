@@ -33,7 +33,7 @@ From the event page, read on 26 December. It gives no points or weights.
 5. Bonus for creative use of the partner tools: ElevenLabs, Fish Audio, n8n, Adaption.
 
 The voices of the school speakers and the hacker are made with ElevenLabs. They are
-live since 31 December. Every escape can be posted on Discord through n8n, see step 4d. Submissions happen on the AppStorm Discord, so
+live since 31 December. Every escape is posted on Discord through n8n, see step 4d. Submissions happen on the AppStorm Discord, so
 being in it is required. Solo and team entries are both allowed.
 
 ## Where it stands
@@ -148,8 +148,8 @@ In this order. The design behind steps 1 to 4 is in [CAMPUS.md](CAMPUS.md).
 | 4. Level 3. **Done on 25 December**, and live. The owner finds it good | 2 January | The same for level 3: the grounds, the hacker's two tricks, the finale |
 | 4b. Voices for the school speakers and the hacker. **Done on 31 December** with ElevenLabs: Alice for the school, Callum for the hacker. Level 3 (twice) and level 2 with two players, and level 1 alone at phone size, all escaped with 1000 points. Every line came once and at the right time, 52 to 60 frames per second, and one reading of 30 in the gym that did not come back. Live since the same day | 2 January | The real recordings are in, both are good to listen to, and the game names ElevenLabs |
 | 4c. The puzzles as one attack. **Done on 27 December**, and live, because the owner found the old ones vague and not about security. The owner played the new ones and finds them better, and to be solved by thinking | 2 January | The owner finds them clear, and it is live |
-| 4d. Every escape on Discord, through n8n. **Built on 31 December, live since 1 January.** On the live site, a level 1 game with two players ended with 960 points and its result reached the real n8n. n8n refuses messages without the right key. Discord refused the message, because the webhook belongs to a forum channel. It needs a text channel. The code and the workflow file are there, see [n8n/README.md](../n8n/README.md). Checked on a PC with a stand-in for n8n: a level 1 game with one wrong choice arrived once, with the numbers of the results screen. With the stand-in off, the game ended normally with 1000 points and the log had one warning. A lost game sent nothing. 132 server tests passed | 2 January | The owner has the n8n account and the Discord channel, a game on the live site shows up in the channel, and the live server's log is clean |
-| 4e. The demo video. **Made on 1 January**, not in this repository: 1:48 at 1920 x 1080, with an ElevenLabs narrator and subtitles. Filmed in real games of all three levels, played by the browser scripts. Checked that it plays, frame by frame in samples, and not by ear. The event page says nothing about a video or its length | 6 January | The owner has watched it with sound and finds it right |
+| 4d. Every escape on Discord, through n8n. **Built on 31 December, live since 1 January.** On the live site, a level 3 game with two players ended with 1000 points in 118 s, and the message with these numbers was in the real Discord channel, without any help. n8n refuses messages without the right key. Discord had refused the first message, because the webhook belonged to a forum channel. It posts to the text channel `general` now. The n8n trial ends about 15 January. The code and the workflow file are there, see [n8n/README.md](../n8n/README.md). Checked on a PC with a stand-in for n8n: a level 1 game with one wrong choice arrived once, with the numbers of the results screen. With the stand-in off, the game ended normally with 1000 points and the log had one warning. A lost game sent nothing. 132 server tests passed | 2 January | The owner has the n8n account and the Discord channel, a game on the live site shows up in the channel, and the live server's log is clean |
+| 4e. The demo video. **Made on 1 January**, not in this repository: 1:54 at 1920 x 1080, with an ElevenLabs narrator, subtitles, and the real n8n run and Discord message. Filmed in real games of all three levels, played by the browser scripts. Checked that it plays, frame by frame in samples, and not by ear. The event page says nothing about a video or its length | 6 January | The owner has watched it with sound and finds it right |
 | 5. Finish | 6 January | No new features. Two real people play every level on their own devices with sound on. Then fixes, the demo recording and the submission |
 
 How to work on them:
@@ -183,7 +183,6 @@ How to work on them:
 - How the sounds and the voices are to listen to. Tests only prove that they play.
 - Whether the free plan of ElevenLabs is fine for a hackathon. It is for non-commercial
   use and asks for the credit that is on the start page.
-- A message in the real Discord.
 - More than a few games at the same time.
 - The new school on a real phone, and on any other computer.
 - Whether real people understand the new puzzles without help.
