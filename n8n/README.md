@@ -19,7 +19,8 @@ The code is in `campus_evac_server/lib/src/escape_results.dart`. The workflow is
 
 ## Set it up
 
-**1. Discord.** In the channel for the results: Edit Channel, Integrations,
+**1. Discord.** In the channel for the results, which has to be a text channel and not
+a forum: Edit Channel, Integrations,
 Webhooks, New Webhook, Copy Webhook URL. Anyone with this address can post in
 the channel, so it only goes into n8n.
 
